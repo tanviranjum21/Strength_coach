@@ -38,6 +38,7 @@ export function holdNotice(profile) {
         <button type="button" class="button button--primary" data-action="hold:clear" data-value="${reason}">
           ${confirm}
         </button>
+        ${reason.startsWith('pressure') && html`<a class="button button--link" href="#health">Log a new reading</a>`}
       </div>
     </section>
   `;

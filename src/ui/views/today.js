@@ -30,7 +30,9 @@ import { getDailyTip, holdNotice } from '../components/health.js';
 import { nameForm } from '../components/name-form.js';
 import { streakPanel } from '../components/streak.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
-import { formatNumber, formatWeekday, parseNumber } from '../../content/format.js';
+import { READING_TYPES, formatReading } from '../../content/readings.js';
+import { getLatest, getUsefulTypes } from '../../services/readings.js';
+import { formatDay, formatNumber, formatWeekday, parseNumber } from '../../content/format.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
@@ -206,6 +208,26 @@ function weightLog({ unit }) {
   `;
 }
 
+function readingsLog(profile) {
+  const types = getUsefulTypes(profile);
+  if (!types.length) return null;
+  return html`
+    <section class="log">
+      <h2>Health readings</h2>
+      ${types.map((type) => {
+        const latest = getLatest(type);
+        return html`
+          <p>
+            ${READING_TYPES[type]}:
+            ${latest ? html`<b>${formatReading(latest)}</b>, ${formatDay(latest.date)}` : 'none yet'}
+          </p>
+        `;
+      })}
+      <a class="button" href="#health">Log a reading</a>
+    </section>
+  `;
+}
+
 export const todayView = {
   render() {
     const profile = getProfile();
@@ -256,7 +278,7 @@ export const todayView = {
               </aside>
             `
           }
-          ${proteinLog()} ${cardioLog(profile)} ${weightLog(profile)}
+          ${proteinLog()} ${cardioLog(profile)} ${weightLog(profile)} ${readingsLog(profile)}
         </div>
       </section>
     `;
@@ -276,6 +298,7 @@ onChanges({
 
 onActions({
   'go:today': () => navigate('today'),
+  'go:health': () => navigate('health'),
   'go:account': () => navigate('account'),
   /** Opens Today at one of its logs, ready to type. */
   'go:field'({ dataset }) {

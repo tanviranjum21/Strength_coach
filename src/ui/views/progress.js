@@ -236,6 +236,11 @@ export const progressView = {
       <section class="container section split">
         ${muscleBars(profile)}${weightChart(weights.length > 0)}
       </section>
+      <section class="container section">
+        <h2>Health readings</h2>
+        <p>Log blood pressure or blood sugar, and see it beside your training.</p>
+        <a class="button" href="#health">Open health readings</a>
+      </section>
       <section class="container section split">
         ${workoutHistory(sessions)}
         <div>

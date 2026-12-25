@@ -45,12 +45,43 @@ Before each workout people say how today is. These are common coaching practice,
 The check-in never opens a workout that is waiting for a doctor. The code is in
 [`src/domain/check-in.js`](../src/domain/check-in.js).
 
+## Health readings
+
+People can log blood pressure and blood sugar. Published limits differ, and the app uses the stricter one.
+
+| Reading                                                                   | What happens                                                                                       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 180 over 120 or higher                                                    | Closed. Wait a minute and measure again. Emergency number for chest pain, stroke signs and similar |
+| 160 over 100 or higher                                                    | Closed for everybody until a lower reading                                                         |
+| Below 90 over 60                                                          | Open. Skip today if dizzy or faint                                                                 |
+| Blood sugar under 70 mg/dL (3.9 mmol/L)                                   | Closed. 15 g of fast sugar, and check again after 15 minutes                                       |
+| Under 100 mg/dL (5.6), and the medicine can cause low blood sugar, or may | Open. 15 g of carbohydrate first                                                                   |
+| 250 mg/dL (13.9) or higher                                                | A lighter workout. No training with ketones or when unwell                                         |
+| 300 mg/dL (16.7) or higher                                                | Closed                                                                                             |
+
+A blood pressure reading counts until the next one, but one older than 30 days cannot open workouts. Blood sugar
+counts for three hours. A good reading never lifts another reason to wait. Somebody without high blood pressure whose
+latest days average 140 over 90 or higher is asked to show the numbers to a doctor.
+
+The comparison shows the first days against the latest. It does not claim that training caused the change. The code
+is in [`src/domain/readings.js`](../src/domain/readings.js).
+
+The limits were taken from search extracts of the pages below, not from reading each one in full. Check them against
+the originals before relying on them.
+
 ## Sources
 
 - American Heart Association, resistance training and cardiovascular disease:
   [2023](https://www.ahajournals.org/doi/10.1161/CIR.0000000000001189),
   [2007](https://www.ahajournals.org/doi/10.1161/circulationaha.107.185214),
   [2000](https://www.ahajournals.org/doi/10.1161/01.cir.101.7.828)
+- American Heart Association,
+  [when to call for help](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/when-to-call-911-for-high-blood-pressure)
+  and [measuring at home](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home)
+- [Contraindications to exercise in cardiovascular disease](https://pmc.ncbi.nlm.nih.gov/articles/PMC10959113/), 2024
+- NHS, [low blood pressure](https://www.nhs.uk/conditions/low-blood-pressure-hypotension/)
+- American Diabetes Association, [blood glucose and exercise](https://diabetes.org/health-wellness/fitness/blood-glucose-and-exercise)
+  and Mayo Clinic, [when to monitor your blood sugar](https://www.mayoclinic.org/diseases-conditions/diabetes/in-depth/diabetes-and-exercise/art-20045697)
 - American College of Sports Medicine and American Diabetes Association, activity and type 2 diabetes:
   [2010](https://pmc.ncbi.nlm.nih.gov/articles/PMC2992214),
   [2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC6908414/)

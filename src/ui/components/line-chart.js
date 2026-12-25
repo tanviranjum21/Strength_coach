@@ -5,6 +5,10 @@ import { $, html } from '../html.js';
 
 const HEIGHT = 230;
 const MARGIN = { top: 10, right: 14, bottom: 32, left: 44 };
+/** Extra room under the plot for a row of workout marks. */
+const MARKS_HEIGHT = 20;
+
+const valuesOf = (point) => point.values ?? [point.value];
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200];
 const MAX_GRID_LINES = 4;
 /** Beyond this many points only the last one gets a dot. */
@@ -19,7 +23,7 @@ function describeChange(first, last) {
 }
 
 function getScale(points) {
-  const values = points.map((point) => point.value);
+  const values = points.flatMap(valuesOf);
   const low = Math.min(...values);
   const high = Math.max(...values);
   const step = STEPS.find((size) => (high - low || 2) / size <= MAX_GRID_LINES) ?? STEPS.at(-1);
@@ -30,17 +34,21 @@ function getScale(points) {
   };
 }
 
-function drawChart(svg, points) {
+function drawChart(svg, { points, names = [], workouts = [] }) {
   const width = svg.clientWidth;
   if (!width) return [];
   const { step, min, max } = getScale(points);
   const start = parseDateKey(points[0].date).getTime();
   const span = parseDateKey(points.at(-1).date) - start;
   const plotWidth = width - MARGIN.left - MARGIN.right;
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const bottom = MARGIN.bottom + (workouts.length ? MARKS_HEIGHT : 0);
+  const plotHeight = HEIGHT - MARGIN.top - bottom;
   const toX = (date) => MARGIN.left + (span ? (parseDateKey(date) - start) / span : 0.5) * plotWidth;
   const toY = (value) => MARGIN.top + ((max - value) / (max - min)) * plotHeight;
-  const positions = points.map((point) => ({ x: toX(point.date), y: toY(point.value) }));
+  const lines = valuesOf(points[0]).map((_, line) =>
+    points.map((point) => ({ x: toX(point.date), y: toY(valuesOf(point)[line]) })),
+  );
+  const marksTop = HEIGHT - bottom + 6;
   const gridValues = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step);
   const right = width - MARGIN.right;
 
@@ -57,28 +65,64 @@ function drawChart(svg, points) {
     <text class="chart__label" x="${right}" y="${HEIGHT - 6}" text-anchor="end">
       ${formatShortDate(points.at(-1).date)}
     </text>
-    <polyline class="chart__line" points="${positions.map(({ x, y }) => `${x},${y}`).join(' ')}" />
-    ${(points.length < MAX_DOTS ? positions : positions.slice(-1)).map(
-      ({ x, y }) => html`<circle class="chart__dot" cx="${x}" cy="${y}" r="4.5" />`,
+    ${workouts.map(
+      (date) =>
+        html`<rect
+          class="chart__workout"
+          x="${toX(date) - 2}"
+          y="${marksTop}"
+          width="4"
+          height="12"
+          rx="1"
+        />`,
+    )}
+    ${lines.map(
+      (positions, line) => html`
+        <g class="${line && 'chart__second'}">
+          <polyline class="chart__line" points="${positions.map(({ x, y }) => `${x},${y}`).join(' ')}" />
+          ${(points.length < MAX_DOTS ? positions : positions.slice(-1)).map(
+            ({ x, y }) => html`<circle class="chart__dot" cx="${x}" cy="${y}" r="4.5" />`,
+          )}
+        </g>
+        ${
+          names[line] &&
+          html`<text
+            class="chart__label chart__name"
+            x="${right}"
+            y="${positions.at(-1).y - 12}"
+            text-anchor="end"
+          >
+            ${names[line]}
+          </text>`
+        }
+      `,
     )}
     <circle class="chart__marker" r="7" visibility="hidden" />
   `;
-  return positions;
+  return lines[0];
 }
 
 /**
  * @param {HTMLElement} container
- * @param {{ points: { date: string, value: number, detail?: string }[], unit: string, caption: string }} chart
+ * @param {object} chart
+ * @param {{ date: string, value?: number, values?: number[], detail?: string }[]} chart.points
+ * @param {string} chart.unit
+ * @param {string} chart.caption
+ * @param {string[]} [chart.names] One for each line, when there are two.
+ * @param {string[]} [chart.workouts] Dates to mark under the plot.
+ * @param {string} [chart.detailLabel] Heading for the details in the table.
+ * @param {(values: number[]) => string} [chart.format]
  */
-export function mountLineChart(container, { points, unit, caption }) {
+export function mountLineChart(container, chart) {
+  const { points, unit, caption, detailLabel = 'Sets', format = ([value]) => formatNumber(value) } = chart;
   const first = points[0];
   const last = points.at(-1);
   const hasLine = points.length > 1;
-  const range = `Line chart from ${formatNumber(first.value)} to ${formatNumber(last.value)} ${unit}`;
+  const range = `Line chart from ${format(valuesOf(first))} to ${format(valuesOf(last))} ${unit}`;
   container.innerHTML = html`
     <p class="cluster cluster--baseline">
-      <span class="figure">${formatNumber(last.value)} ${unit}</span>
-      ${hasLine && html`<span>${describeChange(first, last)}</span>`}
+      <span class="figure">${format(valuesOf(last))} ${unit}</span>
+      ${hasLine && !last.values && html`<span>${describeChange(first, last)}</span>`}
     </p>
     <p class="small muted">${caption}</p>
     ${
@@ -95,7 +139,7 @@ export function mountLineChart(container, { points, unit, caption }) {
                   <tr>
                     <th>Date</th>
                     <th>${unit}</th>
-                    <th>Sets</th>
+                    <th>${detailLabel}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -103,7 +147,7 @@ export function mountLineChart(container, { points, unit, caption }) {
                     (point) => html`
                       <tr>
                         <td>${formatDay(point.date)}</td>
-                        <td>${formatNumber(point.value)}</td>
+                        <td>${format(valuesOf(point))}</td>
                         <td>${point.detail}</td>
                       </tr>
                     `,
@@ -120,7 +164,7 @@ export function mountLineChart(container, { points, unit, caption }) {
   const svg = $('svg', container);
   const tooltip = $('.chart__tooltip', container);
   let positions = [];
-  svg.draw = () => (positions = drawChart(svg, points));
+  svg.draw = () => (positions = drawChart(svg, chart));
 
   function showNearest(event) {
     const x = event.clientX - svg.getBoundingClientRect().left;
@@ -132,7 +176,7 @@ export function mountLineChart(container, { points, unit, caption }) {
     marker.setAttribute('cy', positions[nearest].y);
     marker.setAttribute('visibility', 'visible');
     tooltip.hidden = false;
-    tooltip.textContent = `${formatDay(point.date)}: ${formatNumber(point.value)} ${unit}${point.detail ? ` (${point.detail})` : ''}`;
+    tooltip.textContent = `${formatDay(point.date)}: ${format(valuesOf(point))} ${unit}${point.detail ? ` (${point.detail})` : ''}`;
     const furthest = svg.clientWidth - tooltip.offsetWidth;
     const left = positions[nearest].x - tooltip.offsetWidth / 2;
     tooltip.style.left = `${Math.max(0, Math.min(furthest, left))}px`;

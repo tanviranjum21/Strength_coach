@@ -10,6 +10,9 @@ export const formatDay = (key) => formatDate(key, { weekday: 'short', day: 'nume
 export const formatShortDate = (key) => formatDate(key, { day: 'numeric', month: 'short' });
 export const formatWeekday = (key) => formatDate(key, { weekday: 'short' });
 
+export const formatTime = (timestamp) =>
+  new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
 export const formatReps = ([low, high], isTimed) => `${low} to ${high}${isTimed ? ' s' : ''}`;
 
 /** "60 kg × 10, 10, 9" when every set used one weight, otherwise "60×10, 55×12". */

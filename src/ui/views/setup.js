@@ -305,6 +305,8 @@ function saveProfile({ none: _none, agree: _agree, weight, ...answers }) {
   const previous = getProfile();
   const date = today();
   const check = answers.health.length ? answers.check : { sym: answers.check.sym };
+  // A high reading still counts when setup did not ask about blood pressure.
+  if (!check.bp && previous?.check?.bp === 'high') check.bp = 'high';
   const next = { ...answers, check };
   // Swapped exercises only make sense while the week keeps its shape.
   const keepsSwaps =

@@ -7,7 +7,7 @@
 import { account } from './account.js';
 import { readLocal, writeLocal } from './storage.js';
 
-const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days'];
+const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings'];
 const SAVE_DELAY_MS = 500;
 const RETRY_MS = 15_000;
 const SLOW_ACCOUNT_MS = 10_000;
@@ -19,7 +19,14 @@ const MESSAGES = {
   notSent: 'Not saved to your account yet. Entries are kept in this browser and will be sent again.',
 };
 
-const createEmptyState = () => ({ profile: null, sessions: {}, cardio: {}, weights: {}, days: {} });
+const createEmptyState = () => ({
+  profile: null,
+  sessions: {},
+  cardio: {},
+  weights: {},
+  days: {},
+  readings: {},
+});
 
 /** Read-only outside this file: use save() and remove(). */
 export let state = createEmptyState();

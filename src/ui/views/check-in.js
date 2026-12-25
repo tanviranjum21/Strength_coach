@@ -7,6 +7,7 @@ import {
   describePlan,
   describeSlotChange,
 } from '../../content/check-in.js';
+import { READING_TYPES } from '../../content/readings.js';
 import { formatList, pluralize } from '../../content/format.js';
 import { SORE_JOINTS, TIME_LIMITS, getRecurringSoreness, getUsualDay } from '../../domain/check-in.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
@@ -14,11 +15,13 @@ import { getHoldReason, hasCondition, needsGentlePlan } from '../../domain/healt
 import { getNextTarget } from '../../domain/progression.js';
 import { getNextWorkoutIndex } from '../../domain/schedule.js';
 import { describeHabit, getCheckIn, getOpener, keepCheckIn, planToday } from '../../services/check-in.js';
+import { getLatestToday, getUsefulTypes, isSugarStopping } from '../../services/readings.js';
 import { getActiveSession, getName, getProfile } from '../../services/selectors.js';
 import { save, state } from '../../services/store.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { choices } from '../components/fields.js';
 import { checkList } from '../components/health.js';
+import { readingAdvice, readingForm } from '../components/readings.js';
 import { onActions, onInputs } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate } from '../router.js';
@@ -116,13 +119,37 @@ function todaysWorkout(plan, checkIn) {
   `;
 }
 
+/** Blood pressure changes slowly, but blood sugar has to be measured on the day. */
+const todaysReadings = (profile) =>
+  getUsefulTypes(profile)
+    .filter((type) => type === 'bp' || hasCondition(profile, 't2'))
+    .map((type) => {
+      const latest = getLatestToday(type);
+      return html`
+        <div class="check-in__reading">
+          ${latest && readingAdvice(latest)}
+          <details>
+            <summary>${latest ? 'Add another' : 'Add today’s'} ${READING_TYPES[type].toLowerCase()}</summary>
+            ${readingForm(type, { withDate: false })}
+          </details>
+        </div>
+      `;
+    });
+
 function result(checkIn) {
+  if (isSugarStopping()) return null;
   return checkIn.feel === 'ill'
     ? restAdvice(getProfile())
     : todaysWorkout(planToday(getIndex(), checkIn), checkIn);
 }
 
 function startBar(checkIn) {
+  if (isSugarStopping()) {
+    return html`
+      <p role="status">Not yet. Check your blood sugar again first.</p>
+      <a class="button button--large" href="#today">Back to Today</a>
+    `;
+  }
   if (checkIn.feel === 'ill') {
     return html`
       <p role="status">Today is for rest</p>
@@ -152,9 +179,12 @@ export const checkInView = {
         </div>
       </section>
       <section class="container section split check-in">
-        <form class="check-in__questions" id="check-in" data-input="check-in:answer">
-          ${habit && html`<p>${habit}</p>`} ${questions(checkIn)}
-        </form>
+        <div class="check-in__questions">
+          ${todaysReadings(getProfile())}
+          <form id="check-in" data-input="check-in:answer">
+            ${habit && html`<p>${habit}</p>`} ${questions(checkIn)}
+          </form>
+        </div>
         <div id="check-in-result">${result(checkIn)}</div>
       </section>
       <div class="check-in-bar">

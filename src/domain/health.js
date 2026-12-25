@@ -38,6 +38,8 @@ export function getHoldReason(profile) {
   if (hasCondition(profile, 'bp') && answers.bp !== 'ok') {
     return answers.bp === 'high' ? 'pressureHigh' : 'pressureUnknown';
   }
+  // Somebody without the condition can still log a high reading.
+  if (answers.bp === 'high') return 'pressureHigh';
   return null;
 }
 

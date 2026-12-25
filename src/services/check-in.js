@@ -4,6 +4,7 @@ import { formatList, pluralize } from '../content/format.js';
 import { WEEKDAYS } from '../content/options.js';
 import { fitWorkout, getHabits, getUsualDay } from '../domain/check-in.js';
 import { daysBetween, weekdayOf } from '../domain/dates.js';
+import { getSugarNow } from '../domain/readings.js';
 import { buildWeek, getFinishedSessions, isLighterWeek } from '../domain/schedule.js';
 import { getWorkoutStreak } from '../domain/streak.js';
 import { clearDrafts, getDraft, setDraft } from './drafts.js';
@@ -26,7 +27,8 @@ export function planToday(index, checkIn) {
   const profile = getProfile();
   const workout = buildWeek(profile)[index];
   const isLighter = isLighterWeek(profile, state.sessions);
-  const plan = fitWorkout({ workout, profile, sessions: state.sessions, checkIn, isLighter });
+  const isEasyDay = checkIn.feel === 'tired' || getSugarNow(state.readings, profile) === 'easy';
+  const plan = fitWorkout({ workout, profile, sessions: state.sessions, checkIn, isLighter, isEasyDay });
   return { ...plan, name: workout.name, isLighter };
 }
 

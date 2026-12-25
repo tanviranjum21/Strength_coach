@@ -442,3 +442,32 @@
     display: none;
   }
 }
+
+/* Health readings */
+.reading-form,
+.check-in__reading {
+  margin-bottom: var(--space-5);
+}
+
+.reading-form > * + * {
+  margin-top: var(--space-4);
+}
+
+.reading-pair {
+  display: flex;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.reading-pair .field {
+  width: 8rem;
+}
+
+.reading-pair > span {
+  padding-bottom: var(--space-2);
+  font: 700 var(--text-heading) / 1 var(--font-display);
+}
+
+.reading-advice {
+  margin-bottom: var(--space-4);
+}

@@ -10,7 +10,7 @@ const EASE_BACK = 0.9;
 const SECONDS_STEP = 5;
 const EASE_REASONS = {
   week: 'Lighter week. Move well and leave feeling fresh.',
-  day: 'Lighter today, to suit your energy. Your usual weight is waiting for next time.',
+  day: 'Lighter today. Your usual weight is waiting for next time.',
 };
 
 /**

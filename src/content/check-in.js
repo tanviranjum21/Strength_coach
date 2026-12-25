@@ -53,7 +53,9 @@ export function describePlan(plan, checkIn) {
   }
   if (plan.hasShortRests) lines.push('Rests are shorter, so expect a rep or two fewer.');
   if (plan.ease === 'day')
-    lines.push('Less weight and fewer sets while you are tired. It will not count against you.');
+    lines.push(
+      `Less weight and fewer sets while ${checkIn.feel === 'tired' ? 'you are tired' : 'your blood sugar is high'}. It will not count against you.`,
+    );
   if (plan.ease === 'week') lines.push('This is already a lighter week, so it stays easy.');
   const joints = checkIn.sore.filter((area) => SORE_JOINTS.includes(area));
   if (joints.length) {

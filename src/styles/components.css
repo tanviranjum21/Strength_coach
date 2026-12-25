@@ -150,6 +150,11 @@ h1 + .lead,
   gap: var(--space-2);
 }
 
+.field__row--end {
+  flex-wrap: wrap;
+  align-items: end;
+}
+
 .field__row .button {
   flex: none;
 }
@@ -573,6 +578,23 @@ aside.panel + aside.panel {
   fill: var(--color-primary);
   stroke: var(--color-page);
   stroke-width: 2;
+}
+
+.chart__second .chart__line {
+  stroke: var(--color-ink);
+}
+
+.chart__second .chart__dot {
+  fill: var(--color-ink);
+}
+
+.chart__name {
+  fill: var(--color-ink);
+  font-weight: 600;
+}
+
+.chart__workout {
+  fill: var(--color-muted);
 }
 
 .chart__tooltip {

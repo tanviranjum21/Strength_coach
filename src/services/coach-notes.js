@@ -7,7 +7,9 @@ import { getBestScore, getHistory, getNextTarget } from '../domain/progression.j
 import { buildWeek, getFinishedSessions, getNextWorkoutIndex, isLighterWeek } from '../domain/schedule.js';
 import { getCardioGoal } from '../domain/targets.js';
 import { formatNumber, pluralize } from '../content/format.js';
+import { READING_TYPES } from '../content/readings.js';
 import { account } from './account.js';
+import { getLatest, getUsefulTypes } from './readings.js';
 import {
   getActiveSession,
   getCardioMinutesThisWeek,
@@ -120,6 +122,8 @@ function needsToMove(profile) {
   return Boolean(lastActive) && lastActive < addDays(today(), -2);
 }
 
+const isRecentlyMeasured = (type) => getLatest(type)?.date > addDays(today(), -7);
+
 /** @returns {Step|null} */
 function getHeavierStep(profile, nextWorkout) {
   const isLighter = isLighterWeek(profile, state.sessions);
@@ -150,6 +154,15 @@ export function getNextSteps() {
       title: 'Move today',
       detail: 'More than two days without activity lets blood sugar creep up. A walk counts.',
       ...logStep('cardio'),
+    });
+  }
+  const due = getUsefulTypes(profile).find((type) => !isRecentlyMeasured(type));
+  if (due) {
+    steps.push({
+      title: `Log your ${READING_TYPES[due].toLowerCase()}`,
+      detail: 'A reading a week shows how your training is helping.',
+      action: 'go:health',
+      label: 'Log it',
     });
   }
   if (account && !userId) {

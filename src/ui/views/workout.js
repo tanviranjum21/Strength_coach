@@ -14,6 +14,7 @@ import {
   today,
 } from '../../services/selectors.js';
 import { clearCheckIn } from '../../services/check-in.js';
+import { isSugarStopping } from '../../services/readings.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
 import { selectOptions } from '../components/fields.js';
@@ -277,7 +278,8 @@ ${session.note}</textarea>
 /** A closing word that fits the day they had. */
 function describeEffort({ checkIn, easy }) {
   if (!checkIn) return null;
-  if (easy) return 'You were tired and trained anyway. Your usual weights are back next time.';
+  if (easy && checkIn.feel === 'tired')
+    return 'You were tired and trained anyway. Your usual weights are back next time.';
   const joints = checkIn.sore.filter((area) => SORE_JOINTS.includes(area));
   if (joints.length) {
     return `Notice how your ${formatList(joints.map((joint) => SORE_NAMES[joint]))} feel tomorrow, and say so at your next check-in.`;
@@ -365,7 +367,7 @@ export const summaryView = {
 /** Opens today's version of a planned workout, made from the check-in. */
 export function startWorkout(index, plan, checkIn) {
   const profile = getProfile();
-  if (getHoldReason(profile)) return navigate('today');
+  if (getHoldReason(profile) || isSugarStopping()) return navigate('today');
   const now = Date.now();
   editingId = null;
   clearChosenWorkout();

@@ -32,6 +32,7 @@ Each saved item is one row in `public.entries`:
 | `data/users/<user>/profile`                      | Goal, equipment, health answers, workout days |
 | `data/users/<user>/lists/sessions/<id>`          | One workout with its sets and check-in        |
 | `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily protein           |
+| `data/users/<user>/lists/readings/<id>`          | One blood pressure or blood sugar reading     |
 
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
 > needs a migration, so give it a clear name in code and leave the stored one alone.

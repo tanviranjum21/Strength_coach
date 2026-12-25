@@ -204,10 +204,18 @@ function getNeglectedMuscle(slots, { profile, sessions, today }) {
  * Today's version of a planned workout, with what changed.
  * Each slot's `sets` is what `getNextTarget` expects, so give it the returned `ease` as well.
  */
-export function fitWorkout({ workout, profile, sessions, checkIn, isLighter = false, today = toDateKey() }) {
+export function fitWorkout({
+  workout,
+  profile,
+  sessions,
+  checkIn,
+  isLighter = false,
+  isEasyDay = checkIn.feel === 'tired',
+  today = toDateKey(),
+}) {
   const pace = getPace(sessions);
   const context = { profile, sessions, checkIn, pace, today };
-  const ease = isLighter ? 'week' : checkIn.feel === 'tired' ? 'day' : null;
+  const ease = isLighter ? 'week' : isEasyDay ? 'day' : null;
   const eased = (slot) => (ease ? { ...slot, sets: Math.max(1, slot.sets - 1) } : slot);
 
   const possible = workout.slots.map((slot) => fitExercise(slot, context)).filter(Boolean);
