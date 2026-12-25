@@ -11,6 +11,16 @@ import { showToast } from '../toast.js';
 
 const HIDDEN = 'push-hidden';
 
+/** Sends a test as soon as notifications are on, so nobody has to wonder whether they work. */
+export async function confirmPush() {
+  const test = await sendTestPush().catch(() => null);
+  showToast(
+    test === 'sent'
+      ? 'Notifications are on. A test is on its way to this phone.'
+      : 'Notifications are on. Send a test from Workout days and reminders in the menu.',
+  );
+}
+
 export function pushCard() {
   if (getPushState() !== 'off' || readLocal(HIDDEN)) return null;
   const hasDays = Boolean(getProfile().rem?.days?.length);
@@ -52,12 +62,7 @@ onActions({
       rem: { ...profile.rem, push: true, pushStreak: true, pushAt: Date.now() },
     });
     renderInPlace();
-    const test = await sendTestPush().catch(() => null);
-    showToast(
-      test === 'sent'
-        ? 'Notifications are on. A test is on its way to this phone.'
-        : 'Notifications are on. Send a test from Workout days and reminders in the menu.',
-    );
+    await confirmPush();
   },
   'push-card:hide'() {
     writeLocal(HIDDEN, true);

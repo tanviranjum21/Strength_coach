@@ -7,6 +7,7 @@ import { getPushState, sendTestPush, turnOffPush, turnOnPush } from '../../servi
 import { getProfile, today } from '../../services/selectors.js';
 import { save, userId } from '../../services/store.js';
 import { choices } from '../components/fields.js';
+import { confirmPush } from '../components/push-card.js';
 import { onActions, onForms } from '../events.js';
 import { html } from '../html.js';
 import { navigate, render } from '../router.js';
@@ -159,7 +160,7 @@ onForms({
     save('profile', { ...getProfile(), rem: reminder });
     if (isNew) {
       render();
-      return showToast(PUSH_PROBLEMS[result] ?? 'Saved. Notifications are on.');
+      return result === 'on' ? confirmPush() : showToast(PUSH_PROBLEMS[result]);
     }
     navigate('today');
     showToast(
@@ -174,7 +175,7 @@ onActions({
   async 'push:start'() {
     const result = await turnOnPush();
     render();
-    showToast(PUSH_PROBLEMS[result] ?? 'Notifications are on for this device.');
+    return result === 'on' ? confirmPush() : showToast(PUSH_PROBLEMS[result]);
   },
   async 'push:stop'() {
     await turnOffPush();

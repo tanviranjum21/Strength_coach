@@ -77,7 +77,7 @@ test('notifications are turned on, tested and stopped', async ({ page }) => {
   await page.check('#reminder-push');
   await page.check('#reminder-pushStreak');
   await page.click('[data-form=reminders] .button--primary');
-  await expect(page.locator('#toast')).toContainText('Notifications are on');
+  await expect(page.locator('#toast')).toContainText('A test is on its way');
   await expect.poll(() => remOf(supabase)?.push).toBe(true);
   expect(remOf(supabase).pushStreak).toBe(true);
   expect(remOf(supabase).pushAt).toBeGreaterThan(0);
@@ -92,6 +92,7 @@ test('notifications are turned on, tested and stopped', async ({ page }) => {
   await expect(page.locator('#push-start')).toBeVisible();
   await expect.poll(() => devicesOf(supabase).length).toBe(0);
   await page.click('#push-start');
+  await expect(page.locator('#toast')).toContainText('A test is on its way');
   await expect.poll(() => devicesOf(supabase).length).toBe(1);
 
   // Whoever signs in next on this phone must not get them.
