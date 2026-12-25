@@ -78,7 +78,7 @@ function render() {
   if (!ready) return; const v = view(); menu(false);
   main.innerHTML = VIEWS[v]();
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash.slice(1) === ({ workout: 'today', summary: 'today', setup: 'plan', reminders: '', ready: 'plan' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  document.body.classList.toggle('out', !P()); document.body.classList.toggle('fresh', !P() && !window.MOVED && !Object.keys(dirty).length);
+  document.body.classList.toggle('out', !P()); $('#signin').textContent = uid ? 'Account' : 'Sign in'; document.body.classList.toggle('fresh', !P() && !window.MOVED && !Object.keys(dirty).length);
   main.querySelectorAll('[data-keep]').forEach(e => { if (drafts[e.id] != null) e.value = drafts[e.id]; });
   AFTER[v]?.();
 }
