@@ -178,6 +178,19 @@
   }
   function nextDay(p, sessions) { const l = done(sessions).find(s => s.days === p.days); return l ? (l.day + 1) % p.days : 0; }
 
+  // Each training day adds one. Rest days are safe, and a chosen day may be done one day late.
+  // Before any days were chosen, a gap of a week ends it. reminders.sql repeats this rule: change both.
+  function streak(sessions, rem, today = ymd()) {
+    const on = new Set(done(sessions).map(s => s.date)), days = rem?.days || [], since = rem?.since; let n = 0, d = today, anchor = today;
+    const late = addDays(today, -2);
+    for (let i = 0; i <= 3000; i++) {
+      if (on.has(d)) { n++; anchor = d; }
+      if (days.length && d >= since) { if (days.includes(day(d).getDay()) && d <= late && !on.has(d) && !on.has(addDays(d, 1))) return n; if (since < anchor) anchor = since; }
+      else if (!on.has(d) && Math.round((day(anchor) - day(d)) / 864e5) >= 7) return n;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
   function weekSets(sessions, today = ymd()) {
     const from = addDays(today, -6), m = Object.fromEntries(MUSCLES.map(k => [k, 0]));
     for (const s of done(sessions)) if (s.date >= from && s.date <= today) for (const x of s.ex) { const n = x.sets.filter(t => t.done && t.r > 0).length; (EX[x.id]?.mus || []).forEach((k, i) => m[k] += i ? n / 2 : n); }
@@ -204,6 +217,6 @@
   const cardioGoal = p => ({ muscle: 75, both: 120, fit: 150 })[p.focus];
   const setGoal = p => ({ new: 6, some: 8, exp: 10 })[p.level];
 
-  const api = { LIB, EX, MUSCLES, swapsFor, week, target, past, best, conv, jump, ymd, day, addDays, monday, done, isDeload, nextDay, weekSets, plannedSets, records, plates, warmup, cardioGoal, setGoal, e1rm };
+  const api = { LIB, EX, MUSCLES, swapsFor, week, target, past, best, conv, jump, ymd, day, addDays, monday, done, isDeload, nextDay, streak, weekSets, plannedSets, records, plates, warmup, cardioGoal, setGoal, e1rm };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

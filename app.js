@@ -71,13 +71,13 @@ async function connect() {
 let editId = null, busy = false, summary = null, chosen = null, drafts = ls.get('drafts') || {}, rest = ls.get('rest'), audio = null, newPlate = false;
 const P = () => S.profile, nameOf = () => (P()?.name || window.Cloud?.name?.() || '').trim();
 const active = () => editId ? S.sessions[editId] : Object.values(S.sessions).filter(s => s.status === 'active').sort((a, b) => b.start - a.start)[0];
-const view = () => { const h = location.hash.slice(1); if (h === 'account' && window.Cloud) return h; if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary', 'profile'].includes(h) ? h : 'today'; };
+const view = () => { const h = location.hash.slice(1); if (h === 'account' && window.Cloud) return h; if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary', 'profile', 'reminders'].includes(h) ? h : 'today'; };
 const go = v => { if (location.hash.slice(1) === v) render(); else location.hash = v; scrollTo(0, 0); };
 const VIEWS = {};
 function render() {
   if (!ready) return; const v = view(); menu(false);
   main.innerHTML = VIEWS[v]();
-  document.querySelectorAll('nav a').forEach(a => { const on = a.hash.slice(1) === ({ workout: 'today', summary: 'today', setup: 'plan' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach(a => { const on = a.hash.slice(1) === ({ workout: 'today', summary: 'today', setup: 'plan', reminders: '' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('nav').hidden = !P() && v !== 'account';
   main.querySelectorAll('[data-keep]').forEach(e => { if (drafts[e.id] != null) e.value = drafts[e.id]; });
   AFTER[v]?.();
@@ -140,6 +140,7 @@ VIEWS.today = () => {
   const out = `<div class="hero"><div class="wrap"><div><h1>Hey ${esc(nameOf() || 'there')}</h1><p>${a ? `${esc(a.name)} is in progress, ${a.ex.flatMap(x => x.sets).filter(t => t.done).length} sets ticked` : did ? `You are done for today. Rest up, and ${d.name} is next.` : `Today is ${d.name}: ${d.slots.length} exercises, about ${mins} minutes${dl ? '. Lighter week.' : ''}`}</p>
   <div class="row">${a ? '<button class="yel" data-act="resume">Continue workout</button>' : `<button class="${did ? 'gho' : 'yel'}" data-act="start">${did ? 'Train again anyway' : 'Start workout'}</button>`}</div></div>${bell(wk.length, p.days, labs)}</div></div>
   ${quote()}${nameOf() ? '' : `<section class="wrap" style="padding-bottom:0">${nameForm('What should we call you?')}</section>`}
+  ${a ? '' : streakBox()}
   <section class="wrap two"><div><div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">${did && !a ? 'Next workout' : 'Workout'}</h2><select id="pick" aria-label="Choose a workout" data-ch="pick" style="width:auto">${plan.map((w, i) => `<option value="${i}" ${i === n % p.days ? 'selected' : ''}>${w.name}</option>`).join('')}</select></div>
   <ul class="list">${d.slots.map(s => { const e = EX[s.ex], t = E.target(p, S.sessions, s, dl); return `<li class="ex"><h3>${e.name}</h3><span class="num">${aim(e, t, p.unit)}</span><p>${esc(t.why)}</p></li>`; }).join('')}</ul></div>
   <div><div class="pan"><h2>From your coach</h2><p style="margin:0;font-size:18px">${esc(note())}</p></div>
@@ -160,14 +161,33 @@ function menu(open) {
   const m = $('#menu'), b = $('#burger'); if (!m) return; const was = !m.hidden; m.hidden = !open; b.setAttribute('aria-expanded', !!open);
   if (!open) return was;
   const n = nameOf(), C = window.Cloud;
-  m.innerHTML = `<div class="who"><span class="num ava" aria-hidden="true">${esc((n || 'Y')[0].toUpperCase())}</span><p><b>${esc(n || 'Your profile')}</b>${uid && C ? `<br><span class="sm mut">${esc(C.email())}</span>` : ''}</p></div><a href="#profile">Profile and next steps</a><a href="#setup">Change my setup</a>${C ? `<a href="#account">${uid ? 'Account' : 'Sign in or create account'}</a><a href="privacy.html">Privacy notice</a>${uid ? '<button data-act="menuout">Sign out</button>' : ''}` : ''}`;
+  m.innerHTML = `<div class="who"><span class="num ava" aria-hidden="true">${esc((n || 'Y')[0].toUpperCase())}</span><p><b>${esc(n || 'Your profile')}</b>${uid && C ? `<br><span class="sm mut">${esc(C.email())}</span>` : ''}</p></div><a href="#profile">Profile and next steps</a><a href="#reminders">Workout days and streak</a><a href="#setup">Change my setup</a>${C ? `<a href="#account">${uid ? 'Account' : 'Sign in or create account'}</a><a href="privacy.html">Privacy notice</a>${uid ? '<button data-act="menuout">Sign out</button>' : ''}` : ''}`;
   m.querySelector('a').focus({ preventScroll: true });
 }
 document.addEventListener('click', e => { if (!e.target.closest('#burger') && !e.target.closest('#menu button')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu(false)) $('#burger').focus(); });
 
+/* Streak, workout days and reminders */
+const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ORD = [1, 2, 3, 4, 5, 6, 0];
+const flame = on => `<svg viewBox="0 0 44 54" aria-hidden="true"><path d="M23 1c3 9 17 15 17 32a18 18 0 0 1-36 2c-.6-8 4-12 6-18 3 2 5 5 5 8C21 19 24 11 23 1z" fill="${on ? 'var(--red)' : 'var(--line)'}"/><path d="M23 26c1 5 8 8 8 15a9 9 0 0 1-18 0c0-4 3-6 4-9 2 1 3 2 3 4 2-3 3-6 3-10z" fill="${on ? 'var(--yel)' : 'var(--bg)'}"/></svg>`;
+function streakBox() {
+  const r = P().rem, n = E.streak(S.sessions, r), t = today(), m = E.monday(t), on = new Set(E.done(S.sessions).map(s => s.date)), has = r?.days?.length, due = d => has && d >= r.since && r.days.includes(E.day(d).getDay()), y = E.addDays(t, -1);
+  let nx = t; if (has) { if (on.has(t)) nx = E.addDays(t, 1); while (!r.days.includes(E.day(nx).getDay())) nx = E.addDays(nx, 1); }
+  const say = !has ? 'Pick your workout days to build a streak.' : due(y) && !on.has(y) && !on.has(t) && n ? 'You missed yesterday. Train today to keep your streak.' : on.has(t) ? `Done today. Next is ${DAYN[E.day(nx).getDay()]} at ${esc(r.time)}.` : due(t) ? `Planned for today at ${esc(r.time)}.` : `Rest day. Next is ${DAYN[E.day(nx).getDay()]} at ${esc(r.time)}.`;
+  return `<section class="wrap" aria-label="Your streak"><div class="strk"><div class="fl">${flame(n)}<div><span class="num">${n}</span> <b>workout streak</b></div></div><div><div class="wk">${ORD.map((w, i) => { const d = E.addDays(m, i), c = on.has(d) ? 'yes' : due(d) ? (d < y || (d === y && on.has(t)) ? (on.has(E.addDays(d, 1)) ? '' : 'miss') : 'plan') : '', l = { yes: 'trained', miss: 'missed', plan: 'planned', '': 'rest day' }[c]; return `<div class="${d === t ? 'now' : ''}">${DAYN[w].slice(0, 3)}<i class="${c}" role="img" aria-label="${l}">${c === 'yes' ? '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.5"/></svg>' : ''}</i></div>`; }).join('')}</div>
+  <div class="row" style="margin-top:12px"><span>${say}</span><button class="${has ? 'txt' : 'pri'}" data-act="days">${has ? 'Change days' : 'Pick my days'}</button></div></div></div></section>`;
+}
+VIEWS.reminders = () => {
+  const p = P(), r = p.rem || {}, mail = window.COACH_CONFIG?.reminders && window.Cloud, def = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6] }[p.days];
+  return `<section class="wrap" style="max-width:720px"><h1>When will you train?</h1><p style="margin-top:10px">Your plan has ${p.days} workouts a week. Each one you finish adds to your streak. Rest days are safe, and you can be one day late.</p>
+  <form id="rem" style="margin-top:22px"><fieldset><legend>Days</legend><div class="ch">${opts('rday', ORD.map(d => [d, DAYN[d].slice(0, 3)]), r.days?.length ? r.days : def, 'checkbox')}</div></fieldset>
+  <fieldset><legend><label for="rtime" style="font-weight:inherit">Time</label></legend><input id="rtime" type="time" required value="${esc(r.time || '18:00')}" style="max-width:180px"></fieldset>
+  ${mail ? `<fieldset><legend>Email reminder</legend>${uid ? `<div class="ch"><label><input type="checkbox" id="rmail" ${r.email === false ? '' : 'checked'}>Email me 30 minutes before<small>${esc(Cloud.email())}</small></label></div>` : '<p>Reminders go to the email on your account. <a class="txt" href="#account">Sign in or create one</a></p>'}</fieldset>` : ''}
+  <button class="pri" style="font-size:19px;padding:12px 28px">Save</button></form></section>`;
+};
+
 /* Profile */
-function streak() {
+function weeksRow() {
   const w = new Set(E.done(S.sessions).map(s => E.monday(s.date))); let k = E.monday(today()), n = 0;
   if (!w.has(k)) k = E.addDays(k, -7); // this week is not over, so it cannot break the run yet
   while (w.has(k)) { n++; k = E.addDays(k, -7); } return n;
@@ -178,6 +198,7 @@ function steps() {
   else if (!did && wk.length < p.days) out.push([`Do ${d.name}`, `${pl(p.days - wk.length, 'workout')} left to hit ${p.days} this week.`, 'start', 'Start']);
   else out.push([did ? 'Recover until your next workout' : 'Enjoy your rest', did ? `${d.name} is next. Give sore muscles about 48 hours.` : `All ${p.days} workouts are done this week.`]);
   if (window.Cloud && !uid) out.push(['Save your progress to an account', 'Right now it is only in this browser.', 'acct', 'Sign in']);
+  if (!p.rem?.days?.length) out.push(['Pick your workout days', 'Your streak follows the days you choose.', 'days', 'Choose']);
   const up = d.slots.map(s => [EX[s.ex], E.target(p, S.sessions, s, dl), E.past(S.sessions, s.ex, p.unit, { easy: false })[0]]).find(([e, t, h]) => e.inc && h && t.w > Math.max(...h.sets.map(x => x.w || 0)));
   if (up) out.push([`Go up to ${f1(up[1].w)} ${p.unit} on ${up[0].name}`, `You earned it last time. It comes up in ${d.name}.`]);
   const goal = protein(), pr = S.days[today()]?.protein || 0, lw = lastW(), age = lw ? Math.round((E.day(today()) - E.day(lw.date)) / 864e5) : null, cl = E.cardioGoal(p) - cardioWk();
@@ -187,14 +208,14 @@ function steps() {
   return out.slice(0, 5);
 }
 VIEWS.profile = () => {
-  const p = P(), d = E.done(S.sessions), n = d.length, wk = wkDone(), st = streak(), name = nameOf(), first = d.at(-1);
+  const p = P(), d = E.done(S.sessions), n = d.length, wk = wkDone(), st = weeksRow(), sk = E.streak(S.sessions, p.rem), name = nameOf(), first = d.at(-1);
   const next = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000].find(m => m > n) || n + 100;
   const gains = [...new Set(d.flatMap(s => s.ex.map(x => x.id)))].filter(i => EX[i]).map(i => { const h = E.past(S.sessions, i, p.unit); if (h.length < 2) return null; const a = E.best(h.at(-1), EX[i]), b = E.best(h[0], EX[i]); return { e: EX[i], a, b, g: (b - a) / a }; }).filter(x => x && x.g > .005).sort((a, b) => b.g - a.g).slice(0, 4), top = Math.max(.01, ...gains.map(x => x.g));
   const bw = Object.values(S.weights).sort((a, b) => a.date < b.date ? -1 : 1), wt = x => E.conv(x.w, x.unit, p.unit), diff = bw.length > 1 ? wt(bw.at(-1)) - wt(bw[0]) : 0;
   const line1 = !n ? 'Your first workout is the hardest one to start. Everything after builds on it.' : wk.length >= p.days ? 'You hit your plan this week. Well done.' : st > 1 ? `You have trained ${st} weeks in a row. Keep it going.` : `${pl(n, 'workout')} in since ${nice(first.date)}.`;
   return `<div class="hero"><div class="wrap" style="grid-template-columns:auto minmax(0,1fr)"><span class="num ava lg" aria-hidden="true">${esc((name || 'Y')[0].toUpperCase())}</span><div><h1 style="overflow-wrap:anywhere">${esc(name || 'Your profile')}</h1><p style="margin:6px 0 0">${line1}</p></div></div></div>
   <section class="wrap"><h2>Your next steps</h2><ul class="list">${steps().map(([t, s, act, l, v], i) => `<li class="step"><div><h3>${esc(t)}</h3><p>${esc(s)}</p></div>${act ? `<button class="${i ? '' : 'pri'}" data-act="${act}" ${v ? `data-v="${v}"` : ''} aria-label="${l}: ${esc(t)}">${l}</button>` : ''}</li>`).join('')}</ul></section>
-  <section class="wrap"><h2>Your progress so far</h2><div class="stats">${[[n, n === 1 ? 'workout' : 'workouts'], [`${wk.length} of ${p.days}`, 'done this week'], [st, st === 1 ? 'week in a row' : 'weeks in a row'], [cardioWk(), 'cardio minutes this week']].map(([a, b]) => `<div><div class="num">${a}</div><span class="mut">${b}</span></div>`).join('')}</div>
+  <section class="wrap"><h2>Your progress so far</h2><div class="stats">${[[n, n === 1 ? 'workout' : 'workouts'], [`${wk.length} of ${p.days}`, 'done this week'], [sk, 'workout streak'], [cardioWk(), 'cardio minutes this week']].map(([a, b]) => `<div><div class="num">${a}</div><span class="mut">${b}</span></div>`).join('')}</div>
   <div style="margin-top:26px;max-width:620px"><div class="row sp"><b>Next milestone: ${pl(next, 'workout')}</b><span class="mut">${next - n} to go</span></div><div class="bar" style="margin-top:8px"><i style="width:${n / next * 100}%"></i></div></div></section>
   <section class="wrap two"><div><h2>Where you got stronger</h2>${gains.length ? gains.map(x => `<div style="margin-bottom:16px"><div class="row sp"><b>${x.e.name}</b><span>${f1(x.a)} to ${f1(x.b)} ${x.e.inc ? p.unit : x.e.sec ? 's' : 'reps'}, up ${Math.max(1, Math.round(x.g * 100))}%</span></div><div class="bar" style="margin-top:6px"><i style="width:${x.g / top * 100}%"></i></div></div>`).join('') + '<p class="sm mut">First session against latest. Weights are your estimated one-rep max.</p>' : '<p>Train the same exercise twice and your gains show up here.</p>'}<a class="txt" href="#progress" style="padding-left:0">See all charts</a></div>
   <div><div><h2>Body weight</h2>${bw.length ? `<div class="num big">${f1(wt(bw.at(-1)))} ${p.unit}</div><p class="mut">${bw.length > 1 ? `${Math.abs(diff) < .05 ? 'No change' : (diff > 0 ? 'Up ' : 'Down ') + f1(Math.abs(diff)) + ' ' + p.unit} since ${nice(bw[0].date)}` : `Logged ${nice(bw[0].date)}`}</p>` : '<p>Not logged yet.</p>'}</div>
@@ -356,6 +377,7 @@ function toast(m, undo) { const t = $('#toast'); t.textContent = m; if (undo) { 
 
 /* ---------- Events ---------- */
 const ACT = {
+  days: () => go('reminders'),
   menu: () => menu($('#menu').hidden), acct: () => go('account'),
   menuout: () => { go('account'); setTimeout(() => $('[data-act=signout]')?.click(), 80); },
   goto: b => { const id = b.dataset.v; go('today'); setTimeout(() => { const el = $('#' + id); el?.scrollIntoView({ block: 'center' }); el?.querySelector('input,button')?.focus({ preventScroll: true }); }, 80); },
@@ -406,9 +428,16 @@ document.addEventListener('submit', e => {
   if (id === 'setup') {
     const n = readSetup(), w = num($('#bw0')?.value ?? ''), same = p && p.eq === n.eq && p.days === n.days && String(p.sore) === String(n.sore);
     if (w) put('weights/' + d, { date: d, w, unit: n.unit });
-    clearDraft('setup'); put('profile', { ...n, swaps: same ? p.swaps || {} : {}, since: p?.since || d }); chosen = null; go(p ? 'plan' : 'today');
+    clearDraft('setup'); put('profile', { ...p, ...n, swaps: same ? p.swaps || {} : {}, since: p?.since || d }); chosen = null; go(p ? 'plan' : 'today');
   }
   if (id === 'namef') { const n = $('#nm').value.trim(); if (!n) return toast('Enter a name first.'); put('profile', { ...p, name: n }); render(); toast(`Saved. Hey ${n}!`); }
+  if (id === 'rem') {
+    const days = [...document.querySelectorAll('[name=rday]:checked')].map(x => +x.value), time = $('#rtime').value, o = p.rem, box = $('#rmail'), email = box ? box.checked : o?.email; if (!days.length) return toast('Pick at least one day.');
+    const same = o && String([...o.days].sort()) === String([...days].sort());
+    // New days count from today, so a change never breaks a streak already earned.
+    put('profile', { ...p, rem: { days, time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, since: same ? o.since : d, ...(email === undefined ? {} : { email, at: Date.now() }) } });
+    go('today'); toast(box?.checked ? 'Saved. We will email you 30 minutes before.' : 'Saved. Your streak follows these days.');
+  }
   if (id === 'cardio') { const m = num($('#cmin').value); if (!m || m > 1000) return toast('Enter the minutes, from 1 to 1000.'); const k = 'cardio/' + d + '-' + Math.random().toString(36).slice(2, 8); put(k, { date: d, type: $('#ctype').value, min: Math.round(m) }); clearDraft('cmin'); render(); toast('Cardio added.', () => put(k, undefined)); }
   if (id === 'weigh') { const w = num($('#bw').value); if (!w || w < 20 || w > 900) return toast(`Enter your weight in ${p.unit}.`); const old = S.weights[d]; put('weights/' + d, { date: d, w, unit: p.unit }); clearDraft('bw'); render(); toast('Weight saved.', () => put('weights/' + d, old)); }
   if (id === 'chat') ask($('#q').value);
