@@ -96,7 +96,7 @@ language sql stable set search_path = '' as $$ select decrypted_secret from vaul
 
 create or replace function private.send_email(addr text, subject text, headline text, body text, stop_link text) returns void
 language plpgsql set search_path = '' as $$
-declare site text := 'https://tanviranjum21.github.io/Strength_coach/';
+declare site text := 'https://my-strength-coach.vercel.app/';
 begin
   perform net.http_post(
     url := 'https://api.brevo.com/v3/smtp/email',
@@ -121,7 +121,7 @@ begin
       if found then
         insert into private.reminder_log as g (user_id, last_for) values (u.id, m.for_day)
           on conflict (user_id) do update set last_for = excluded.last_for returning g.token into tok;
-        perform private.send_email(u.email, m.subject, m.headline, m.body, 'https://tanviranjum21.github.io/Strength_coach/stop.html#' || tok);
+        perform private.send_email(u.email, m.subject, m.headline, m.body, 'https://my-strength-coach.vercel.app/stop.html#' || tok);
       end if;
     exception when others then raise warning 'reminder skipped for %: %', u.id, sqlerrm;
     end;
@@ -149,7 +149,7 @@ begin
     select id into i from vault.secrets where name = s.n;
     if i is null then perform vault.create_secret(s.val, s.n); else perform vault.update_secret(i, s.val); end if;
   end loop;
-  perform private.send_email(trim(sender), 'Your reminders are working', 'Your reminders are working', 'This is the test email from your Strength coach setup.', 'https://tanviranjum21.github.io/Strength_coach/');
+  perform private.send_email(trim(sender), 'Your reminders are working', 'Your reminders are working', 'This is the test email from your Strength coach setup.', 'https://my-strength-coach.vercel.app/');
   return 'Saved. Check your inbox and spam folder for a test email.';
 end $$;
 

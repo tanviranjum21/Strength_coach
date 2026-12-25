@@ -25,7 +25,7 @@ async function flush() {
   if (!failed && Object.keys(dirty).length) { clearTimeout(put.t); put.t = setTimeout(flush, 300); }
 }
 addEventListener('online', flush);
-function status(m = failed) { $('#save').hidden = !m; $('#save div').textContent = m; if (m && window.Cloud && !uid) $('#save div').insertAdjacentHTML('beforeend', ' <a href="#account" style="color:inherit">Sign in to save it</a>'); }
+function status(m = failed) { $('#save').hidden = !m; $('#save div').textContent = m; if (m && window.Cloud && !uid) $('#save div').insertAdjacentHTML('beforeend', ` <a href="#account" style="color:inherit">${window.MOVED ? 'Create account or sign in' : 'Sign in to save it'}</a>`); }
 function got(c, fromServer) {
   for (const [k, q] of Object.entries(dirty)) if (k.split('/')[0] === c) lay(k, q.d ? undefined : q.v);
   if (fromServer) persist();
@@ -43,7 +43,7 @@ async function connect() {
     gave = true; const k = window.Cloud ? 'local' : lastId || 'local'; S = { ...blank(), ...ls.get('data:' + k) }; dirty = ls.get('dirty:' + k) || {}; status(m); ready = true; render(); };
   const timer = setTimeout(() => fallback('Your saved log cannot be reached yet. This is the copy in this browser.'), 10000);
   const [d, u] = await Promise.all([use('db'), use('user')]), id = u && await u.id().catch(() => null);
-  if (!d || !id) { clearTimeout(timer); fallback(window.Cloud ? 'Your log is kept in this browser only.' : 'Your log is being kept in this browser only.'); return; }
+  if (!d || !id) { clearTimeout(timer); fallback(window.Cloud ? (window.MOVED ? MOVED + ' Create an account here first to take your log with you.' : 'Your log is kept in this browser only.') : 'Your log is being kept in this browser only.'); return; }
   const before = gave ? { S, dirty, same: lastId === id } : null, localDirty = ls.get('dirty:local') || {};
   if (!before || !before.same) {
     S = { ...blank(), ...ls.get('data:' + id) }; dirty = ls.get('dirty:' + id) || {};
