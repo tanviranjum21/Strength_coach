@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Strength coach</title>
+<meta name="claude:search" content="A personal strength and fitness coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan, sets a weight and rep target for every exercise from the last session, times rests, and tracks cardio, protein, body weight and personal bests. Includes a chat with a coach. Bold red with a barbell that gains a plate for each workout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15100f);--ink:light-dark(#17110f,#f6efec);--pan:light-dark(#f4f0ee,#241c1a);--mut:light-dark(#665852,#b9aaa4);--line:light-dark(#dcd3cf,#43362f);--red:light-dark(#c4122f,#d62a45);--redt:light-dark(#b50f2a,#ff7f8c);--hero:light-dark(#c4122f,#8f0e24);--yel:#ffd21f;--ok:light-dark(#17703a,#62c987)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6.5vw,56px)}h2{font-size:30px;margin-bottom:14px}h3{font-size:23px}p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
+nav{position:sticky;top:0;z-index:5;background:var(--hero)}nav .wrap{display:flex;gap:4px}
+nav a{color:#fff;text-decoration:none;font-weight:600;padding:12px 14px;border-bottom:4px solid transparent}nav a[aria-current]{border-color:var(--yel)}
+.hero{background:var(--hero);color:#fff;overflow:hidden}.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center;padding-block:28px}
+.hero p{font-size:18px}.hero svg{width:100%;display:block}.hero .row{margin-top:18px}
+main section{padding-block:30px}main section+section{border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px}.two>*>div:not([class])+div:not([class]),.two>*>.pan+div{margin-top:32px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+button,.btn{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}button:disabled{opacity:.55;cursor:default}
+.pri{background:var(--red);border-color:var(--red);color:#fff}.yel{background:var(--yel);border-color:var(--yel);color:#17110f;font-size:19px;padding:12px 26px}.gho{background:transparent;border-color:#ffffff90;color:#fff}
+.txt{border:0;background:none;text-decoration:underline;padding:8px 4px;color:var(--redt)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px #17110f}
+input,select,textarea{font:16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+label{font-weight:500}.f{display:grid;gap:4px}.mut{color:var(--mut)}.sm{font-size:14px}
+ul.list{list-style:none;margin:0;padding:0}.list li{padding:12px 0;border-bottom:1px solid var(--line)}.list li:last-child{border:0}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px}.ex .num{font-size:24px;text-align:right}.ex p{grid-column:1/-1;margin:0;font-size:15px;color:var(--mut)}
+.bar{height:14px;background:var(--pan);border-radius:4px;position:relative;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:0 4px 4px 0}
+.big{font-size:44px}.pan{background:var(--pan);border-radius:8px;padding:18px}
+fieldset{border:0;padding:0;margin:0 0 26px}legend{font:700 23px "Barlow Condensed","Arial Narrow",sans-serif;padding:0;margin-bottom:10px}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch label{position:relative;border:1.5px solid var(--line);border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer}
+.ch input{position:absolute;opacity:0;inset:0;height:100%;cursor:pointer}.ch label:has(:checked){background:var(--red);border-color:var(--red);color:#fff}.ch label:has(:focus-visible){outline:3px solid var(--yel);outline-offset:2px}.ch small{display:block;font-weight:400;font-size:14px}
+.card{border-top:3px solid var(--ink);padding:18px 0 28px}.card.fin{border-color:var(--ok)}
+.set{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 92px;gap:8px;align-items:center;margin-top:8px}.set.nw{grid-template-columns:26px minmax(0,1fr) 92px}.set input{text-align:center;font-weight:600;font-size:18px}
+.set button{padding:8px}.set .on{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10180f)}.hd{color:var(--mut);font-size:14px;text-align:center;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:0 48px}
+.eff{margin-top:14px}.eff button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.eff button{padding:8px 12px}
+details summary{cursor:pointer;padding:10px 0;font-weight:500}
+#rest{position:fixed;inset:auto 0 0;z-index:6;background:#17110f;color:#fff;padding:10px 16px}#rest .row{max-width:1128px;margin:auto}#rest .num{font-size:38px;min-width:90px}#rest button{background:transparent;color:#fff;border-color:#ffffff70}
+#toast{position:fixed;left:50%;translate:-50% 0;bottom:84px;z-index:7;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:6px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px)}#toast button{background:none;border:0;color:inherit;text-decoration:underline;padding:4px}
+#rest[hidden],#toast[hidden],#save[hidden]{display:none}#save{background:var(--yel);color:#17110f;font-weight:500;padding:8px 0}
+.chart{position:relative}.chart svg{display:block;width:100%;height:230px;touch-action:pan-y}.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:4px 8px;border-radius:4px;white-space:nowrap;top:0}
+.mus{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;gap:10px;align-items:center;margin-bottom:9px}.mus .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.wks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;height:150px}.wks div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--mut)}.wks i{display:block;height:15px;background:var(--red);border-radius:3px;margin-top:2px}
+.msg{max-width:70ch;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{background:var(--pan);border-radius:8px;padding:12px 16px;margin-left:auto;width:fit-content}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 48px}
+@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}nav a{padding:12px 10px}}
+@media(prefers-reduced-motion:no-preference){.plate.new{animation:slide .5s ease-out}@keyframes slide{from{transform:translateX(200px);opacity:0}}}
+</style></head><body>
+<nav aria-label="Main"><div class="wrap" id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div></nav>
+<div id="save" role="status" hidden><div class="wrap"></div></div>
+<main id="main"><div class="hero"><div class="wrap"><div><h1>Strength coach</h1><p>Opening your training log.</p></div></div></div></main>
+<div id="rest" hidden></div><div id="toast" role="status" hidden></div>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>
