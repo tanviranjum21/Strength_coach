@@ -1,0 +1,75 @@
+/* Every colour, size and space in the app comes from here. See docs/design-system.md. */
+:root {
+  color-scheme: light dark;
+
+  /* Brand: competition plate red, plate yellow, and the iron of the bar. */
+  --red-600: #c4122f;
+  --red-700: #a50d25;
+  --red-900: #8f0e24;
+  --yellow-400: #ffd21f;
+  --iron-900: #17110f;
+  --chalk-50: #f6efec;
+
+  /* Colour roles. Components use these, never the brand values above. */
+  --color-page: light-dark(#fff, #15100f);
+  --color-surface: light-dark(#f5f1ef, #241c1a);
+  --color-ink: light-dark(var(--iron-900), var(--chalk-50));
+  --color-muted: light-dark(#665852, #b9aaa4);
+  --color-line: light-dark(#dcd3cf, #43362f);
+  --color-line-strong: light-dark(#94857f, #857269);
+  --color-primary: light-dark(var(--red-600), #d62a45);
+  --color-primary-hover: light-dark(var(--red-700), #bf203a);
+  --color-primary-text: light-dark(#b50f2a, #ff7f8c);
+  --color-hero: light-dark(var(--red-600), var(--red-900));
+  --color-accent: var(--yellow-400);
+  --color-success: light-dark(#17703a, #62c987);
+  --color-on-success: light-dark(#fff, #10180f);
+
+  /* Type: a condensed face for numbers and headings, a plain one for reading. Ratio 1.25. */
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: Barlow, system-ui, sans-serif;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.125rem;
+  --text-title: 1.5rem;
+  --text-heading: 1.9375rem;
+  --text-heading-large: clamp(2rem, 1.5rem + 2.2vw, 3rem);
+  --text-page: clamp(2.5rem, 1.9rem + 2.6vw, 3.75rem);
+  --text-figure: 2.75rem;
+  --text-figure-large: clamp(4rem, 3rem + 5vw, 6.5rem);
+  --measure: 65ch;
+
+  /* Space: multiples of 4px. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* Shape. Controls are tight like machined metal, and containers a little softer. */
+  --radius-small: 4px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --border: 1.5px;
+  --tap-target: 2.75rem;
+  --container: 72.5rem;
+  --gutter: max(1rem, 3vw);
+  --shadow-float: 0 12px 32px rgb(23 17 15 / 0.28);
+
+  --layer-header: 10;
+  --layer-rest: 20;
+  --layer-toast: 30;
+
+  /* Fixed bars at the bottom of small screens. */
+  --tab-bar: 0px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --tab-bar: calc(3.75rem + env(safe-area-inset-bottom));
+    --text-figure: 2.375rem;
+  }
+}

@@ -1,0 +1,70 @@
+/** Starts the app. */
+import { connect, notice, userId } from './services/store.js';
+import { account } from './services/account.js';
+import { listenForEvents, onActions } from './ui/events.js';
+import { $, html } from './ui/html.js';
+import { closeMenu, setUpMenu } from './ui/menu.js';
+import { startRestClock } from './ui/rest-timer.js';
+import { getCurrentView, registerViews, render } from './ui/router.js';
+import { accountView } from './ui/views/account.js';
+import { planView } from './ui/views/plan.js';
+import { profileView } from './ui/views/profile.js';
+import { progressView } from './ui/views/progress.js';
+import { readyView } from './ui/views/ready.js';
+import { remindersView } from './ui/views/reminders.js';
+import { setupView } from './ui/views/setup.js';
+import { todayView } from './ui/views/today.js';
+import { welcomeView } from './ui/views/welcome.js';
+import { isEditingWorkout, stopEditing, summaryView, workoutView } from './ui/views/workout.js';
+
+registerViews(
+  {
+    welcome: welcomeView,
+    setup: setupView,
+    ready: readyView,
+    today: todayView,
+    workout: workoutView,
+    summary: summaryView,
+    progress: progressView,
+    plan: planView,
+    profile: profileView,
+    reminders: remindersView,
+    account: accountView,
+  },
+  { isEditingWorkout },
+);
+
+function showNotice() {
+  const { moved } = document.documentElement.dataset;
+  const text = moved
+    ? `This site has moved to ${moved}. Create an account here first to take your log with you.`
+    : notice;
+  const canSignIn = account && !userId;
+  $('#notice').hidden = !text;
+  $('#notice .container').innerHTML = html`
+    ${text} ${canSignIn && html`<a href="#account">${moved ? 'Create account or sign in' : 'Sign in'}</a>`}
+  `;
+}
+
+/** Fresh data must not interrupt a workout or someone typing. */
+function isMidTask() {
+  const focused = document.activeElement;
+  const isTyping = /^(INPUT|TEXTAREA|SELECT)$/.test(focused?.tagName) && $('#main').contains(focused);
+  return isTyping || (getCurrentView() === 'workout' && Boolean($('.exercise-card')));
+}
+
+onActions({ skip: () => $('#main').focus() });
+listenForEvents();
+setUpMenu();
+startRestClock();
+
+addEventListener('hashchange', () => {
+  if (location.hash !== '#workout') stopEditing();
+  closeMenu();
+  render();
+});
+
+connect((change) => {
+  if (change === 'notice') showNotice();
+  else if (!isMidTask()) render();
+});

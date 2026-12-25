@@ -1,0 +1,35 @@
+import { parseDateKey } from '../domain/dates.js';
+
+/** At most one decimal: 62.5, 60. */
+export const formatNumber = (value) => String(Math.round(value * 10) / 10);
+
+export const pluralize = (count, noun) => `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`;
+
+const formatDate = (key, options) => parseDateKey(key).toLocaleDateString(undefined, options);
+export const formatDay = (key) => formatDate(key, { weekday: 'short', day: 'numeric', month: 'short' });
+export const formatShortDate = (key) => formatDate(key, { day: 'numeric', month: 'short' });
+export const formatWeekday = (key) => formatDate(key, { weekday: 'short' });
+
+export const formatReps = ([low, high], isTimed) => `${low} to ${high}${isTimed ? ' s' : ''}`;
+
+/** "60 kg × 10, 10, 9" when every set used one weight, otherwise "60×10, 55×12". */
+export function formatSets(entry, exercise, unit) {
+  const done = entry.sets.filter((set) => set.done);
+  const weights = new Set(done.map((set) => set.w));
+  if (weights.size > 1) return done.map((set) => `${formatNumber(set.w || 0)}×${set.r}`).join(', ');
+  const [weight] = weights;
+  const load = weight == null ? '' : `${formatNumber(weight)} ${unit} × `;
+  return `${load}${done.map((set) => set.r).join(', ')}${exercise.timed ? ' s' : ''}`;
+}
+
+/** Joins as "a", "a and b" or "a, b and c". */
+export function formatList(items) {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/** Reads a typed number, accepting a comma as the decimal point. Null when it is not one. */
+export function parseNumber(text) {
+  const value = parseFloat(String(text ?? '').replace(',', '.'));
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}

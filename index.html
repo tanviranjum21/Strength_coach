@@ -1,87 +1,89 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<title>Strength Coach</title>
-<meta name="claude:search" content="A free personal strength coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan from your goal, equipment and health conditions such as high blood pressure, prediabetes, high cholesterol or heart disease, sets a target for every exercise, and tracks workouts, streaks, cardio, protein and body weight. Bold red with a barbell that gains a plate for each workout.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A free weekly strength plan built around your goal, your equipment and your health, with a clear target for every set.">
-<script src="moved.js?v=6613031bee"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#15100f);--ink:light-dark(#17110f,#f6efec);--pan:light-dark(#f4f0ee,#241c1a);--mut:light-dark(#665852,#b9aaa4);--line:light-dark(#dcd3cf,#43362f);--red:light-dark(#c4122f,#d62a45);--redt:light-dark(#b50f2a,#ff7f8c);--hero:light-dark(#c4122f,#8f0e24);--yel:#ffd21f;--ok:light-dark(#17703a,#62c987)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
-h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(38px,6.5vw,56px)}h2{font-size:30px;margin-bottom:14px}h3{font-size:23px}p{margin:0 0 12px;max-width:68ch}
-.wrap{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
-nav{position:sticky;top:0;z-index:5;background:var(--hero)}nav .wrap{display:flex;justify-content:space-between;align-items:center;position:relative}#tabs{display:flex;gap:4px}
-nav a{white-space:nowrap;color:#fff;text-decoration:none;font-weight:600;padding:12px 14px;border-bottom:4px solid transparent}nav a[aria-current]{border-color:var(--yel)}
-.hero{background:var(--hero);color:#fff;overflow:hidden}.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center;padding-block:28px}
-.hero p{font-size:18px}.hero svg{width:100%;display:block}.hero .row{margin-top:18px}
-main section{padding-block:30px}main section+section{border-top:1px solid var(--line)}
-.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px}.two>*>div:not([class])+div:not([class]),.two>*>.pan+div{margin-top:32px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
-button,.btn{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button:hover{border-color:var(--mut)}button:disabled{opacity:.55;cursor:default}
-.pri{background:var(--red);border-color:var(--red);color:#fff}.yel{background:var(--yel);border-color:var(--yel);color:#17110f;font-size:19px;padding:12px 26px}.gho{background:transparent;border-color:#ffffff90;color:#fff}
-.txt{border:0;background:none;text-decoration:underline;padding:8px 4px;color:var(--redt)}
-:focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px #17110f}
-input,select,textarea{font:16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
-label{font-weight:500}.f{display:grid;gap:4px}.mut{color:var(--mut)}.sm{font-size:14px}
-ul.list{list-style:none;margin:0;padding:0}.list li{padding:12px 0;border-bottom:1px solid var(--line)}.list li:last-child{border:0}
-.ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px}.ex .num{font-size:24px;text-align:right}.ex p{grid-column:1/-1;margin:0;font-size:15px;color:var(--mut)}
-.bar{height:14px;background:var(--pan);border-radius:4px;position:relative;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:0 4px 4px 0}
-.big{font-size:44px}.pan{background:var(--pan);border-radius:8px;padding:18px}
-fieldset{border:0;padding:0;margin:0 0 26px}legend{font:700 23px "Barlow Condensed","Arial Narrow",sans-serif;padding:0;margin-bottom:10px}
-.ch{display:flex;flex-wrap:wrap;gap:8px}.ch label{position:relative;border:1.5px solid var(--line);border-radius:6px;padding:10px 16px;min-height:44px;cursor:pointer}
-.ch input{position:absolute;opacity:0;inset:0;height:100%;cursor:pointer}.ch label:has(:checked){background:var(--red);border-color:var(--red);color:#fff}.ch label:has(:focus-visible){outline:3px solid var(--yel);outline-offset:2px}.ch small{display:block;font-weight:400;font-size:14px}
-.card{border-top:3px solid var(--ink);padding:18px 0 28px}.card.fin{border-color:var(--ok)}
-.set{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 92px;gap:8px;align-items:center;margin-top:8px}.set.nw{grid-template-columns:26px minmax(0,1fr) 92px}.set input{text-align:center;font-weight:600;font-size:18px}
-.set button{padding:8px}.set .on{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10180f)}.hd{color:var(--mut);font-size:14px;text-align:center;margin-top:12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:0 48px}
-.eff{margin-top:14px}.eff button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.eff button{padding:8px 12px}
-details summary{cursor:pointer;padding:10px 0;font-weight:500}
-#burger{background:none;border:0;color:#fff;padding:0;width:44px;display:grid;place-items:center}
-#menu{position:absolute;right:max(16px,3vw);top:calc(100% + 6px);width:min(300px,calc(100vw - 32px));background:var(--bg);border:1.5px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0004;padding:8px}#menu[hidden]{display:none}
-#menu a,#menu button{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:500;text-decoration:none;text-align:left}#menu a:hover,#menu button:hover{background:var(--pan)}
-.who{display:flex;gap:12px;align-items:center;padding:8px 12px 12px;margin-bottom:6px;border-bottom:1px solid var(--line)}.who p{margin:0;overflow-wrap:anywhere}.ava{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--yel);color:#17110f;font-size:24px}.ava.lg{width:88px;height:88px;font-size:48px}
-.quote{background:var(--pan)}.quote figure{margin:0;padding-block:20px}.quote blockquote{margin:0;font:600 clamp(22px,3.4vw,28px)/1.2 "Barlow Condensed","Arial Narrow",sans-serif;max-width:46ch}.quote figcaption{margin-top:6px;font-size:14px;color:var(--mut)}
-#namef button{flex:none}.strk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 36px;align-items:center}.strk .fl{display:flex;gap:12px;align-items:center}.strk .fl svg{width:44px;flex:none}.strk .num{font-size:52px}
-.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px;text-align:center;font-size:14px;color:var(--mut)}.wk i{display:grid;place-items:center;width:34px;height:34px;margin:4px auto 0;border-radius:50%;background:var(--pan);font-style:normal}.wk .plan{background:none;border:2.5px solid var(--red)}.wk .yes{background:var(--red);color:#fff}.wk .miss{background:none;border:2px dashed var(--mut)}.wk .now{color:var(--ink);font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.stats .num{font-size:44px}
-.step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}.step p{margin:0;color:var(--mut);font-size:15px}.step button{min-width:96px}
-#rest{position:fixed;inset:auto 0 0;z-index:6;background:#17110f;color:#fff;padding:10px 16px}#rest .row{max-width:1128px;margin:auto}#rest .num{font-size:38px;min-width:90px}#rest button{background:transparent;color:#fff;border-color:#ffffff70}
-#toast{position:fixed;left:50%;translate:-50% 0;bottom:84px;z-index:7;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:6px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px)}#toast button{background:none;border:0;color:inherit;text-decoration:underline;padding:4px}
-#rest[hidden],#toast[hidden],#save[hidden]{display:none}#save{background:var(--yel);color:#17110f;font-weight:500;padding:8px 0}
-.chart{position:relative}.chart svg{display:block;width:100%;height:230px;touch-action:pan-y}.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:4px 8px;border-radius:4px;white-space:nowrap;top:0}
-.mus{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;gap:10px;align-items:center;margin-bottom:9px}.mus .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
-.wks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;height:150px}.wks div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--mut)}.wks i{display:block;height:15px;background:var(--red);border-radius:3px;margin-top:2px}
-.msg{max-width:70ch;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{background:var(--pan);border-radius:8px;padding:12px 16px;margin-left:auto;width:fit-content}
-table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
-.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 48px}
-#brand{font-size:26px;padding:8px 0;border:0}#brand,#signin{display:none}.out #brand,.out #signin{display:block}.out #tabs,.out #burger{display:none}.out{padding-bottom:0}
-.xl{font-size:clamp(32px,4.6vw,46px)}.lg{font-size:19px;padding:12px 28px}.btn{display:inline-flex;align-items:center}
-.land .wrap{min-height:min(620px,calc(100svh - 60px));padding-block:36px}.rack .row{justify-content:center;margin-top:6px}
-.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{display:inline-flex;align-items:center;gap:8px;min-width:48px;justify-content:center}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hero .seg button{background:transparent;color:#fff;border-color:#ffffff90}.hero .seg [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#17110f}
-.opt{display:flex;flex-wrap:wrap;gap:16px 40px}.opt b{display:block;margin-bottom:8px}.ic{width:24px;height:24px;flex:none}
-.figs{display:flex;flex-wrap:wrap;gap:8px 44px;margin:22px 0;font-size:17px}.figs>div{display:flex;align-items:baseline;gap:8px}.figs .num{font-size:52px;color:var(--redt)}
-.week{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}.week>div{background:var(--pan);border-radius:8px;padding:18px}.week ul{list-style:none;margin:10px 0 0;padding:0}.week li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.week b{white-space:nowrap}
-.dark{background:#17110f;color:#f6efec}.dark .seg button{background:transparent;color:#fff;border-color:#ffffff70}.dark .seg [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#17110f}.try{display:grid;gap:20px;margin-top:22px}.try>div:not(:last-child){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}.try label{grid-column:1/-1}.try output{font-weight:600;min-width:64px}.try b{display:block;margin-bottom:8px;font-weight:500}input[type=range]{padding:0;border:0;background:none;accent-color:var(--yel)}
-.next{background:var(--hero);color:#fff;border-radius:8px;padding:28px}.next p{margin:0}.next .num{font-size:clamp(64px,10vw,104px)}.next .sub{font-size:34px}
-.ticks{list-style:none;margin:0 0 16px;padding:0;font-size:18px}.ticks li{display:flex;gap:12px;padding:8px 0}.ticks .ic{color:var(--ok);margin-top:2px}
-footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding-block:26px;color:var(--mut);align-items:center}footer span{flex:1}footer a{color:inherit;padding:10px 0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.tiles label{font-size:18px;font-weight:600;padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;align-content:start}.tiles label:not(:has(.ic)){grid-template-columns:minmax(0,1fr)}.tiles small{grid-column:1/-1;margin-top:6px}.ch label:hover{border-color:var(--red)}.days2 label{min-width:64px;text-align:center;font-weight:600;font-size:20px}
-.fresh #save{display:none}.hero h1+p{margin-top:12px}.wiz .hero .wrap{grid-template-columns:auto minmax(0,300px);justify-content:space-between;padding-block:12px}.wiz .hero svg{max-height:110px}.wiz fieldset{min-height:300px}.wiz legend,.wiz .xl{font-size:clamp(30px,5vw,42px);line-height:1.05}legend:focus{outline:0;box-shadow:none}.ask{margin-top:22px}.err{color:var(--redt);font-weight:600;margin:12px 0 0}.err:empty{display:none}
-.chk{display:flex;gap:12px;margin-top:18px;max-width:68ch}.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}.chk a{color:var(--redt)}
-.stopb{background:var(--yel);color:#17110f;border-radius:8px;padding:24px}.stopb p{font-size:18px}
-.acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100svh - 56px)}.acc .hero .wrap{display:block;padding-block:48px}.acc section{padding-block:48px;max-width:560px;margin:0}.pw{display:flex;gap:8px}.pw button{flex:none}
-@media(max-width:640px){.acc{grid-template-columns:minmax(0,1fr);min-height:0}.acc .hero .wrap,.acc section{padding-block:24px}.acc .hero svg{display:none}.land .wrap{min-height:0}.wiz .hero .wrap{grid-template-columns:auto minmax(0,150px)}.wiz .hero svg{order:0;max-height:80px}.wiz fieldset{min-height:0}.xl{font-size:32px}}
-@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}.strk{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}nav a{padding:12px 7px}}
-@media(prefers-reduced-motion:no-preference){.plate.new{animation:slide .5s ease-out}@keyframes slide{from{transform:translateX(200px);opacity:0}}}
-</style></head><body>
-<nav aria-label="Main"><div class="wrap"><a id="brand" href="#welcome" class="num">Strength Coach</a><div id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div><a id="signin" href="#account">Sign in</a><button id="burger" data-act="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><div id="menu" hidden></div></div></nav>
-<div id="save" role="status" hidden><div class="wrap"></div></div>
-<main id="main"><div class="hero"><div class="wrap"><div><h1>Strength Coach</h1><p>Opening your training log.</p></div></div></div></main>
-<div id="rest" hidden></div><div id="toast" role="status" hidden></div>
-<script src="config.js?v=eee49879cc"></script><script src="vendor/supabase-2.120.0.js?v=41d8bb734a"></script><script src="cloud.js?v=ee01aa458c"></script><script src="care.js?v=ef395eccef"></script><script src="engine.js?v=3ee1601f1c"></script><script src="quotes.js?v=724e7f910d"></script><script src="app.js?v=be5ad38225"></script>
-</body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Strength Coach</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="A free weekly strength plan built around your goal, your equipment and your health, with a clear target for every set."
+    />
+    <meta property="og:title" content="Strength Coach" />
+    <meta
+      property="og:description"
+      content="A free weekly strength plan built around your goal, your equipment and your health."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#c4122f" />
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <script src="src/legacy-redirect.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="src/styles/tokens.css" />
+    <link rel="stylesheet" href="src/styles/base.css" />
+    <link rel="stylesheet" href="src/styles/layout.css" />
+    <link rel="stylesheet" href="src/styles/components.css" />
+    <link rel="stylesheet" href="src/styles/views.css" />
+    <script src="vendor/supabase-2.120.0.js" defer></script>
+    <script type="module" src="src/main.js"></script>
+  </head>
+  <body>
+    <button type="button" class="skip-link" data-action="skip">Skip to content</button>
+    <header class="site-header">
+      <div class="container site-header__row">
+        <a class="site-header__brand" href="#today">Strength Coach</a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="#today"
+            ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12h20M6 6v12M9 8v8M18 6v12M15 8v8" /></svg
+            >Today</a
+          >
+          <a href="#progress"
+            ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg
+            >Progress</a
+          >
+          <a href="#plan"
+            ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5" /></svg
+            >Plan</a
+          >
+          <a href="#profile"
+            ><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6" /></svg
+            >Profile</a
+          >
+        </nav>
+        <a class="site-header__account" id="account-link" href="#account">Sign in</a>
+        <button
+          type="button"
+          class="site-header__menu"
+          id="menu-button"
+          data-action="menu:toggle"
+          aria-expanded="false"
+          aria-controls="menu"
+          aria-label="Menu"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+        </button>
+        <div class="menu" id="menu" hidden></div>
+      </div>
+    </header>
+    <div class="notice-bar" id="notice" role="status" hidden><div class="container"></div></div>
+    <main id="main" tabindex="-1">
+      <section class="hero">
+        <div class="container section">
+          <h1>Strength Coach</h1>
+          <p class="lead">Opening your training log.</p>
+        </div>
+      </section>
+    </main>
+    <div class="rest-timer" id="rest" hidden></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <noscript><p class="container section">Strength Coach needs JavaScript to build your plan.</p></noscript>
+  </body>
+</html>

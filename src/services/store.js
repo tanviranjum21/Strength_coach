@@ -1,0 +1,177 @@
+/**
+ * Everything a person has saved. A change shows at once, is kept in this browser, and is then sent to
+ * their account when there is one. Anything not yet sent waits in `pending` and is tried again.
+ *
+ * Keys are `profile` or `collection/id`, such as `sessions/2026-12-25-ab12cd`.
+ */
+import { account } from './account.js';
+import { readLocal, writeLocal } from './storage.js';
+
+const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days'];
+const SAVE_DELAY_MS = 500;
+const RETRY_MS = 15_000;
+const SLOW_ACCOUNT_MS = 10_000;
+const LOCAL_USER = 'local';
+
+const MESSAGES = {
+  localOnly: 'Your log is kept in this browser only.',
+  slow: 'Your saved log cannot be reached yet. This is the copy in this browser.',
+  notSent: 'Not saved to your account yet. Entries are kept in this browser and will be sent again.',
+};
+
+const createEmptyState = () => ({ profile: null, sessions: {}, cardio: {}, weights: {}, days: {} });
+
+/** Read-only outside this file: use save() and remove(). */
+export let state = createEmptyState();
+export let userId = null;
+export let isReady = false;
+/** What the bar at the top of the page should say, or an empty string. */
+export let notice = '';
+
+/** @type {Record<string, { v?: unknown, d?: 1 }>} Unsent changes: a value, or `d` for a deletion. */
+let pending = {};
+let isSending = false;
+let saveTimer = 0;
+let retryTimer = 0;
+let onChange = () => {};
+
+export const countPending = () => Object.keys(pending).length;
+export const cancelScheduledSaves = () => [saveTimer, retryTimer].forEach(clearTimeout);
+
+const withDefaults = (saved) => ({ ...createEmptyState(), ...saved });
+
+function persist() {
+  const owner = userId || LOCAL_USER;
+  writeLocal('last', owner);
+  writeLocal(`data:${owner}`, state);
+  writeLocal(`dirty:${owner}`, pending);
+}
+
+function apply(key, value) {
+  const [collection, id] = key.split('/');
+  if (!id) state[collection] = value ?? null;
+  else if (value === undefined) delete state[collection][id];
+  else state[collection][id] = value;
+}
+
+function change(key, value) {
+  apply(key, value);
+  pending[key] = value === undefined ? { d: 1 } : { v: value };
+  persist();
+  scheduleSend(SAVE_DELAY_MS);
+}
+
+export const save = (key, value) => change(key, value);
+export const remove = (key) => change(key, undefined);
+/** For undo: puts a value back, or removes it when there was none. */
+export const restore = (key, value) => change(key, value);
+
+function setNotice(message) {
+  notice = message;
+  onChange('notice');
+}
+
+function toPath(key) {
+  return `data/users/${userId}/${key.includes('/') ? 'lists/' : ''}${key}`;
+}
+
+function scheduleSend(delay) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(sendPending, delay);
+}
+
+export async function sendPending() {
+  if (!account || !userId || isSending) return;
+  isSending = true;
+  let failed = false;
+  for (const [key, entry] of Object.entries(pending)) {
+    try {
+      if (entry.d) await account.deleteRow(toPath(key));
+      else await account.saveRow(toPath(key), structuredClone(entry.v));
+      // It may have changed again while it was being sent.
+      if (pending[key] === entry) delete pending[key];
+    } catch {
+      failed = true;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(sendPending, RETRY_MS);
+      break;
+    }
+  }
+  isSending = false;
+  persist();
+  setNotice(failed ? MESSAGES.notSent : '');
+  if (!failed && countPending()) scheduleSend(300);
+}
+
+/** Builds the state from account rows, then lays unsent changes on top. */
+function readRows(rows) {
+  const next = createEmptyState();
+  const base = `data/users/${userId}/`;
+  for (const [path, data] of rows) {
+    if (!path.startsWith(base)) continue;
+    const key = path.slice(base.length).replace(/^lists\//, '');
+    const [collection, id] = key.split('/');
+    if (id && COLLECTIONS.includes(collection)) next[collection][id] = structuredClone(data);
+    else if (key === 'profile') next.profile = structuredClone(data);
+  }
+  state = next;
+  for (const [key, entry] of Object.entries(pending)) apply(key, entry.v);
+}
+
+function open(message = '') {
+  isReady = true;
+  setNotice(message);
+  onChange('data');
+}
+
+function openWithoutAccount() {
+  state = withDefaults(readLocal(`data:${LOCAL_USER}`));
+  pending = readLocal(`dirty:${LOCAL_USER}`) || {};
+  open(MESSAGES.localOnly);
+}
+
+function openWithAccount(id) {
+  userId = id;
+  state = withDefaults(readLocal(`data:${id}`));
+  pending = readLocal(`dirty:${id}`) || {};
+
+  // Entries logged before signing in move into the account. Their plan does too, if it has none.
+  const localPending = readLocal(`dirty:${LOCAL_USER}`) || {};
+  const localProfile = localPending.profile?.v;
+  for (const [key, entry] of Object.entries(localPending)) {
+    if (!key.includes('/') || pending[key]) continue;
+    pending[key] = entry;
+    apply(key, entry.v);
+  }
+  persist();
+
+  // Slow connection: open this browser's copy. Never offer setup over a plan that could not be read.
+  const slowTimer = setTimeout(() => {
+    if (!isReady && state.profile) open(MESSAGES.slow);
+    else if (!isReady) setNotice(MESSAGES.slow);
+  }, SLOW_ACCOUNT_MS);
+
+  account.onRows((rows) => {
+    clearTimeout(slowTimer);
+    readRows(rows);
+    if (!state.profile && localProfile) {
+      apply('profile', localProfile);
+      pending.profile = { v: localProfile };
+    }
+    persist();
+    writeLocal(`dirty:${LOCAL_USER}`, {});
+    writeLocal(`data:${LOCAL_USER}`, null);
+    if (isReady) onChange('data');
+    else open();
+    sendPending();
+  });
+}
+
+/** @param {(kind: 'data'|'notice') => void} listener Called when the page should catch up. */
+export function connect(listener) {
+  onChange = listener;
+  addEventListener('online', sendPending);
+  const id = account?.getUserId();
+  if (id) openWithAccount(id);
+  else openWithoutAccount();
+}

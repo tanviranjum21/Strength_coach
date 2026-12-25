@@ -1,15 +1,27 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Stop reminders</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<style>:root{color-scheme:light dark}body{font:18px/1.5 system-ui,sans-serif;max-width:520px;margin:auto;padding:48px 16px;background:light-dark(#fff,#15100f);color:light-dark(#17110f,#f6efec)}h1{line-height:1.1}button{font:600 18px system-ui;min-height:48px;padding:10px 24px;border:0;border-radius:6px;background:#c4122f;color:#fff;cursor:pointer}a{color:light-dark(#b50f2a,#ff7f8c)}</style></head><body>
-<h1>Stop workout reminders?</h1><p id="m" role="status">You will not get any more reminder emails. Your account and progress stay as they are.</p>
-<p><button id="b">Stop reminders</button></p><p><a href="./">Go to Strength coach</a></p>
-<script src="config.js?v=eee49879cc"></script><script>
-document.getElementById('b').onclick = async () => {
-  const b = document.getElementById('b'), m = document.getElementById('m'), t = location.hash.slice(1), c = COACH_CONFIG; b.disabled = true;
-  try {
-    if (!/^[0-9a-f-]{36}$/.test(t)) throw 0;
-    const r = await fetch(c.url + '/rest/v1/rpc/stop_reminders', { method: 'POST', headers: { apikey: c.key, 'content-type': 'application/json' }, body: JSON.stringify({ t }) });
-    if (!r.ok) throw 0; m.textContent = 'Done. You can turn reminders on again in the app at any time.'; b.hidden = true;
-  } catch { m.textContent = 'That did not work. Open the link from the email again, or turn reminders off in the app under Workout days.'; b.disabled = false; }
-};
-</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stop reminders</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="src/styles/tokens.css" />
+    <link rel="stylesheet" href="src/styles/base.css" />
+    <link rel="stylesheet" href="src/styles/page.css" />
+    <link rel="stylesheet" href="src/styles/components.css" />
+    <script type="module" src="src/stop-reminders.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Stop workout reminders?</h1>
+      <p id="message" role="status">
+        You will not get any more reminder emails. Your account and progress stay as they are.
+      </p>
+      <p>
+        <button type="button" class="button button--primary button--large" id="stop">Stop reminders</button>
+      </p>
+      <p><a href="./">Go to Strength Coach</a></p>
+    </main>
+  </body>
+</html>

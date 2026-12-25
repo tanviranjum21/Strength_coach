@@ -1,0 +1,50 @@
+import { account } from '../services/account.js';
+import { getName } from '../services/selectors.js';
+import { userId } from '../services/store.js';
+import { onActions } from './events.js';
+import { $, html } from './html.js';
+
+const menuContent = () => {
+  const name = getName();
+  const email = userId && account ? account.getEmail() : '';
+  return html`
+    <div class="menu__person">
+      <span class="avatar" aria-hidden="true">${(name || 'Y')[0].toUpperCase()}</span>
+      <p><b>${name || 'Your profile'}</b>${email && html`<br /><span class="small muted">${email}</span>`}</p>
+    </div>
+    <a href="#profile">Profile and next steps</a>
+    <a href="#reminders">Workout days and streak</a>
+    <a href="#setup">Change my setup</a>
+    ${account && html`<a href="#account">${userId ? 'Account' : 'Sign in or create account'}</a>`}
+    <a href="privacy.html">Privacy notice</a>
+    ${userId && html`<button type="button" data-action="account:sign-out-from-menu">Sign out</button>`}
+  `;
+};
+
+function openMenu() {
+  const menu = $('#menu');
+  menu.innerHTML = menuContent();
+  menu.hidden = false;
+  $('#menu-button').setAttribute('aria-expanded', 'true');
+  $('a', menu).focus({ preventScroll: true });
+}
+
+/** @returns {boolean} Whether it was open. */
+export function closeMenu() {
+  const menu = $('#menu');
+  const wasOpen = !menu.hidden;
+  menu.hidden = true;
+  $('#menu-button').setAttribute('aria-expanded', 'false');
+  return wasOpen;
+}
+
+onActions({ 'menu:toggle': () => ($('#menu').hidden ? openMenu() : closeMenu()) });
+
+export function setUpMenu() {
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#menu-button')) closeMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && closeMenu()) $('#menu-button').focus();
+  });
+}

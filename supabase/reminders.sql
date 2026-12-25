@@ -1,4 +1,4 @@
--- Email reminders. Run in Supabase after supabase.sql: SQL Editor, paste, Run. Safe to run again.
+-- Email reminders. Run in Supabase after schema.sql: SQL Editor, paste, Run. Safe to run again.
 -- Every 5 minutes the database looks for people whose workout starts within 30 minutes and emails them through Brevo.
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
@@ -19,7 +19,7 @@ language sql stable set search_path = '' as $$
   where user_id = uid and path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done'
 $$;
 
--- Same rule as streak() in engine.js: each training day adds one, rest days are safe, and a chosen day may be done one day late.
+-- Same rule as getWorkoutStreak() in src/domain/streak.js: each training day adds one, rest days are safe, and a chosen day may be done one day late.
 create or replace function private.streak(done date[], days int[], since date, today date) returns int
 language plpgsql immutable set search_path = '' as $$
 declare d date := today; anchor date := today; n int := 0;

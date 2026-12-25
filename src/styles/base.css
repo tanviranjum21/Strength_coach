@@ -1,0 +1,161 @@
+/* Plain elements. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font: var(--text-body) / 1.5 var(--font-body);
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+legend {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-page);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-heading);
+}
+
+h3,
+legend {
+  font-size: var(--text-title);
+}
+
+h3 + p {
+  margin-top: var(--space-2);
+}
+
+p {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-3);
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--color-primary-text);
+}
+
+ul,
+ol,
+dl,
+dd,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--space-3);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  color: inherit;
+  font: inherit;
+}
+
+input[type='range'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--color-accent);
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 1.5rem;
+  min-height: 1.5rem;
+  accent-color: var(--color-primary);
+}
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+summary {
+  padding-block: var(--space-3);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+
+svg {
+  display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Two rings, so focus shows on the page, on red and on yellow. */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--iron-900);
+}
+
+main:focus,
+legend:focus {
+  outline: 0;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

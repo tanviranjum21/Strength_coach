@@ -1,0 +1,66 @@
+# Architecture
+
+## Layers
+
+```mermaid
+flowchart LR
+  ui[ui: screens and components] --> services[services: saving and accounts]
+  ui --> domain[domain: training and health rules]
+  ui --> content[content: words]
+  services --> domain
+  services --> content
+  services --> supabase[(Supabase)]
+  services --> browser[(Browser storage)]
+```
+
+- `domain/` holds plain functions. The same input always gives the same answer, so the rules can be tested without
+  a browser. ESLint rejects any import from outside the folder.
+- `content/` holds wording: conditions, quotes, setup choices and how numbers and dates are written.
+- `services/` owns everything that is saved. Nothing else writes to browser storage or Supabase.
+- `ui/` draws screens from saved data. It never changes `state` directly: it calls `save()` or `remove()`.
+
+## Saving
+
+A change shows at once, is stored in the browser, and joins a queue in `services/store.js`. The queue is sent to
+Supabase half a second later. If that fails it stays in the browser and is tried again every 15 seconds and
+whenever the connection returns. Entries made before signing in move into the account.
+
+Each saved item is one row in `public.entries`:
+
+| Path                                             | Holds                                         |
+| ------------------------------------------------ | --------------------------------------------- |
+| `data/users/<user>/profile`                      | Goal, equipment, health answers, workout days |
+| `data/users/<user>/lists/sessions/<id>`          | One workout with its sets                     |
+| `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily protein           |
+
+> Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
+> needs a migration, so give it a clear name in code and leave the stored one alone.
+
+## Drawing screens
+
+A view is an object with `render()`, which returns markup, and an optional `mount()` for things that need the
+page, such as charts. `ui/router.js` picks the view from the address, for example `#plan`.
+
+Markup is written with the `html` tag from `ui/html.js`. It escapes every value, so a name like `<b>` is shown and
+never run. Buttons name what they do with `data-action="workout:start"`, and the view that owns the action
+registers it with `onActions()`. There is one click listener for the whole page.
+
+## Common changes
+
+**Add a screen.** Create `ui/views/<name>.js` that exports a view, and register it in `main.js`.
+
+**Add an exercise.** Add an entry to `domain/exercises.js`. The plan uses it wherever its movement pattern and
+equipment fit. Never change an existing `id`.
+
+**Add a health condition.** Add its words to `content/conditions.js`, an icon with the same key to
+`ui/components/icons.js`, and its rules to `domain/health.js` and `domain/targets.js`. Record the source in
+[health-rules.md](health-rules.md) and add tests.
+
+**Change the streak rule or a workout name.** Both are repeated in `supabase/reminders.sql`, because the database
+writes the reminder emails. Change them together.
+
+## Tests
+
+`tests/unit` covers the rules, including every plan that setup can produce for the riskier conditions.
+`tests/e2e` drives the app in Chromium against `fake-supabase.js`, an in-memory stand-in, so tests never touch real
+accounts.

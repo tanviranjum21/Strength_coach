@@ -1,0 +1,154 @@
+/** Double progression: add reps at the same weight, then add weight and start the reps again. */
+import { DAY_MS } from './dates.js';
+import { EXERCISE_BY_ID } from './exercises.js';
+import { adaptExercise, needsGentlePlan } from './health.js';
+import { convertWeight, estimateOneRepMax, roundLoad, weightStep } from './loads.js';
+import { getFinishedSessions } from './schedule.js';
+
+const LONG_BREAK_MS = 21 * DAY_MS;
+const EASE_BACK = 0.9;
+const SECONDS_STEP = 5;
+
+/** Each time an exercise was trained, newest first, with only the sets that were ticked. */
+export function getHistory(sessions, exerciseId, unit, { includeLighter = true } = {}) {
+  return getFinishedSessions(sessions)
+    .filter((session) => includeLighter || !session.deload)
+    .flatMap((session) =>
+      session.ex
+        .filter((entry) => entry.id === exerciseId)
+        .map((entry) => ({
+          date: session.date,
+          start: session.start,
+          sessionId: session.id,
+          effort: entry.effort,
+          sets: entry.sets
+            .filter((set) => set.done && set.r > 0)
+            .map((set) => ({ w: convertWeight(set.w, session.unit, unit), r: set.r })),
+        })),
+    )
+    .filter((entry) => entry.sets.length);
+}
+
+/** One number for a session: estimated one-rep max when loaded, otherwise the most reps. */
+export function getBestScore(entry, exercise) {
+  return Math.max(
+    ...entry.sets.map((set) => (exercise.load && set.w ? estimateOneRepMax(set.w, set.r) : set.r)),
+  );
+}
+
+const topWeight = (entry) => Math.max(...entry.sets.map((set) => set.w || 0));
+const repsAt = (entry, weight) => entry.sets.filter((set) => (set.w || 0) === weight).map((set) => set.r);
+
+function firstTarget(exercise, sets, profile) {
+  const [low, high] = exercise.reps;
+  const spare = needsGentlePlan(profile) ? 5 : 3;
+  const why = exercise.load
+    ? `First time. Pick a weight you could lift ${low + spare} times and stop at ${low}.`
+    : `First time. Do ${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'} and stop with a little left.`;
+  return { sets, w: null, r: low, why };
+}
+
+function loadedTarget({ exercise, sets, profile, history, weight, reps, was }) {
+  const [low, high] = exercise.reps;
+  const { effort } = history[0];
+  const { unit } = profile;
+  const lowest = Math.min(...reps);
+  const same = { sets, w: weight, r: Math.max(low, lowest) };
+
+  if (lowest >= high && reps.length >= Math.min(sets, 2)) {
+    if (effort === 'hard') {
+      return {
+        ...same,
+        r: high,
+        why: `${was} It felt very hard, so own this weight once more before adding.`,
+      };
+    }
+    const isDoubleJump = effort === 'easy' && exercise.load === 'lower' && !needsGentlePlan(profile);
+    const added = weightStep(exercise, unit) * (isDoubleJump ? 2 : 1);
+    return {
+      sets,
+      w: weight + added,
+      r: low,
+      why: `${was} You hit the top of the range, so add ${added} ${unit}.`,
+    };
+  }
+
+  if (lowest < low) {
+    const previous = history[1];
+    const missedTwice =
+      previous && topWeight(previous) === weight && Math.min(...repsAt(previous, weight)) < low;
+    if (!missedTwice) return { ...same, why: `${was} Same weight, and aim for ${low} on every set.` };
+    return {
+      ...same,
+      w: Math.min(roundLoad(weight * EASE_BACK, exercise, unit), weight),
+      why: `${was} Two sessions below ${low} reps, so drop 10% and build back.`,
+    };
+  }
+
+  if (effort === 'hard') {
+    return { ...same, r: lowest, why: `${was} It felt very hard, so match it with cleaner reps.` };
+  }
+  const next = Math.min(high, lowest + (effort === 'easy' ? 2 : 1));
+  return { ...same, r: next, why: `${was} Same weight, aim for ${next} on every set.` };
+}
+
+function unloadedTarget({ exercise, sets, history, reps, was }) {
+  const lowest = Math.min(...reps);
+  const base = { sets, w: null };
+  if (lowest >= exercise.reps[1]) {
+    return {
+      ...base,
+      r: lowest,
+      why: `${was} You have outgrown this one. Swap to a harder version, or take three seconds to lower each rep.`,
+    };
+  }
+  if (history[0].effort === 'hard') {
+    return { ...base, r: Math.max(lowest, 1), why: `${was} It felt very hard, so match it.` };
+  }
+  const next = lowest + (exercise.timed ? SECONDS_STEP : 1);
+  return { ...base, r: next, why: `${was} Aim for ${next}.` };
+}
+
+/**
+ * What to do next on one exercise, and why.
+ * @returns {{ sets: number, w: number|null, r: number, why: string }}
+ */
+export function getNextTarget(profile, sessions, slot, isLighter = false, now = Date.now()) {
+  const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
+  const { unit } = profile;
+  const [low] = exercise.reps;
+  const history = getHistory(sessions, exercise.id, unit, { includeLighter: false });
+  const sets = isLighter ? Math.max(1, slot.sets - 1) : slot.sets;
+  const last = history[0];
+  if (!last) return firstTarget(exercise, sets, profile);
+
+  const weight = exercise.load ? topWeight(last) : null;
+  const reps = exercise.load ? repsAt(last, weight) : last.sets.map((set) => set.r);
+  const lighterWeight = exercise.load ? roundLoad(weight * EASE_BACK, exercise, unit) : null;
+  const was = exercise.load
+    ? `Last time ${weight} ${unit} for ${reps.join(', ')}.`
+    : `Last time ${reps.join(', ')} ${exercise.timed ? 'seconds' : 'reps'}.`;
+
+  if (isLighter) {
+    return { sets, w: lighterWeight, r: low, why: 'Lighter week. Move well and leave feeling fresh.' };
+  }
+  if (now - last.start > LONG_BREAK_MS) {
+    return { sets, w: lighterWeight, r: low, why: `${was} That was over three weeks ago, so ease back in.` };
+  }
+  const context = { exercise, sets, profile, history, weight, reps, was };
+  return exercise.load ? loadedTarget(context) : unloadedTarget(context);
+}
+
+/** Exercises in this session that beat every earlier one. */
+export function getPersonalBests(sessions, session) {
+  return session.ex.flatMap((entry) => {
+    const exercise = EXERCISE_BY_ID[entry.id];
+    const history = getHistory(sessions, entry.id, session.unit);
+    const current = history.find((past) => past.sessionId === session.id);
+    const earlier = history.filter((past) => past.start < session.start);
+    if (!exercise || !current || !earlier.length) return [];
+    const now = getBestScore(current, exercise);
+    const before = Math.max(...earlier.map((past) => getBestScore(past, exercise)));
+    return now > before + 0.01 ? [{ id: entry.id, now, before }] : [];
+  });
+}

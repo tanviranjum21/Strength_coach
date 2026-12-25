@@ -1,1 +1,109 @@
-# Strength_coach
+<a href="https://my-strength-coach.vercel.app"><img src="docs/images/banner.png" alt="Strength Coach. Tells you what to lift next, and why. Built around your goal and your health." /></a>
+
+<p align="center">
+  <a href="https://my-strength-coach.vercel.app"><b>Open the app</b></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp; <a href="#how-it-decides-your-next-set">How it decides</a> &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#run-it-yourself">Run it yourself</a> &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="docs/architecture.md">Architecture</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tanviranjum21/Strength_coach/actions/workflows/ci.yml"><img src="https://github.com/tanviranjum21/Strength_coach/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+</p>
+
+Most workout apps are a notebook: you write down what you did. Strength Coach works the other way round. It
+tells you the exact weight and reps for every set, explains the reason in one line, and adjusts after each
+workout. It also asks about your health first, and changes the plan if it needs to.
+
+|                                                                              Know what is next                                                                               |                                                             Tick sets as you go                                                              |                                                    Watch yourself get stronger                                                    |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/today.png" width="260" alt="Today screen: a barbell with one plate for each workout done this week, a Start workout button and a 23 workout streak" /> | <img src="docs/images/workout.png" width="260" alt="Workout screen: leg press with two of three sets done and a rest timer counting down" /> | <img src="docs/images/progress.png" width="260" alt="Progress screen: a rising strength chart and the workouts done each week" /> |
+
+<sub>Screens show sample data.</sub>
+
+## What it does
+
+- **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.
+- **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
+- **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
+  each change the plan. If something needs a doctor first, the workouts wait.
+- **Keeps you going** with a streak that respects rest days, a daily quote and clear next steps.
+- **Tracks what matters:** strength, body weight, protein, cardio and sets per muscle.
+- **Works without signal.** Entries are kept in your browser and sent to your account when you are back online.
+- **Needs no account to start.** Create one later and everything you logged moves with you.
+
+## How it decides your next set
+
+The method is called double progression: add reps first, then weight.
+
+| Last time                      | Next time                            |
+| ------------------------------ | ------------------------------------ |
+| Every set reached the top reps | Add weight, and start the reps again |
+| Somewhere inside the range     | Same weight, one more rep            |
+| It felt very hard              | Repeat it before moving up           |
+| Below the range twice in a row | Take 10% off and build back          |
+| More than three weeks ago      | Take 10% off and ease in             |
+| Five steady weeks behind you   | A lighter week (not for newcomers)   |
+
+These rules are plain functions with no user interface in them:
+[`src/domain/progression.js`](src/domain/progression.js).
+
+> [!IMPORTANT]
+> Strength Coach gives general guidance, not medical advice, and no clinician has reviewed its rules. They come
+> from published statements listed in [docs/health-rules.md](docs/health-rules.md). Your doctor's word comes first.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+git clone https://github.com/tanviranjum21/Strength_coach.git
+cd Strength_coach
+npm install
+npm start
+```
+
+Open http://localhost:4173. Your copy uses the live accounts until you change
+[`src/config.js`](src/config.js): leave both Supabase values empty to run without accounts, or
+[connect your own project](docs/deployment.md#accounts).
+
+| Command            | What it does                                                 |
+| ------------------ | ------------------------------------------------------------ |
+| `npm start`        | Serves the app locally                                       |
+| `npm test`         | Tests the training and health rules                          |
+| `npm run test:e2e` | Drives the whole app in a real browser, with a fake Supabase |
+| `npm run lint`     | Checks code and formatting                                   |
+| `npm run format`   | Fixes formatting                                             |
+| `npm run build`    | Writes the site to `out/`                                    |
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+## How it is built
+
+Plain JavaScript modules, HTML and CSS, with no framework. The only runtime dependency is the Supabase client.
+What you read in `src/` is what runs in the browser.
+
+```
+src/
+  domain/      Training and health rules. No browser, no network, fully testable.
+  content/     Words: conditions, quotes, setup choices.
+  services/    Saving, accounts and questions asked of the saved data.
+  ui/          Router, components and one file for each screen.
+  styles/      Design tokens first, then base, layout, components and screens.
+supabase/      Database tables, access rules and reminder emails.
+tests/         Unit tests for the rules, browser tests for the app.
+```
+
+Each layer may only use the ones above it, and the linter stops `domain/` from importing anything else.
+
+- [Architecture](docs/architecture.md): how data flows, and how to add a screen, an exercise or a condition
+- [Design system](docs/design-system.md): the barbell, colours, type and spacing
+- [Health rules](docs/health-rules.md): what changes for whom, and the sources
+- [Deployment](docs/deployment.md): hosting, accounts and reminder emails
+
+## Privacy
+
+Every row in the database belongs to one person, and
+[row-level security](supabase/schema.sql) lets only that person read it. There are no ads and no analytics.
+You can copy your workouts as CSV or delete your account, with everything in it, from inside the app. The full
+notice is in [the app](https://my-strength-coach.vercel.app/privacy.html).
