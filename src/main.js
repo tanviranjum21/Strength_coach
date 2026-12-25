@@ -15,6 +15,7 @@ import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
 import { healthView } from './ui/views/health.js';
 import { installView } from './ui/views/install.js';
+import { kegelsView } from './ui/views/kegels.js';
 import { planView } from './ui/views/plan.js';
 import { isPlaying, isPractising, practiceView, stopPractice } from './ui/views/practice.js';
 import { profileView } from './ui/views/profile.js';
@@ -43,6 +44,7 @@ registerViews(
     report: reportView,
     plan: planView,
     yoga: yogaView,
+    kegels: kegelsView,
     practice: practiceView,
     exercises: exercisesView,
     profile: profileView,
@@ -91,6 +93,7 @@ addEventListener('hashchange', () => {
   if (location.hash !== '#practice') stopPractice();
   closeMenu();
   render();
+  window.scrollTo(0, 0);
   showUpdate();
 });
 

@@ -21,6 +21,7 @@ import { forgetCharts, mountLineChart } from '../components/line-chart.js';
 import { onActions, onChanges } from '../events.js';
 import { compareWeight } from '../../content/milestones.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
+import { isPelvic } from '../../domain/practice.js';
 import { milestoneList } from '../components/milestones.js';
 import {
   formatBodyWeight,
@@ -240,9 +241,9 @@ const workoutHistory = (sessions) => html`
   </div>
 `;
 
-const recentList = ({ title, entries, total, collection, describe }) =>
+const recentList = ({ id, title, entries, total, collection, describe }) =>
   fold({
-    id: `recent-${collection}`,
+    id: `recent-${id ?? collection}`,
     title,
     note: total ? `${total} logged` : 'Nothing yet',
     body: html`<ul class="list">
@@ -266,6 +267,18 @@ const recentList = ({ title, entries, total, collection, describe }) =>
 const newestFirst = (collection) =>
   Object.entries(collection).sort(([, a], [, b]) => b.date.localeCompare(a.date));
 
+function practiceList(title, id, isIncluded) {
+  const entries = newestFirst(state.practice).filter(([, entry]) => isIncluded(entry));
+  return recentList({
+    id,
+    title,
+    entries: entries.slice(0, RECENT_CARDIO),
+    total: entries.length,
+    collection: 'practice',
+    describe: (entry) => `${describePractice(entry)}, ${formatNumber(entry.min)} min`,
+  });
+}
+
 /** What each tab shows. One tab at a time keeps the screen short. */
 const PANELS = {
   strength: ({ profile, sessions, ids }) => html`
@@ -285,17 +298,11 @@ const PANELS = {
   log: ({ sessions }) => {
     const cardio = newestFirst(state.cardio);
     const weights = newestFirst(state.weights);
-    const practice = newestFirst(state.practice);
     return html`
       <section class="container section">${workoutHistory(sessions)}</section>
       <div class="container folds">
-        ${recentList({
-          title: 'Yoga and Kegels',
-          entries: practice.slice(0, RECENT_CARDIO),
-          total: practice.length,
-          collection: 'practice',
-          describe: (entry) => `${describePractice(entry)}, ${formatNumber(entry.min)} min`,
-        })}
+        ${practiceList('Yoga', 'yoga', (entry) => !isPelvic(entry))}
+        ${practiceList('Kegels', 'kegels', isPelvic)}
         ${recentList({
           title: 'Cardio',
           entries: cardio.slice(0, RECENT_CARDIO),

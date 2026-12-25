@@ -1,9 +1,9 @@
 /** Words for yoga and pelvic floor training. The rules behind them are in domain/practice.js. */
 
 export const SEXES = {
-  m: { name: 'For men', detail: 'Tight hips, chest and back, and pelvic floor work written for men' },
-  f: { name: 'For women', detail: 'Hips, periods, balance, pregnancy and menopause' },
-  x: { name: 'Show me both', detail: 'Every programme, whoever you are' },
+  m: { name: 'For men', detail: 'Programmes and wording for men' },
+  f: { name: 'For women', detail: 'With periods, pregnancy and menopause in mind' },
+  x: { name: 'Show me both', detail: 'Everything, whoever you are' },
 };
 
 const forSex = (record) => (sex) =>
@@ -27,16 +27,21 @@ export const getSignOptions = forSex({
   bone: { name: 'Osteoporosis, or bones that break easily' },
 });
 
-export const getAimOptions = forSex({
+const YOGA_AIMS = {
   hips: { name: 'Tight hips or hamstrings' },
   back: { name: 'A stiff lower back' },
   upper: { name: 'Desk neck and shoulders' },
   balance: { name: 'Better balance', only: 'f' },
   period: { name: 'Period pain', only: 'f' },
   sleep: { name: 'Sleep and stress' },
+};
+const KEGEL_AIMS = {
   leaks: { name: 'Bladder leaks' },
   erect: { name: 'Erections', only: 'm' },
-});
+};
+/** Each screen asks only about its own. */
+export const AIM_OPTIONS = { yoga: forSex(YOGA_AIMS), kegels: forSex(KEGEL_AIMS) };
+export const getAimOptions = forSex({ ...YOGA_AIMS, ...KEGEL_AIMS });
 
 export const PROGRAMME_TEXT = {
   'm-hips': { name: 'Hips and hamstrings', detail: 'Loosens what squats, running and sitting tighten.' },
@@ -148,8 +153,8 @@ export const PHASES = {
   out: ['Breathe out', 'No pushing and no squeezing.'],
 };
 
-export const PELVIC_NAMES = { squeeze: 'Pelvic floor', relax: 'Pelvic floor breathing' };
+export const PELVIC_NAMES = { squeeze: 'Kegels', relax: 'Pelvic floor breathing' };
 export const describePractice = ({ kind, program }) =>
   kind === 'pelvic'
     ? (PELVIC_NAMES[program] ?? PELVIC_NAMES.squeeze)
-    : `Yoga: ${(PROGRAMME_TEXT[program]?.name ?? 'session').toLowerCase()}`;
+    : (PROGRAMME_TEXT[program]?.name ?? 'Yoga');

@@ -1,12 +1,13 @@
 /** The player: one pose or one squeeze at a time, with nothing else on the screen. */
 import { formatClock, pluralize } from '../../content/format.js';
-import { POSE_TEXT } from '../../content/poses.js';
+import { POSE_TEXT, POSITION_MOVEMENTS } from '../../content/poses.js';
 import { PELVIC_NAMES, PHASES, POSITIONS, PROGRAMME_TEXT, describePractice } from '../../content/practice.js';
 import { getPelvicSteps, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
 import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
 import { getProfile } from '../../services/selectors.js';
 import { progressBar } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
+import { drawPelvis, getPelvisMoment, pelvisKey } from '../components/pelvis.js';
 import { icon } from '../components/icons.js';
 import { onActions } from '../events.js';
 import { $, html } from '../html.js';
@@ -72,9 +73,10 @@ function signal({ type }) {
 
 function finish() {
   clearInterval(timer);
+  const { home } = run;
   if (run.active < run.total * ENOUGH) {
     stopPractice();
-    navigate('yoga');
+    navigate(home);
     return showToast('Ended early, so it was not logged.');
   }
   if (run.kind === 'yoga') chime();
@@ -134,14 +136,34 @@ function drawPose() {
   $('#player-figure').innerHTML = `<g ${mirror}>${drawFigure(movement, muscles, getShare(step))}</g>`;
 }
 
+/** The position first, then the muscles themselves. */
+function drawKegel() {
+  const { type } = run.steps[run.index];
+  const movement = POSITION_MOVEMENTS[run.position];
+  const isGettingReady = type === 'ready' && movement;
+  $('#player-figure').innerHTML = isGettingReady
+    ? drawFigure(movement, [], wantsStillness.matches ? 0 : ease(1 - Math.abs((run.time % 2) - 1)))
+    : drawPelvis(getPelvisMoment(type, run.time), run.sex);
+  // Hidden, but its space stays, so nothing jumps.
+  $('#player-key').style.visibility = isGettingReady ? 'hidden' : '';
+}
+
 /** Smooth movement between ticks, only while something moves. */
 function animate() {
   frame = 0;
-  if (!run || run.savedKey || run.isPaused || run.kind !== 'yoga' || !$('#player-figure')) return;
+  if (!run || run.savedKey || run.isPaused || !$('#player-figure')) return;
+  if (run.kind === 'pelvic') {
+    drawKegel();
+    frame = requestAnimationFrame(animate);
+    return;
+  }
   const step = run.steps[run.index];
   drawPose();
   if (step.type === 'settle' || isFlowing(step)) frame = requestAnimationFrame(animate);
 }
+
+/** A skip while paused still has to change the picture. */
+const drawNow = () => (run.kind === 'pelvic' ? drawKegel() : drawPose());
 
 function getWords(step) {
   if (run.kind === 'pelvic') {
@@ -165,13 +187,9 @@ function showStep() {
       <p>${detail}</p>
     `;
   }
-  if (run.kind === 'pelvic') {
-    const disc = $('#player-disc');
-    disc.dataset.phase = step.type;
-    disc.style.setProperty('--seconds', `${step.seconds}s`);
-  } else if (!frame) {
-    frame = requestAnimationFrame(animate);
-  }
+  $('#player-figure').dataset.phase = step.type;
+  if (run.isPaused) drawNow();
+  else if (!frame) frame = requestAnimationFrame(animate);
   showTime();
 }
 
@@ -201,16 +219,10 @@ const player = () => html`
       <button type="button" class="button button--link" data-action="practice:end">End</button>
     </div>
     <div id="player-progress"></div>
-    ${
-      run.kind === 'yoga'
-        ? html`<svg
-            class="stage player__stage"
-            id="player-figure"
-            viewBox="0 0 240 160"
-            aria-hidden="true"
-          ></svg>`
-        : html`<div class="player__pulse" aria-hidden="true"><i id="player-disc"></i></div>`
-    }
+    <div class="player__stage">
+      <svg class="stage" id="player-figure" viewBox="0 0 240 160" aria-hidden="true"></svg>
+      ${run.kind === 'pelvic' && html`<div id="player-key">${pelvisKey()}</div>`}
+    </div>
     <div class="player__clock">
       <span class="figure" id="player-time" role="timer"></span>
       ${run.kind === 'yoga' && html`<span id="player-breath"></span>`}
@@ -275,7 +287,6 @@ const done = () => html`
 `;
 
 export const practiceView = {
-  tab: 'yoga',
   render: () => (run.savedKey ? done() : player()),
   mount() {
     if (!run.savedKey) showStep();
@@ -298,12 +309,20 @@ document.addEventListener('visibilitychange', () => {
 onActions({
   'practice:yoga'() {
     const { id, flow } = getChosenFlow();
-    start({ kind: 'yoga', program: id, name: PROGRAMME_TEXT[id].name, steps: getYogaSteps(flow) });
+    start({
+      kind: 'yoga',
+      home: 'yoga',
+      program: id,
+      name: PROGRAMME_TEXT[id].name,
+      steps: getYogaSteps(flow),
+    });
   },
   'practice:pelvic'() {
     const plan = getPelvic();
     start({
       kind: 'pelvic',
+      home: 'kegels',
+      sex: getProfile().care.sex,
       program: plan.mode,
       name: PELVIC_NAMES[plan.mode],
       position: plan.position,
@@ -321,7 +340,8 @@ onActions({
     $(`#feel-${run.feel}`).focus();
   },
   'practice:close'() {
+    const { home } = run;
     stopPractice();
-    navigate('today');
+    navigate(home);
   },
 });

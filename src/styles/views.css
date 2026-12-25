@@ -1092,6 +1092,8 @@ body.is-practising {
 }
 
 .player__stage {
+  overflow: hidden;
+  background: var(--color-surface);
   border-radius: var(--radius-panel);
 }
 
@@ -1133,40 +1135,24 @@ body.is-practising {
   margin-top: var(--space-6);
 }
 
-/* Small is a squeeze, large is letting go. */
-.player__pulse {
+#player-key {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+/* Kegels */
+.kegels {
   display: grid;
-  place-items: center;
-  height: 15rem;
+  gap: var(--space-5) var(--space-7);
 }
 
-.player__pulse i {
-  width: 14rem;
-  height: 14rem;
-  border-radius: 50%;
-  background: var(--color-line);
-  scale: 0.75;
-  transition:
-    scale min(var(--seconds, 1s), 1.5s) ease-in-out,
-    background-color 0.4s;
+.kegel-demo__words {
+  font: 700 var(--text-title) / 1 var(--font-display);
 }
 
-.player__pulse i:is([data-phase='squeeze'], [data-phase='quick']) {
-  background: var(--color-primary);
-  scale: 0.4;
-}
-
-.player__pulse i:is([data-phase='in'], [data-phase='out']) {
-  background: var(--color-accent);
-  transition-duration: var(--seconds, 4s), 0.4s;
-}
-
-.player__pulse i[data-phase='in'] {
-  scale: 1;
-}
-
-.player__pulse i[data-phase='out'] {
-  scale: 0.6;
+@media (min-width: 641px) {
+  .kegels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {

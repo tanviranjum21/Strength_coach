@@ -1,0 +1,150 @@
+/** Kegels: see the movement, do a round, and find out how it builds up. */
+import { pluralize } from '../../content/format.js';
+import { POSITION_MOVEMENTS } from '../../content/poses.js';
+import {
+  HOW_TO_FIND,
+  PELVIC_HELP_NOTE,
+  PELVIC_RULES,
+  PELVIC_TIPS,
+  POSITIONS,
+  RELAX_NOTE,
+} from '../../content/practice.js';
+import { getHoldReason } from '../../domain/health.js';
+import {
+  PELVIC_ROUNDS_A_DAY,
+  countPelvicRounds,
+  getPelvicLevels,
+  getPelvicSteps,
+  getStepsSeconds,
+  isWaitingForTeam,
+} from '../../domain/practice.js';
+import { getPelvic } from '../../services/practice.js';
+import { getProfile, today } from '../../services/selectors.js';
+import { state } from '../../services/store.js';
+import { careForm, careSummary, isAskingCare, stageNotice } from '../components/care.js';
+import { drawFigure } from '../components/figure.js';
+import { fold } from '../components/fold.js';
+import { checkList, holdNotice } from '../components/health.js';
+import { pelvisDemo, playPelvisDemo } from '../components/pelvis.js';
+import { html } from '../html.js';
+
+function roundsToday() {
+  const rounds = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
+  return html`
+    <ol class="rounds" aria-label="${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds done today">
+      ${Array.from(
+        { length: PELVIC_ROUNDS_A_DAY },
+        (_, i) => html`<li class="${i < rounds ? 'is-done' : ''}"></li>`,
+      )}
+      <li class="rounds__text">${rounds} of ${PELVIC_ROUNDS_A_DAY} today</li>
+    </ol>
+    ${
+      rounds >= PELVIC_ROUNDS_A_DAY &&
+      html`<p><b>Three rounds is enough for today.</b> The muscles need rest to get stronger.</p>`
+    }
+  `;
+}
+
+function startButton(plan) {
+  if (countPelvicRounds(state.practice, today()) >= PELVIC_ROUNDS_A_DAY) return null;
+  const minutes = Math.max(1, Math.round(getStepsSeconds(getPelvicSteps(plan)) / 60));
+  return html`
+    <button
+      type="button"
+      class="button button--primary button--large button--wide yoga__start"
+      data-action="practice:pelvic"
+    >
+      Start, about ${pluralize(minutes, 'minute')}
+    </button>
+  `;
+}
+
+const levelRow = (level, i, current) => html`
+  <li class="pose-row">
+    <svg class="stage" viewBox="0 0 240 160" aria-hidden="true">
+      ${drawFigure(POSITION_MOVEMENTS[level.position], [], 1)}
+    </svg>
+    <div>
+      <h3>Level ${i + 1}${i + 1 === current && ', you are here'}</h3>
+      <p class="small muted">
+        Hold ${level.hold} s, ${level.reps} times, and ${level.quick} quick.
+        ${level.fromDays > 0 && `From day ${level.fromDays + 1}.`}
+      </p>
+    </div>
+    <p>${POSITIONS[level.position]}</p>
+  </li>
+`;
+
+function kegelRound(profile) {
+  const { care } = profile;
+  const plan = getPelvic();
+  const isRelax = plan.mode === 'relax';
+  const tips = [...(care.aims ?? []), care.stage].map((key) => PELVIC_TIPS[key]).filter(Boolean);
+  return html`
+    <section class="container section kegels">
+      <div>${pelvisDemo(plan.mode, care.sex)}</div>
+      <div>
+        <h1 class="heading-large">${isRelax ? 'Pelvic floor breathing' : 'Kegels'}</h1>
+        ${
+          isRelax
+            ? html`<p><b>${RELAX_NOTE.title}.</b> ${RELAX_NOTE.body}</p>`
+            : html`
+                <p class="lead" id="kegel-plan">
+                  Level ${plan.level}: hold ${plan.hold} s, ${plan.reps} times, then ${plan.quick} quick
+                  squeezes.
+                </p>
+              `
+        }
+        ${roundsToday()} ${startButton(plan)}
+      </div>
+    </section>
+    <div class="container folds">
+      ${
+        !isRelax &&
+        html`
+          ${fold({
+            id: 'find',
+            title: 'Find the right muscles',
+            note: 'First time',
+            body: checkList(HOW_TO_FIND[care.sex]),
+          })}
+          ${fold({
+            id: 'levels',
+            title: 'How it builds up',
+            note: `Level ${plan.level} of 4`,
+            body: html`
+              <ul>
+                ${getPelvicLevels(profile).map((level, i) => levelRow(level, i, plan.level))}
+              </ul>
+              ${
+                plan.daysToNext > 0 &&
+                html`<p>The next level opens after ${pluralize(plan.daysToNext, 'more day')} of practice.</p>`
+              }
+            `,
+          })}
+          ${fold({
+            id: 'rules',
+            title: 'Do it well',
+            note: `${PELVIC_RULES.length} rules`,
+            body: html`${checkList(PELVIC_RULES)}
+              <p>${PELVIC_HELP_NOTE}</p>`,
+          })}
+        `
+      }
+      ${tips.length > 0 && fold({ id: 'kegel-tips', title: 'For you', note: pluralize(tips.length, 'tip'), body: checkList(tips) })}
+    </div>
+  `;
+}
+
+export const kegelsView = {
+  render() {
+    if (isAskingCare()) return careForm('kegels');
+    const profile = getProfile();
+    const isOpen = !getHoldReason(profile) && !isWaitingForTeam(profile.care);
+    return html`
+      ${holdNotice(profile)} ${stageNotice()}
+      ${isOpen ? kegelRound(profile) : html`<h1 class="visually-hidden">Kegels</h1>`} ${careSummary()}
+    `;
+  },
+  mount: playPelvisDemo,
+};

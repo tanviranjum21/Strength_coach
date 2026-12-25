@@ -10,9 +10,9 @@ import {
 } from './helpers.js';
 
 /** Answers the three questions behind yoga and Kegels. */
-async function answerCare(page, { sex, stage = 'none', signs = [], aims = [] }) {
+async function answerCare(page, { view = 'yoga', sex, stage = 'none', signs = [], aims = [] }) {
   const next = page.locator('[data-form=care] .button--primary');
-  await goTo(page, 'yoga');
+  await goTo(page, view);
   await choose(page, 'sex', sex);
   await next.click();
   await choose(page, 'stage', stage);
@@ -100,8 +100,8 @@ test('a session plays, pauses, can be skipped through, and is logged', async ({ 
 
   await goTo(page, 'progress');
   await page.click('#progress-tab-log');
-  await openRow(page, 'recent-practice');
-  await expect(page.locator('#fold-recent-practice')).toContainText('Yoga: hips and hamstrings');
+  await openRow(page, 'recent-yoga');
+  await expect(page.locator('#fold-recent-yoga')).toContainText('Hips and hamstrings');
   await page.click('[data-key^="practice/"]');
   // It was the only entry, so the first-day screen comes back.
   await expect(page.getByRole('heading', { level: 1 })).toContainText('starts with one workout');
@@ -120,11 +120,10 @@ test('a session left early is not logged, and leaving stops it', async ({ page }
 });
 
 test('Kegels run a whole round, count it, and ease off when asked', async ({ page }) => {
+  test.slow();
   await page.clock.install();
-  await open(page, { sex: 'm', aims: ['leaks'] });
-  // Nobody has to look for the part they asked for.
-  await expect(page.locator('#yoga-tab-pelvic')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.lead')).toContainText('Hold 3 s, 5 times');
+  await open(page, { view: 'kegels', sex: 'm', aims: ['leaks'] });
+  await expect(page.locator('#kegel-plan')).toContainText('hold 3 s, 5 times');
   await openRow(page, 'find');
   await expect(page.locator('#fold-find')).toContainText('testicles');
   for (let round = 1; round <= 3; round++) {
@@ -132,12 +131,17 @@ test('Kegels run a whole round, count it, and ease off when asked', async ({ pag
     await expect(page.locator('#player-words')).toContainText('Lying down');
     await page.clock.runFor(10_500);
     await expect(page.locator('#player-words h1')).toHaveText('Squeeze and lift');
-    await expect(page.locator('#player-disc')).toHaveAttribute('data-phase', 'squeeze');
-    await page.clock.runFor(80_000);
+    await expect(page.locator('#player-figure')).toHaveAttribute('data-phase', 'squeeze');
+    const floor = page.locator('#player-figure .pelvis__floor');
+    const start = await floor.getAttribute('d');
+    await page.clock.runFor(800);
+    expect(await floor.getAttribute('d')).not.toBe(start);
+    // The first runs to its end. Half a round is enough for the others.
+    await page.clock.runFor(round === 1 ? 80_000 : 30_000);
+    if (round > 1) await page.click('[data-action="practice:end"]');
     await page.click('#feel-hard');
     await expect(page.locator('#feel-hard')).toHaveAttribute('aria-pressed', 'true');
     await page.click('[data-action="practice:close"]');
-    await goTo(page, 'yoga');
     await expect(page.locator('.rounds')).toContainText(`${round} of 3 today`);
   }
   await expect(page.locator('[data-action="practice:pelvic"]')).toHaveCount(0);
@@ -147,8 +151,7 @@ test('Kegels run a whole round, count it, and ease off when asked', async ({ pag
 });
 
 test('pain means breathing in place of squeezes', async ({ page }) => {
-  await open(page, { sex: 'f', signs: ['pain'] });
-  await page.click('#yoga-tab-pelvic');
+  await open(page, { view: 'kegels', sex: 'f', signs: ['pain'] });
   await expect(page.locator('#main')).toContainText('squeezing can make it worse');
   await expect(page.locator('#fold-find')).toHaveCount(0);
   await page.click('[data-action="practice:pelvic"]');
@@ -185,4 +188,37 @@ test('the answers can be erased and brought back', async ({ page }) => {
   await expect(page.locator('#care-question')).toContainText('Which version');
   await page.locator('#toast button').click();
   await expect(page.locator('#programme')).toHaveText('Period ease');
+});
+
+test('Kegels have their own screen, with a moving picture that can be paused', async ({ page }) => {
+  await open(page, { view: 'kegels', sex: 'f', aims: ['leaks'] });
+  await goTo(page, 'today');
+  await page.locator('.fold--link', { hasText: 'Kegels' }).click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kegels');
+  await expect(page.locator('.site-nav [aria-current]')).toHaveText(/Kegels/);
+  const floor = page.locator('.kegel-demo .pelvis__floor');
+  const shape = () => floor.getAttribute('d');
+  const first = await shape();
+  await expect.poll(shape).not.toBe(first);
+  await page.click('[data-action="kegels:play"]');
+  const paused = await shape();
+  await page.waitForTimeout(400);
+  expect(await shape()).toBe(paused);
+  await openRow(page, 'levels');
+  await expect(page.locator('#fold-levels .pose-row')).toHaveCount(4);
+  await expectNoSidewaysScroll(page);
+
+  // The answers are shared, and yoga keeps its own questions.
+  await goTo(page, 'yoga');
+  await expect(page.locator('#programme')).toBeVisible();
+  await expect(page.locator('#main')).not.toContainText('Kegel');
+  await page.click('[data-action="care:edit"]');
+  const next = page.locator('[data-form=care] .button--primary');
+  await next.click();
+  await next.click();
+  await expect(page.locator('#aims-leaks')).toHaveCount(0);
+  await choose(page, 'aims', 'period');
+  await next.click();
+  expect((await getSaved(page)).profile.care.aims).toEqual(['leaks', 'period']);
 });

@@ -27,6 +27,7 @@
 
   /* Demos: the muscle that works most, and the weight that moves. */
   --color-muscle: light-dark(#e8203f, #ff5468);
+  --color-bone: light-dark(#fff, #d8cfca);
   --color-kit: light-dark(#1d5fbf, #5b9bf0);
 
   /* Gym equipment in the demos. */

@@ -272,7 +272,13 @@ const PELVIC_LEVELS = [
   { fromDays: 42, hold: 10, reps: 10, quick: 10, position: 'moving' },
 ];
 
-const isPelvic = ({ kind }) => kind === 'pelvic';
+/** Nobody pregnant is asked to lie flat on their back. */
+export const getPelvicLevels = ({ care }) =>
+  PELVIC_LEVELS.map((level) =>
+    level.position === 'lying' && care.stage === 'preg' ? { ...level, position: 'side' } : level,
+  );
+
+export const isPelvic = ({ kind }) => kind === 'pelvic';
 export const countPelvicRounds = (practice, today) =>
   Object.values(practice).filter((entry) => isPelvic(entry) && entry.date === today).length;
 
@@ -292,7 +298,7 @@ export function getPelvicPlan(profile, practice) {
   const earned = PELVIC_LEVELS.findLastIndex(({ fromDays }) => days >= fromDays);
   const isTooHard = done.at(-1)?.feel === 'hard';
   const level = Math.max(0, earned - (isTooHard ? 1 : 0));
-  const { hold, reps, quick, position } = PELVIC_LEVELS[level];
+  const { hold, reps, quick, position } = getPelvicLevels(profile)[level];
   const next = PELVIC_LEVELS[earned + 1];
   return {
     mode: 'squeeze',
@@ -302,8 +308,7 @@ export function getPelvicPlan(profile, practice) {
     rest: Math.max(4, hold),
     reps,
     quick,
-    // Not flat on the back when pregnant.
-    position: position === 'lying' && care.stage === 'preg' ? 'side' : position,
+    position,
     daysToNext: next ? next.fromDays - days : 0,
   };
 }

@@ -41,7 +41,7 @@ function updateHeader(name) {
     isVisitor && !document.documentElement.dataset.moved && !countPending(),
   );
   $('#account-link').textContent = userId ? 'Account' : 'Sign in';
-  for (const link of $$('.site-nav a')) {
+  for (const link of $$('.site-nav a, #profile-link')) {
     const isCurrent = link.hash.slice(1) === (views[name].tab ?? name);
     if (isCurrent) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

@@ -146,7 +146,7 @@ export function drawFigure(movement, muscles, share) {
   const zoom = movement.zoom ?? 1;
   return html`
     <g transform="translate(${120 * (1 - zoom)} ${FLOOR * (1 - zoom)}) scale(${zoom})">
-      ${movement.view !== 'above' && html`<path class="stage__floor" d="M-30 ${FLOOR}H270" />`}
+      ${movement.view !== 'above' && !movement.hasNoFloor && html`<path class="stage__floor" d="M-30 ${FLOOR}H270" />`}
       ${drawFixedKit(movement, context)} ${limb(far.leg, farStyle)} ${limb(far.arm, `${farStyle} body--arm`)}
       ${drawKitBehind(movement, context)}
       ${

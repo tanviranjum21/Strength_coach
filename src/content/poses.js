@@ -361,3 +361,47 @@ export const POSE_TEXT = {
     ),
   },
 };
+
+/** Where a round of Kegels is done, by the names in domain/practice.js. */
+export const POSITION_MOVEMENTS = {
+  lying: still({ ...ON_BACK, a: [115, 147] }, { ...ON_BACK, a: [115, 147] }),
+  // Seen from above, so there is no floor line.
+  side: still(
+    { h: [128, 100], t: 180, l: [62, -58], a: [112, 74], toe: 0 },
+    { h: [128, 100], t: 180, l: [62, -58], a: [112, 74], toe: 0 },
+    { hasNoFloor: true },
+  ),
+  sitting: still(
+    { h: [100, 112], t: 90, f: [134, 146], a: [130, 108] },
+    { h: [100, 112], t: 90, f: [134, 146], a: [130, 108] },
+    { props: [['bench', 76, 119, 46]] },
+  ),
+  standing: still({ ...STAND, j: ARMS_DOWN }, { ...STAND, j: ARMS_DOWN }),
+  moving: still(
+    {
+      h: [110, 77],
+      t: 88,
+      f: [
+        [92, 146],
+        [128, 146],
+      ],
+      j: [
+        [-72, -40],
+        [-112, -92],
+      ],
+    },
+    {
+      h: [110, 77],
+      t: 88,
+      f: [
+        [130, 146],
+        [90, 146],
+      ],
+      j: [
+        [-112, -92],
+        [-72, -40],
+      ],
+    },
+    { flows: true },
+  ),
+};

@@ -1,5 +1,6 @@
 /** The questions that fit yoga and pelvic floor training to one person, a few at a time. */
 import {
+  AIM_OPTIONS,
   SEXES,
   STAGE_NOTES,
   getAimOptions,
@@ -15,13 +16,15 @@ import { showToast } from '../toast.js';
 import { choices } from './fields.js';
 
 const NEW = { sex: null, stage: 'none', signs: [], aims: [] };
+/** Which screen is asking: yoga or kegels. */
+let area = 'yoga';
 let isEditing = false;
 let step = 0;
 let answers = null;
 
 export const isAskingCare = () => !getCare() || isEditing;
 
-export function editCare() {
+function editCare() {
   isEditing = true;
   step = 0;
   answers = null;
@@ -46,7 +49,7 @@ const STEPS = [
   },
   {
     title: 'Do any of these apply?',
-    hint: 'They change which poses are safe for you. Choose none if nothing fits.',
+    hint: 'They change what is safe for you. Choose none if nothing fits.',
     fields: ({ sex, stage, signs }) => html`
       ${choices('stage', getStageOptions(sex), stage, { large: true })}
       <p class="question"><b>And any of these?</b></p>
@@ -58,7 +61,7 @@ const STEPS = [
     title: 'What do you want help with?',
     hint: 'Choose as many as you like, or none.',
     fields: ({ sex, aims, agreed }) => html`
-      ${choices('aims', getAimOptions(sex), aims, { type: 'checkbox', large: true })}
+      ${choices('aims', AIM_OPTIONS[area](sex), aims, { type: 'checkbox', large: true })}
       <label class="consent">
         <input type="checkbox" id="care-agree" name="agree" value="1" ${agreed ? 'checked' : ''} />
         <span>
@@ -67,17 +70,25 @@ const STEPS = [
         </span>
       </label>
     `,
-    read: (form) => ({ aims: form.getAll('aims'), agreed: form.has('agree') }),
+    // What was chosen on the other screen stays.
+    read: (form, { aims }) => {
+      const asked = AIM_OPTIONS[area]('x').map(({ value }) => value);
+      const others = aims.filter((aim) => !asked.includes(aim));
+      return { aims: [...others, ...form.getAll('aims')], agreed: form.has('agree') };
+    },
     getError: ({ agreed }) => (agreed ? '' : 'Tick the box to agree, so we can use your answers.'),
   },
 ];
 
-export function careForm() {
+export function careForm(askedBy) {
+  area = askedBy;
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;
   return html`
     <section class="container container--narrow section">
-      <h1 class="heading-large">${getCare() ? 'Change your answers' : 'Yoga and Kegels, made for you'}</h1>
+      <h1 class="heading-large">
+        ${getCare() ? 'Change your answers' : `${area === 'yoga' ? 'Yoga' : 'Kegels'} made for you`}
+      </h1>
       <p class="muted">Question ${step + 1} of ${STEPS.length}</p>
       <form class="setup" data-form="care" novalidate>
         <fieldset>
@@ -94,7 +105,7 @@ export function careForm() {
             </button>`
           }
           <button class="button button--primary button--large">
-            ${isLast ? 'Make my sessions' : 'Next'}
+            ${isLast ? 'Show my exercises' : 'Next'}
           </button>
           ${
             getCare() &&
@@ -107,6 +118,16 @@ export function careForm() {
     </section>
   `;
 }
+
+/** Which version is on screen, and the way to change it. */
+export const careSummary = () => html`
+  <section class="container section">
+    <p class="cluster cluster--apart small">
+      <span class="muted">Showing: ${SEXES[getCare().sex].name.toLowerCase()}</span>
+      <button type="button" class="button button--link" data-action="care:edit">Change my answers</button>
+    </p>
+  </section>
+`;
 
 /** What somebody's stage means for the whole app, not only for yoga. */
 export function stageNotice() {
@@ -133,7 +154,7 @@ function goToStep(next) {
 
 onForms({
   care(form) {
-    const next = { ...getAnswers(), ...STEPS[step].read(new FormData(form)) };
+    const next = { ...getAnswers(), ...STEPS[step].read(new FormData(form), getAnswers()) };
     const error = STEPS[step].getError?.(next);
     answers = next;
     if (error) return void ($('#care-error').textContent = error);
@@ -150,14 +171,15 @@ onForms({
     isEditing = false;
     step = 0;
     answers = null;
-    navigate('yoga');
+    navigate(area);
   },
 });
 
 onActions({
   'care:edit'() {
     editCare();
-    navigate('yoga');
+    render();
+    window.scrollTo(0, 0);
   },
   'care:back'() {
     if (step) return goToStep(step - 1);

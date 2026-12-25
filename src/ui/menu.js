@@ -15,7 +15,8 @@ const menuContent = () => {
     </div>
     <a href="#profile">Profile and next steps</a>
     <a href="#reminders">Workout days and reminders</a>
-    <a href="#yoga">Yoga and Kegels</a>
+    <a href="#yoga">Yoga</a>
+    <a href="#kegels">Kegels</a>
     <a href="#exercises">All exercises</a>
     <a href="#health">Health readings</a>
     <a href="#report">Report for my GP</a>

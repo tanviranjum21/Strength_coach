@@ -192,6 +192,36 @@
   stroke-width: 2.5;
 }
 
+/* The pelvic floor, seen from the front */
+.pelvis__body {
+  fill: var(--color-line);
+}
+
+.pelvis__bone {
+  fill: var(--color-bone);
+  stroke: var(--color-line-strong);
+  stroke-width: 1.5;
+}
+
+.pelvis__bladder {
+  fill: var(--color-accent);
+}
+
+.pelvis__breath,
+.pelvis__floor {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.pelvis__breath {
+  stroke: var(--color-line-strong);
+  stroke-width: 3;
+}
+
+.pelvis__floor {
+  stroke: var(--color-muscle);
+}
+
 /* The player around the figure */
 .demo {
   overflow: hidden;

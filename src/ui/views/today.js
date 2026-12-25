@@ -37,6 +37,7 @@ import { getTreatToday, treatPanel } from '../components/treats.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { TREAT_OPTIONS } from '../../content/treats.js';
+import { PELVIC_ROUNDS_A_DAY, countPelvicRounds, isWaitingForTeam } from '../../domain/practice.js';
 import { getSuggestion } from '../../services/practice.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
@@ -124,8 +125,18 @@ function yogaRow(profile) {
   if (profile.care && !suggestion) return null;
   return foldLink({
     href: '#yoga',
-    title: 'Yoga and Kegels',
+    title: 'Yoga',
     note: suggestion ? PROGRAMME_TEXT[suggestion.id].name : 'Made for men or women',
+  });
+}
+
+function kegelRow({ care }) {
+  if (isWaitingForTeam(care)) return null;
+  const rounds = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
+  return foldLink({
+    href: '#kegels',
+    title: 'Kegels',
+    note: care ? `${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds` : 'Made for men or women',
   });
 }
 
@@ -272,8 +283,8 @@ export const todayView = {
           isLighter,
           title: didTrain && !active ? 'Next workout' : 'Workout',
         })}
-        ${yogaRow(profile)} ${cardioFold(profile)} ${weightFold()} ${readingsFold(profile)} ${treatFold()}
-        ${coachFold(getDailyTip(profile))}
+        ${yogaRow(profile)} ${kegelRow(profile)} ${cardioFold(profile)} ${weightFold()}
+        ${readingsFold(profile)} ${treatFold()} ${coachFold(getDailyTip(profile))}
       </div>
       ${quoteOfTheDay()}
     `;
