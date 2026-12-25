@@ -7,7 +7,7 @@
 import { account } from './account.js';
 import { readLocal, writeLocal } from './storage.js';
 
-const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings', 'devices'];
+const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings', 'devices', 'practice'];
 const SAVE_DELAY_MS = 500;
 const RETRY_MS = 15_000;
 const SLOW_ACCOUNT_MS = 3000;
@@ -28,6 +28,7 @@ const createEmptyState = () => ({
   days: {},
   readings: {},
   devices: {},
+  practice: {},
 });
 
 /** Read-only outside this file: use save() and remove(). */

@@ -15,6 +15,7 @@ import {
 } from '../../services/selectors.js';
 import { state, userId } from '../../services/store.js';
 import { progressBar } from '../components/fields.js';
+import { fold } from '../components/fold.js';
 import { describeConditions } from '../components/health.js';
 import { nameForm } from '../components/name-form.js';
 import { figures } from '../components/plan-summary.js';
@@ -91,9 +92,11 @@ function gainsList(sessions, { unit }) {
   const gains = getTopGains(state.sessions, unit);
   const largest = Math.max(0.01, ...gains.map(({ gain }) => gain));
   const unitOf = (exercise) => (exercise.load ? unit : exercise.timed ? 's' : 'reps');
-  return html`
-    <div>
-      <h2>Where you got stronger</h2>
+  return fold({
+    id: 'gains',
+    title: 'Where you got stronger',
+    note: gains.length ? `Up in ${pluralize(gains.length, 'exercise')}` : 'Nothing yet',
+    body: html`
       ${gains.map(
         ({ exercise, first, latest, gain }) => html`
           <div class="gain">
@@ -116,14 +119,15 @@ function gainsList(sessions, { unit }) {
         }
       </p>
       <a class="button button--link" href="#progress">See all charts</a>
-    </div>
-  `;
+    `,
+  });
 }
 
 function weightSummary() {
   const unit = getBodyUnit();
   const weights = getWeightsOldestFirst();
-  if (!weights.length) return html`<p>Not logged yet.</p>`;
+  const title = 'Body weight';
+  if (!weights.length) return fold({ id: 'body', title, note: 'Not logged yet', body: 'Log it on Today.' });
   const [first] = weights;
   const last = weights.at(-1);
   const changeUnit = unit === 'st' ? 'lb' : unit;
@@ -134,17 +138,16 @@ function weightSummary() {
     weights.length === 1
       ? `Logged ${formatDay(first.date)}`
       : `${Math.abs(change) < 0.05 ? 'No change' : `${direction} ${formatNumber(Math.abs(change))} ${changeUnit}`} since ${formatDay(first.date)}`;
-  return html`
-    <p class="figure">${formatBodyWeight(last, unit)}</p>
-    <p class="muted">${summary}</p>
-  `;
+  return fold({ id: 'body', title, note: formatBodyWeight(last, unit), body: html`<p>${summary}</p>` });
 }
 
 function details(profile) {
   const conditions = describeConditions(profile);
-  return html`
-    <section class="log">
-      <h2>Your details</h2>
+  return fold({
+    id: 'details',
+    title: 'Your details',
+    note: 'Name, setup and account',
+    body: html`
       ${nameForm('Name')}
       <p>
         ${LEVELS[profile.level].summary}, ${profile.days} days a week, ${EQUIPMENT_SUMMARY[profile.eq]}. Focus
@@ -154,8 +157,8 @@ function details(profile) {
         <a class="button button--link" href="#setup">Change setup</a>
         ${account && html`<a class="button button--link" href="#account">${userId ? 'Account settings' : 'Sign in'}</a>`}
       </div>
-    </section>
-  `;
+    `,
+  });
 }
 
 export const profileView = {
@@ -174,16 +177,9 @@ export const profileView = {
         </div>
       </section>
       ${nextSteps()} ${totals(sessions, profile)}
-      <section class="container section split">
-        ${gainsList(sessions, profile)}
-        <div>
-          <section class="log">
-            <h2>Body weight</h2>
-            ${weightSummary()}
-          </section>
-          ${details(profile)}
-        </div>
-      </section>
+      <div class="container folds">
+        ${gainsList(sessions, profile)} ${weightSummary()} ${details(profile)}
+      </div>
     `;
   },
 };

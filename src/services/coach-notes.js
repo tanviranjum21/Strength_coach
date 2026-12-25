@@ -22,7 +22,7 @@ import {
 } from './selectors.js';
 import { state, userId } from './store.js';
 
-const MAX_STEPS = 5;
+const MAX_STEPS = 3;
 
 /** An exercise that has not improved over its last three sessions. */
 function findStalledExercise(profile) {

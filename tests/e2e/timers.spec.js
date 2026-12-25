@@ -1,4 +1,13 @@
-import { completeSetup, expect, getSaved, goTo, openWithLog, startWorkout, test } from './helpers.js';
+import {
+  completeSetup,
+  expect,
+  getSaved,
+  goTo,
+  openRow,
+  openWithLog,
+  startWorkout,
+  test,
+} from './helpers.js';
 
 const profile = {
   unit: 'kg',
@@ -140,6 +149,7 @@ test('a big meal is logged kindly and adds a set', async ({ page }) => {
     localStorage.setItem('coach:data:local', JSON.stringify(saved));
   });
   await page.goto('/?again#today');
+  await openRow(page, 'treat-log');
   await page.click('#treat-small');
   await expect(page.locator('.treats__advice')).toContainText('does not undo');
   await page.click('#treat-walk');
@@ -155,6 +165,7 @@ test('a big meal is logged kindly and adds a set', async ({ page }) => {
   await expect(page.locator('#check-in-result')).not.toContainText('one extra set');
   await page.locator('label:has(#feel-ill)').click();
   await goTo(page, 'today');
+  await openRow(page, 'treat-log');
   await page.click('#treat-small');
   await expect(page.locator('#treat-walk')).toHaveCount(0);
 });

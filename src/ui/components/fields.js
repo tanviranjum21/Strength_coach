@@ -24,10 +24,10 @@ export function choices(name, options, selected, { type = 'radio', large = false
   `;
 }
 
-/** Buttons where one is on at a time. */
-export function segmented({ id, action, options, selected, label }) {
+/** Buttons where one is on at a time. As tabs, they share the full width. */
+export function segmented({ id, action, options, selected, label, isTabs = false }) {
   return html`
-    <div class="segmented" role="group" aria-label="${label}">
+    <div class="segmented ${isTabs ? 'segmented--tabs' : ''}" role="group" aria-label="${label}">
       ${options.map(({ value, label: text }) => {
         const isOn = String(value) === String(selected);
         return html`

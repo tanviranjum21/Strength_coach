@@ -80,6 +80,47 @@ is in [`src/domain/readings.js`](../src/domain/readings.js).
 The limits were taken from search extracts of the pages below, not from reading each one in full. Check them against
 the originals before relying on them.
 
+## Yoga and pelvic floor training
+
+The rules are in [`src/domain/practice.js`](../src/domain/practice.js), and what each pose asks of the body is in
+[`src/domain/poses.js`](../src/domain/poses.js). A test builds every session the app can offer, for every mix of
+answers, and checks that no pose breaks these rules:
+
+| Answer                                                    | What changes                                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| High blood pressure or heart disease                      | Nothing head-down or with the legs up, and hard poses for 20 seconds at most                      |
+| Glaucoma or eye pressure                                  | Nothing head-down or with the legs up                                                             |
+| Osteoporosis                                              | No forward folds and nothing head-down                                                            |
+| Sore knees, back or shoulders                             | No kneeling or deep bends; no folds or back bends; no weight on the arms or reaching up           |
+| Pregnant                                                  | One programme: no lying on the back or front, nothing head-down, no back bends or one-leg balance |
+| Gave birth, or had prostate surgery, in the last 6 months | One gentle programme without hard poses                                                           |
+| Catheter in                                               | No yoga and no pelvic floor exercises until it is out                                             |
+| Pelvic pain, or trouble starting to pee                   | No squeezes. Breathing that lets the pelvic floor go, and a GP                                    |
+| Anything that puts lifting on hold                        | Yoga and pelvic floor work wait too                                                               |
+
+Pelvic floor training starts at 3 seconds, 5 times, plus 5 quick squeezes, up to three rounds a day, and builds to 10
+seconds, 10 times, over 42 days of practice. The rest is never shorter than the squeeze. When a round fades early, the
+next one drops a level. The number of days for each level is our own choice, not taken from a source. Hospitals give
+slightly different numbers, and the app tells people to follow theirs.
+
+The programmes for men and women differ because needs do: women are asked about periods, pregnancy, birth and menopause,
+and men about prostate surgery and erections. Average differences in flexibility are small next to the differences
+between people, so what somebody asks for, and what they last trained, choose the session. Anyone can see both.
+
+These points came from search extracts of the pages below. The full leaflets have not been read, and a pelvic health
+physiotherapist or a GP should review this section before it is relied on.
+
+- Men: [North Bristol NHS](https://nbt.nhs.uk/our-services/a-z-services/physiotherapy/physiotherapy-patient-information/pelvic-floor-exercises-men/printable/print),
+  [Gloucestershire Hospitals](https://www.gloshospitals.nhs.uk/documents/24093/Pelvic_floor_exercises_for_men_GHPI0322_07_25.pdf),
+  [Prostate Cancer UK](https://prostatecanceruk.org/prostate-information/living-with-prostate-cancer/pelvic-floor-muscle-exercises/)
+- Women: [Cambridge University Hospitals](https://cuh.nhs.uk/patient-information/female-pelvic-floor-muscle-exercises),
+  [NICE QS77](https://www.nice.org.uk/guidance/qs77/chapter/Quality-statement-4-Supervised-pelvic-floor-muscle-training)
+- Tight or painful pelvic floor: [St George's](https://www.stgeorges.nhs.uk/wp-content/uploads/2025/05/PHP_PFR.pdf),
+  [Royal United Hospitals Bath](https://www.ruh.nhs.uk/patients/patient_information/PHY046_Relaxing_the_Pelvic_Floor.pdf)
+- Pregnancy: [NHS](https://www.nhs.uk/pregnancy/keeping-well/exercise/)
+- Yoga safety: [NCCIH](https://www.nccih.nih.gov/health/yoga-effectiveness-and-safety)
+- Period pain: [Cochrane](https://www.cochrane.org/CD004142), low-certainty evidence that exercise helps
+
 ## The UK
 
 The app follows UK guidance where it exists: mmol/L first, 999, 111, GPs and pharmacists, 150 minutes of moderate

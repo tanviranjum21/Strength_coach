@@ -1,5 +1,5 @@
 import { FakeSupabase } from './fake-supabase.js';
-import { completeSetup, expect, goTo, test, startWorkout } from './helpers.js';
+import { completeSetup, expect, goTo, openRow, test, startWorkout } from './helpers.js';
 
 const EMAIL = 'one@example.com';
 const PASSWORD = 'password1';
@@ -50,11 +50,12 @@ test('entries logged before signing up move into the account and reach other dev
   await submitAccount(laptop, 'in', EMAIL, PASSWORD);
   await expect(laptop.locator('.hero')).toContainText('You are done for today');
 
+  await openRow(laptop, 'cardio-log');
   await laptop.fill('#cardio-minutes', '20');
   await laptop.locator('#cardio button').click();
   await expect.poll(() => savedPaths(supabase).length).toBe(4);
   await phone.reload();
-  await expect(phone.getByText('20 min', { exact: true })).toBeVisible();
+  await expect(phone.locator('#fold-cardio-log summary')).toContainText('20 of');
 });
 
 test('entries made offline are sent once the connection returns', async ({ browser }) => {
@@ -67,6 +68,7 @@ test('entries made offline are sent once the connection returns', async ({ brows
   supabase.isOffline = true;
   await page.reload();
   await expect(page.locator('#notice')).toContainText('cannot be reached', { timeout: 14_000 });
+  await openRow(page, 'cardio-log');
   await page.fill('#cardio-minutes', '15');
   await page.locator('#cardio button').click();
   await expect(page.locator('#notice')).toContainText('Not saved to your account yet');

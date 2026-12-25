@@ -11,8 +11,11 @@ export function allowSound() {
   }
 }
 
+/** Felt but not heard. */
+export const buzz = (times = 1) => navigator.vibrate?.(Array(times).fill([150, 100]).flat());
+
 function beep(times) {
-  navigator.vibrate?.(Array(times).fill([150, 100]).flat());
+  buzz(times);
   if (!audio) return;
   for (let i = 0; i < times; i++) {
     const start = audio.currentTime + i * 0.25;

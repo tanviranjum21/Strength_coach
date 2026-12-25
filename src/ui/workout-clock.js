@@ -23,11 +23,14 @@ export const workoutClock = (session) => html`
   <p class="workout-clock" id="workout-clock" role="timer">${getText(session)}</p>
 `;
 
-/** @param {() => object|null} getSession The workout on screen, or null. */
-export function startWorkoutClock(getSession) {
+/**
+ * @param {() => object|null} getSession The workout on screen, or null.
+ * @param {() => boolean} isPractising Yoga needs the screen on as well.
+ */
+export function startWorkoutClock(getSession, isPractising) {
   setInterval(() => {
     const session = getSession();
-    keepScreenOn(Boolean(session));
+    keepScreenOn(Boolean(session) || isPractising());
     const line = $('#workout-clock');
     if (!session || !line) return;
     const text = String(getText(session) ?? '');

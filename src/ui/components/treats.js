@@ -39,8 +39,7 @@ function advice(treat) {
 export function treatPanel() {
   const treat = getTreatToday();
   return html`
-    <section class="container section treats" id="treats">
-      <h2>Had a treat today?</h2>
+    <div class="treats" id="treats">
       <div class="cluster" role="group" aria-label="Treat today">
         ${TREAT_OPTIONS.map(
           ({ value, label }) => html`
@@ -58,7 +57,7 @@ export function treatPanel() {
         )}
       </div>
       ${treat && advice(treat)}
-    </section>
+    </div>
   `;
 }
 

@@ -1,5 +1,6 @@
 import { choose, completeSetup, expect, expectNoSidewaysScroll, getSaved, goTo, test } from './helpers.js';
 
+const openChange = (slot) => slot.locator('summary').click();
 const openPlan = async (page, options) => {
   await page.goto('/');
   await completeSetup(page, options);
@@ -8,11 +9,14 @@ const openPlan = async (page, options) => {
 
 test('a plan can be shaped and every change taken back', async ({ page }) => {
   await openPlan(page);
+  await page.click('#plan-tab-shape');
   await choose(page, 'style', 'ppl');
+  await page.click('#plan-tab-workouts');
   await expect(page.locator('#plan-day-0')).toHaveText('Push');
   await expect(page.locator('.plan-slot')).toHaveCount(5);
 
   const first = page.locator('.plan-slot').first();
+  await openChange(first);
   const sets = Number(await first.locator('.stepper b').innerText());
   await first.getByRole('button', { name: /^Add a set/ }).click();
   await expect(first.locator('.stepper b')).toHaveText(String(sets + 1));
@@ -24,13 +28,16 @@ test('a plan can be shaped and every change taken back', async ({ page }) => {
 
   await page.click('[data-action="plan:reset"]');
   await expect(first.locator('.stepper b')).toHaveText(String(sets));
+  await page.click('#plan-tab-shape');
   await choose(page, 'length', '30');
+  await page.click('#plan-tab-workouts');
   await expect(page.locator('.plan-length')).toContainText('About 30 minutes');
   await expectNoSidewaysScroll(page);
 });
 
 test('no more than two muscles can come first', async ({ page }) => {
   await openPlan(page);
+  await page.click('#plan-tab-shape');
   for (const muscle of ['Chest', 'Back', 'Quads']) await choose(page, 'priority', muscle);
   await expect(page.locator('#toast')).toContainText('Pick up to 2');
   await expect(page.locator('#priority-Quads')).not.toBeChecked();
@@ -52,8 +59,12 @@ test('an exercise from the library joins the workout', async ({ page }) => {
 
 test('a gentle plan keeps its limits', async ({ page }) => {
   await openPlan(page, { health: ['bp'], answers: { sym: 'no', bp: 'ok' } });
+  await page.click('#plan-tab-shape');
+  await expect(page.locator('#length-30')).toBeAttached();
   await expect(page.locator('#reps-heavy')).toHaveCount(0);
   await expect(page.locator('#priority-Chest')).toHaveCount(0);
+  await page.click('#plan-tab-workouts');
+  await openChange(page.locator('.plan-slot').first());
   await expect(page.getByRole('button', { name: /^Add a set/ }).first()).toBeEnabled();
   await page
     .getByRole('button', { name: /^Add a set/ })
@@ -85,6 +96,7 @@ test('a swap goes away with the exercise it was made for', async ({ page }) => {
   };
   const added = page.locator('.plan-slot').last();
   await add();
+  await openChange(added);
   await added.locator('select').selectOption('sumo');
   await expect(added).toContainText('Dumbbell sumo squat');
   await added.getByRole('button', { name: /^Remove/ }).click();

@@ -16,6 +16,7 @@ import { exercisesView } from './ui/views/exercises.js';
 import { healthView } from './ui/views/health.js';
 import { installView } from './ui/views/install.js';
 import { planView } from './ui/views/plan.js';
+import { isPlaying, isPractising, practiceView, stopPractice } from './ui/views/practice.js';
 import { profileView } from './ui/views/profile.js';
 import { progressView } from './ui/views/progress.js';
 import { readyView } from './ui/views/ready.js';
@@ -24,6 +25,7 @@ import { reportView } from './ui/views/report.js';
 import { setupView } from './ui/views/setup.js';
 import { todayView } from './ui/views/today.js';
 import { welcomeView } from './ui/views/welcome.js';
+import { yogaView } from './ui/views/yoga.js';
 import { startWorkoutClock } from './ui/workout-clock.js';
 import { isEditingWorkout, stopEditing, summaryView, workoutView } from './ui/views/workout.js';
 
@@ -40,13 +42,15 @@ registerViews(
     health: healthView,
     report: reportView,
     plan: planView,
+    yoga: yogaView,
+    practice: practiceView,
     exercises: exercisesView,
     profile: profileView,
     reminders: remindersView,
     account: accountView,
     install: installView,
   },
-  { isEditingWorkout },
+  { isEditingWorkout, isPractising },
 );
 
 function showNotice() {
@@ -63,24 +67,28 @@ function showNotice() {
 
 /** Not during a workout, where nobody wants to be asked anything. */
 function showUpdate() {
-  $('#update').hidden = !hasUpdate() || getCurrentView() === 'workout';
+  $('#update').hidden = !hasUpdate() || ['workout', 'practice'].includes(getCurrentView());
 }
 
 /** Fresh data must not interrupt a workout or someone typing. */
 function isMidTask() {
   const focused = document.activeElement;
   const isTyping = /^(INPUT|TEXTAREA|SELECT)$/.test(focused?.tagName) && $('#main').contains(focused);
-  return isTyping || (getCurrentView() === 'workout' && Boolean($('.exercise-card')));
+  return isPlaying() || isTyping || (getCurrentView() === 'workout' && Boolean($('.exercise-card')));
 }
 
 onActions({ skip: () => $('#main').focus(), 'app:update': updateNow });
 listenForEvents();
 setUpMenu();
 startRestClock();
-startWorkoutClock(() => (getCurrentView() === 'workout' && !isEditingWorkout() ? getActiveSession() : null));
+startWorkoutClock(
+  () => (getCurrentView() === 'workout' && !isEditingWorkout() ? getActiveSession() : null),
+  isPlaying,
+);
 
 addEventListener('hashchange', () => {
   if (location.hash !== '#workout') stopEditing();
+  if (location.hash !== '#practice') stopPractice();
   closeMenu();
   render();
   showUpdate();

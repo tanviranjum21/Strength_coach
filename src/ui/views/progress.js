@@ -14,7 +14,9 @@ import {
 import { remove, restore, state } from '../../services/store.js';
 import { toCsv } from '../../services/csv.js';
 import { barbell } from '../components/barbell.js';
-import { selectOptions } from '../components/fields.js';
+import { segmented, selectOptions } from '../components/fields.js';
+import { fold, foldLink } from '../components/fold.js';
+import { describePractice } from '../../content/practice.js';
 import { forgetCharts, mountLineChart } from '../components/line-chart.js';
 import { onActions, onChanges } from '../events.js';
 import { compareWeight } from '../../content/milestones.js';
@@ -31,7 +33,7 @@ import {
   pluralize,
 } from '../../content/format.js';
 import { $, html } from '../html.js';
-import { render } from '../router.js';
+import { render, renderInPlace } from '../router.js';
 import { showToast } from '../toast.js';
 
 const WEEKS_SHOWN = 8;
@@ -40,6 +42,9 @@ const RECENT_CARDIO = 10;
 const RECENT_WEIGHTS = 6;
 const PAGE_SIZE = 20;
 
+const TABS = { strength: 'Strength', body: 'Body', log: 'Log', plates: 'Plates' };
+
+let tab = 'strength';
 let selectedLift = null;
 let historyLimit = 10;
 
@@ -146,9 +151,11 @@ function muscleBars(profile) {
   const goal = getSetGoal(profile);
   const scale = Math.max(12, ...Object.values(done));
   const toPercent = (sets) => (sets / scale) * 100;
-  return html`
-    <div>
-      <h2>Sets per muscle, last 7 days</h2>
+  return fold({
+    id: 'muscles',
+    title: 'Sets per muscle',
+    note: 'Last 7 days',
+    body: html`
       <ul class="muscle-bars">
         ${MUSCLES.map(
           (muscle) => html`
@@ -166,8 +173,8 @@ function muscleBars(profile) {
       <p class="small muted">
         The line is your weekly target for that muscle. Muscles that only assist count as half a set.
       </p>
-    </div>
-  `;
+    `,
+  });
 }
 
 const weightChart = (hasWeights) => html`
@@ -233,10 +240,12 @@ const workoutHistory = (sessions) => html`
   </div>
 `;
 
-const recentList = ({ title, entries, collection, describe }) => html`
-  <section class="log">
-    <h2>${title}</h2>
-    <ul class="list">
+const recentList = ({ title, entries, total, collection, describe }) =>
+  fold({
+    id: `recent-${collection}`,
+    title,
+    note: total ? `${total} logged` : 'Nothing yet',
+    body: html`<ul class="list">
       ${
         entries.length
           ? entries.map(
@@ -251,58 +260,89 @@ const recentList = ({ title, entries, collection, describe }) => html`
             )
           : html`<li>Nothing logged yet.</li>`
       }
-    </ul>
-  </section>
-`;
+    </ul>`,
+  });
 
 const newestFirst = (collection) =>
   Object.entries(collection).sort(([, a], [, b]) => b.date.localeCompare(a.date));
+
+/** What each tab shows. One tab at a time keeps the screen short. */
+const PANELS = {
+  strength: ({ profile, sessions, ids }) => html`
+    <section class="container section split">${strengthChart(ids)}${weeklyWorkouts(sessions)}</section>
+    <div class="container folds">${muscleBars(profile)}</div>
+  `,
+  body: () => {
+    const weights = newestFirst(state.weights);
+    return html`
+      <section class="container section">${weightChart(weights.length > 0)}</section>
+      <div class="container folds">
+        ${foldLink({ href: '#health', title: 'Health readings', note: 'Blood pressure and sugar' })}
+        ${foldLink({ href: '#report', title: 'Report for my GP', note: 'Print or save' })}
+      </div>
+    `;
+  },
+  log: ({ sessions }) => {
+    const cardio = newestFirst(state.cardio);
+    const weights = newestFirst(state.weights);
+    const practice = newestFirst(state.practice);
+    return html`
+      <section class="container section">${workoutHistory(sessions)}</section>
+      <div class="container folds">
+        ${recentList({
+          title: 'Yoga and Kegels',
+          entries: practice.slice(0, RECENT_CARDIO),
+          total: practice.length,
+          collection: 'practice',
+          describe: (entry) => `${describePractice(entry)}, ${formatNumber(entry.min)} min`,
+        })}
+        ${recentList({
+          title: 'Cardio',
+          entries: cardio.slice(0, RECENT_CARDIO),
+          total: cardio.length,
+          collection: 'cardio',
+          describe: ({ type, min, hard }) => `${type}, ${formatNumber(min)} min${hard ? ', hard' : ''}`,
+        })}
+        ${recentList({
+          title: 'Weigh-ins',
+          entries: weights.slice(0, RECENT_WEIGHTS),
+          total: weights.length,
+          collection: 'weights',
+          describe: ({ w, unit }) => formatBodyWeight({ w, unit }, getBodyUnit()),
+        })}
+      </div>
+    `;
+  },
+  plates: () => html`
+    <section class="container section">
+      <h2>Plates you have earned</h2>
+      ${milestoneList()}
+    </section>
+  `,
+};
 
 export const progressView = {
   render() {
     forgetCharts();
     const profile = getProfile();
     const sessions = getFinishedSessions(state.sessions);
-    const cardio = newestFirst(state.cardio);
-    const weights = newestFirst(state.weights);
-    if (!sessions.length && !cardio.length && !weights.length) return emptyState(profile);
+    const hasLog = ['cardio', 'weights', 'practice'].some((name) => Object.keys(state[name]).length);
+    if (!sessions.length && !hasLog) return emptyState(profile);
     const ids = getTrainedExercises(sessions);
     selectedLift = chooseLift(ids, profile.unit);
     return html`
       ${progressHero(sessions, profile)}
-      <section class="container section">
-        <h2>Plates you have earned</h2>
-        ${milestoneList()}
-      </section>
-      <section class="container section split">${strengthChart(ids)}${weeklyWorkouts(sessions)}</section>
-      <section class="container section split">
-        ${muscleBars(profile)}${weightChart(weights.length > 0)}
-      </section>
-      <section class="container section">
-        <h2>Health readings</h2>
-        <p>Log blood pressure or blood sugar, and see it beside your training.</p>
-        <div class="cluster">
-          <a class="button" href="#health">Open health readings</a>
-          <a class="button" href="#report">Report for my GP</a>
-        </div>
-      </section>
-      <section class="container section split">
-        ${workoutHistory(sessions)}
-        <div>
-          ${recentList({
-            title: 'Recent cardio',
-            entries: cardio.slice(0, RECENT_CARDIO),
-            collection: 'cardio',
-            describe: ({ type, min, hard }) => `${type}, ${formatNumber(min)} min${hard ? ', hard' : ''}`,
-          })}
-          ${recentList({
-            title: 'Weigh-ins',
-            entries: weights.slice(0, RECENT_WEIGHTS),
-            collection: 'weights',
-            describe: ({ w, unit }) => formatBodyWeight({ w, unit }, getBodyUnit()),
-          })}
-        </div>
-      </section>
+      <div class="container tabs-row">
+        ${segmented({
+          id: 'progress-tab',
+          action: 'progress:tab',
+          options: Object.entries(TABS).map(([value, label]) => ({ value, label })),
+          selected: tab,
+          label: 'Kind of progress',
+          isTabs: true,
+        })}
+      </div>
+      ${PANELS[tab]({ profile, sessions, ids })}
     `;
   },
   mount() {
@@ -350,6 +390,10 @@ onChanges({
 });
 
 onActions({
+  'progress:tab'({ id, dataset }) {
+    tab = dataset.value;
+    renderInPlace(id);
+  },
   'progress:more'() {
     historyLimit += PAGE_SIZE;
     render();

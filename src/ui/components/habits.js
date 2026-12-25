@@ -125,8 +125,7 @@ export function habitPlates() {
   const habits = getHabitsToday();
   const profile = getProfile();
   const done = habits.filter(({ isDone }) => isDone).length;
-  const current =
-    habits.find(({ key }) => key === chosen) ?? habits.find(({ isDone }) => !isDone) ?? habits[0];
+  const current = habits.find(({ key }) => key === chosen);
   return html`
     <section class="container section" id="habits">
       <div class="cluster cluster--apart">
@@ -136,14 +135,19 @@ export function habitPlates() {
         </p>
       </div>
       <div class="habits" role="group" aria-label="Daily habits">
-        ${habits.map((habit) => plate(habit, habit.key === current.key))}
+        ${habits.map((habit) => plate(habit, habit === current))}
       </div>
-      <div class="habit-panel" id="habit-panel">
-        <h3>${HABITS[current.key].name}</h3>
-        <p>${describeGoal(current)}</p>
-        <div class="cluster">${CONTROLS[current.key](current)}</div>
-        <p class="small muted">${getHint(current.key, profile)}</p>
-      </div>
+      ${
+        current &&
+        html`
+          <div class="habit-panel" id="habit-panel">
+            <h3>${HABITS[current.key].name}</h3>
+            <p>${describeGoal(current)}</p>
+            <div class="cluster">${CONTROLS[current.key](current)}</div>
+            <p class="small muted">${getHint(current.key, profile)}</p>
+          </div>
+        `
+      }
     </section>
   `;
 }
@@ -157,8 +161,9 @@ function logToday(key, value) {
 }
 
 onActions({
+  /** A second tap closes the panel. */
   'habit:choose'({ dataset }) {
-    chosen = dataset.value;
+    chosen = chosen === dataset.value ? null : dataset.value;
     renderInPlace();
   },
   'habit:add'({ dataset: { name, value } }) {

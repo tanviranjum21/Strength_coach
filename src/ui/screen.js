@@ -1,7 +1,7 @@
 /** Keeps the screen on during a workout, so nobody unlocks a phone with chalky hands. */
 
-/** A workout that somebody forgot to finish must not flatten the battery. */
-const IDLE_MS = 20 * 60_000;
+/** A workout that somebody forgot to finish must not flatten the battery. Longer than any yoga session. */
+const IDLE_MS = 30 * 60_000;
 const RETRY_MS = 30_000;
 
 let lock = null;

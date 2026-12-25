@@ -44,3 +44,11 @@ or more.
    by itself. For people who ask for less motion, demos wait until Play is pressed.
 6. **A finished set stays finished.** Undoing real work always asks why first, and keeping it is the default.
 7. **Plain words.** Buttons say what happens, and errors say what to do next.
+
+## Keeping screens short
+
+- One job for each screen, and the next thing to do at the top.
+- Everything else is a closed row (`fold`) with a note that answers the question without opening it: "30 of 75 min this
+  week". Rows stay as the reader left them.
+- Screens with several subjects use tabs (`segmented` with `isTabs`), never one long page.
+- One request at a time on Today: notifications, then the phone app, then a name.

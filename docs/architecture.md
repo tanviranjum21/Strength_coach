@@ -33,6 +33,7 @@ Each saved item is one row in `public.entries`:
 | `data/users/<user>/lists/sessions/<id>`          | One workout with its sets and check-in        |
 | `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily habits            |
 | `data/users/<user>/lists/readings/<id>`          | One blood pressure or blood sugar reading     |
+| `data/users/<user>/lists/practice/<id>`          | One yoga session or pelvic floor round        |
 
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
 > needs a migration, so give it a clear name in code and leave the stored one alone.
@@ -69,8 +70,17 @@ A person on hold for a doctor gets none, and after three quiet weeks they stop.
 ## During a workout
 
 `ui/rest-timer.js` counts down rests and held sets, and `ui/workout-clock.js` shows the time left or spent. Both work
-from a stored end time, so a reload changes nothing. `ui/screen.js` keeps the screen on, until 20 minutes pass
+from a stored end time, so a reload changes nothing. `ui/screen.js` keeps the screen on, until 30 minutes pass
 without a touch.
+
+## Yoga and pelvic floor training
+
+`domain/practice.js` picks a programme and builds the session from the answers in `profile.care`. `ui/views/practice.js`
+plays it, one step at a time. A session lives in memory only: leaving it stops it, a hidden page pauses it, and it is
+saved once at least half was done. It does not count towards the workout streak, which the database also works out.
+
+To add a pose, describe it in `domain/poses.js` (with honest tags, because they decide who gets it) and draw it in
+`content/poses.js`, then use its id in a programme.
 
 ## Drawing screens
 

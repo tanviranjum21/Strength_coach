@@ -37,6 +37,12 @@ export async function completeSetup(page, { health = [], answers = { sym: 'no' }
   await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
 }
 
+/** Opens a closed row, such as `cardio-log`. */
+export async function openRow(page, id) {
+  const row = page.locator(`#fold-${id}`);
+  if ((await row.getAttribute('open')) === null) await row.locator('summary').first().click();
+}
+
 /** Starts the next workout without changing anything in the check-in. */
 export async function startWorkout(page) {
   await page.click('[data-action="workout:start"]');

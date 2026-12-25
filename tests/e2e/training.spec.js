@@ -1,4 +1,14 @@
-import { choose, completeSetup, expect, getSaved, goTo, openWithLog, startWorkout, test } from './helpers.js';
+import {
+  choose,
+  completeSetup,
+  expect,
+  getSaved,
+  goTo,
+  openRow,
+  openWithLog,
+  startWorkout,
+  test,
+} from './helpers.js';
 
 const profile = {
   level: 'some',
@@ -65,7 +75,8 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await expect(page.locator('.hero')).toContainText('You are done for today');
 
   await goTo(page, 'progress');
-  await page.locator('details', { hasText: 'Full body A' }).locator('summary').click();
+  await page.click('#progress-tab-log');
+  await page.locator('.list details', { hasText: 'Full body A' }).locator('summary').click();
   await page.locator('[data-action="progress:delete"][data-key^="sessions"]').click();
   await expect(page.getByText('No workouts yet.')).toBeVisible();
   await page.locator('#toast button').click();
@@ -90,11 +101,13 @@ test('protein, cardio and weight can be logged and undone', async ({ page }) => 
   await page.click('#habit-protein');
   await page.click('#habit-protein-30');
   await expect(page.locator('#habit-panel')).toContainText('30 of 110 g today');
+  await openRow(page, 'cardio-log');
   await page.fill('#cardio-minutes', '20');
   await page.locator('#cardio button').click();
-  await expect(page.getByText('20 min', { exact: true })).toBeVisible();
+  await expect(page.locator('#fold-cardio-log summary')).toContainText('20 of');
   await page.locator('#toast button').click();
-  await expect(page.getByText('0 min', { exact: true })).toBeVisible();
+  await expect(page.locator('#fold-cardio-log summary')).toContainText('0 of');
+  await openRow(page, 'weight-log');
   await page.fill('#body-weight', '71,5');
   await page.locator('#weight button').click();
   await expect(page.locator('#body-weight')).toHaveAttribute('placeholder', 'Last 71.5 kg');
@@ -112,6 +125,7 @@ test('the profile shows gains, and a name survives a change of setup', async ({ 
   await expect(page.locator('.step').first()).toBeVisible();
   await goTo(page, 'progress');
   await expect(page.locator('#lift-chart polyline')).toBeVisible();
+  await page.click('#progress-tab-body');
   await expect(page.locator('#weight-chart polyline')).toBeVisible();
 
   await goTo(page, 'setup');
@@ -197,6 +211,7 @@ test('daily habits share one log and fill their plates', async ({ page }) => {
   await page.click('#habit-sleep-8');
   const [day] = Object.values((await getSaved(page)).days);
   expect(day).toMatchObject({ veg: 5, sleep: 8 });
+  await openRow(page, 'cardio-log');
   await page.fill('#cardio-minutes', '15');
   await page.check('#cardio-hard');
   await page.locator('#cardio .button').click();
@@ -211,7 +226,8 @@ test('never suggests hard effort to somebody on a gentle plan', async ({ page })
     await goTo(page, 'plan');
     await expect(page.locator('.plan-slot').first()).toBeVisible();
     await goTo(page, 'today');
-    await page.locator('[data-action="habit:choose"][data-value="move"]').click();
+    const move = page.locator('#habit-move');
+    if ((await move.getAttribute('aria-pressed')) === 'false') await move.click();
     await expect(page.locator('#habit-panel')).not.toContainText(/hard|parkrun|5K|five-a-side/i);
   }
 });

@@ -1,0 +1,178 @@
+/** The questions that fit yoga and pelvic floor training to one person, a few at a time. */
+import {
+  SEXES,
+  STAGE_NOTES,
+  getAimOptions,
+  getSignOptions,
+  getStageOptions,
+} from '../../content/practice.js';
+import { getCare, saveCare } from '../../services/practice.js';
+import { today } from '../../services/selectors.js';
+import { onActions, onForms } from '../events.js';
+import { $, html } from '../html.js';
+import { navigate, render } from '../router.js';
+import { showToast } from '../toast.js';
+import { choices } from './fields.js';
+
+const NEW = { sex: null, stage: 'none', signs: [], aims: [] };
+let isEditing = false;
+let step = 0;
+let answers = null;
+
+export const isAskingCare = () => !getCare() || isEditing;
+
+export function editCare() {
+  isEditing = true;
+  step = 0;
+  answers = null;
+}
+
+const getAnswers = () => (answers ??= { ...NEW, ...getCare() });
+const only = (options, chosen) => chosen.filter((key) => options.some(({ value }) => value === key));
+
+const STEPS = [
+  {
+    title: 'Which version do you want?',
+    hint: 'Bodies differ, so the programmes do too.',
+    fields: ({ sex }) =>
+      choices(
+        'sex',
+        Object.entries(SEXES).map(([value, { name, detail }]) => ({ value, label: name, detail })),
+        sex,
+        { large: true },
+      ),
+    read: (form) => ({ sex: form.get('sex') }),
+    getError: ({ sex }) => (sex ? '' : 'Choose one to go on.'),
+  },
+  {
+    title: 'Do any of these apply?',
+    hint: 'They change which poses are safe for you. Choose none if nothing fits.',
+    fields: ({ sex, stage, signs }) => html`
+      ${choices('stage', getStageOptions(sex), stage, { large: true })}
+      <p class="question"><b>And any of these?</b></p>
+      ${choices('signs', getSignOptions(sex), signs, { type: 'checkbox', large: true })}
+    `,
+    read: (form) => ({ stage: form.get('stage') ?? 'none', signs: form.getAll('signs') }),
+  },
+  {
+    title: 'What do you want help with?',
+    hint: 'Choose as many as you like, or none.',
+    fields: ({ sex, aims, agreed }) => html`
+      ${choices('aims', getAimOptions(sex), aims, { type: 'checkbox', large: true })}
+      <label class="consent">
+        <input type="checkbox" id="care-agree" name="agree" value="1" ${agreed ? 'checked' : ''} />
+        <span>
+          I agree to this site keeping these answers to choose my sessions.
+          <a href="privacy.html" target="_blank">How they are kept</a>
+        </span>
+      </label>
+    `,
+    read: (form) => ({ aims: form.getAll('aims'), agreed: form.has('agree') }),
+    getError: ({ agreed }) => (agreed ? '' : 'Tick the box to agree, so we can use your answers.'),
+  },
+];
+
+export function careForm() {
+  const current = STEPS[step];
+  const isLast = step === STEPS.length - 1;
+  return html`
+    <section class="container container--narrow section">
+      <h1 class="heading-large">${getCare() ? 'Change your answers' : 'Yoga and Kegels, made for you'}</h1>
+      <p class="muted">Question ${step + 1} of ${STEPS.length}</p>
+      <form class="setup" data-form="care" novalidate>
+        <fieldset>
+          <legend tabindex="-1" id="care-question">${current.title}</legend>
+          <p class="muted">${current.hint}</p>
+          ${current.fields(getAnswers())}
+          <p class="form-error" id="care-error" role="alert"></p>
+        </fieldset>
+        <div class="cluster">
+          ${
+            (step > 0 || isEditing) &&
+            html`<button type="button" class="button button--large" data-action="care:back">
+              ${step ? 'Back' : 'Cancel'}
+            </button>`
+          }
+          <button class="button button--primary button--large">
+            ${isLast ? 'Make my sessions' : 'Next'}
+          </button>
+          ${
+            getCare() &&
+            html`<button type="button" class="button button--link" data-action="care:erase">
+              Erase my answers
+            </button>`
+          }
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+/** What somebody's stage means for the whole app, not only for yoga. */
+export function stageNotice() {
+  const note = STAGE_NOTES[getCare()?.stage];
+  return (
+    note &&
+    html`
+      <section class="container section">
+        <div class="panel" id="stage-note">
+          <h2>${note.title}</h2>
+          <p>${note.body}</p>
+        </div>
+      </section>
+    `
+  );
+}
+
+function goToStep(next) {
+  step = next;
+  render();
+  window.scrollTo(0, 0);
+  $('#care-question')?.focus({ preventScroll: true });
+}
+
+onForms({
+  care(form) {
+    const next = { ...getAnswers(), ...STEPS[step].read(new FormData(form)) };
+    const error = STEPS[step].getError?.(next);
+    answers = next;
+    if (error) return void ($('#care-error').textContent = error);
+    if (step < STEPS.length - 1) return goToStep(step + 1);
+    const { sex, stage, signs, aims } = next;
+    saveCare({
+      sex,
+      // Somebody who switches version keeps no answer that no longer shows.
+      stage: only(getStageOptions(sex), [stage])[0] ?? 'none',
+      signs: only(getSignOptions(sex), signs),
+      aims: only(getAimOptions(sex), aims),
+      agreed: getCare()?.agreed ?? today(),
+    });
+    isEditing = false;
+    step = 0;
+    answers = null;
+    navigate('yoga');
+  },
+});
+
+onActions({
+  'care:edit'() {
+    editCare();
+    navigate('yoga');
+  },
+  'care:back'() {
+    if (step) return goToStep(step - 1);
+    isEditing = false;
+    answers = null;
+    render();
+  },
+  'care:erase'() {
+    const undo = saveCare(null);
+    editCare();
+    isEditing = false;
+    render();
+    showToast('Your answers were erased.', () => {
+      undo();
+      render();
+    });
+  },
+});

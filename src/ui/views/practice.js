@@ -1,0 +1,327 @@
+/** The player: one pose or one squeeze at a time, with nothing else on the screen. */
+import { formatClock, pluralize } from '../../content/format.js';
+import { POSE_TEXT } from '../../content/poses.js';
+import { PELVIC_NAMES, PHASES, POSITIONS, PROGRAMME_TEXT, describePractice } from '../../content/practice.js';
+import { getPelvicSteps, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
+import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
+import { getProfile } from '../../services/selectors.js';
+import { progressBar } from '../components/fields.js';
+import { drawFigure } from '../components/figure.js';
+import { icon } from '../components/icons.js';
+import { onActions } from '../events.js';
+import { $, html } from '../html.js';
+import { navigate, render } from '../router.js';
+import { allowSound, buzz, chime, shortBeep } from '../sound.js';
+import { showToast } from '../toast.js';
+import { getChosenFlow } from './yoga.js';
+
+const TICK_MS = 200;
+const BREATH_SECONDS = 4;
+/** While a pose is announced, the figure waits, then moves into it. */
+const MOVE_AFTER_SECONDS = 2;
+const MOVE_SECONDS = 3;
+/** Less than this share of the session is not logged. */
+const ENOUGH = 0.5;
+
+const wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = (share) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, share)))) / 2;
+
+/**
+ * The session on screen, or null.
+ * `time` is seconds into the step, and `active` seconds of the whole session, without pauses.
+ */
+let run = null;
+let timer = 0;
+let lastTick = 0;
+let frame = 0;
+
+export const isPractising = () => run !== null;
+/** Fresh data must not redraw the player. */
+export const isPlaying = () => Boolean(run && !run.savedKey);
+
+function start(details) {
+  allowSound();
+  run = { index: 0, time: 0, active: 0, isPaused: false, savedKey: null, ...details };
+  run.total = getStepsSeconds(run.steps);
+  navigate('practice');
+  resume();
+}
+
+function resume() {
+  run.isPaused = false;
+  lastTick = Date.now();
+  clearInterval(timer);
+  timer = setInterval(tick, TICK_MS);
+}
+
+function pause() {
+  run.isPaused = true;
+  clearInterval(timer);
+}
+
+export function stopPractice() {
+  clearInterval(timer);
+  run = null;
+}
+
+/** Pelvic floor rounds only buzz, so they can be done anywhere without anyone hearing. */
+function signal({ type }) {
+  if (run.kind === 'pelvic') return ['squeeze', 'quick', 'in'].includes(type) ? buzz() : undefined;
+  if (type === 'hold') shortBeep();
+}
+
+function finish() {
+  clearInterval(timer);
+  if (run.active < run.total * ENOUGH) {
+    stopPractice();
+    navigate('yoga');
+    return showToast('Ended early, so it was not logged.');
+  }
+  if (run.kind === 'yoga') chime();
+  else buzz(2);
+  run.savedKey = logPractice({ kind: run.kind, program: run.program, seconds: run.active });
+  render();
+  window.scrollTo(0, 0);
+}
+
+function goToStep(index) {
+  if (index >= run.steps.length) return finish();
+  run.index = Math.max(0, index);
+  run.time = 0;
+  signal(run.steps[run.index]);
+  showStep();
+}
+
+function tick() {
+  const now = Date.now();
+  const passed = (now - lastTick) / 1000;
+  lastTick = now;
+  run.time += passed;
+  run.active += passed;
+  if (run.time >= run.steps[run.index].seconds) goToStep(run.index + 1);
+  else showTime();
+}
+
+/** Poses are skipped whole: getting ready and holding belong together. */
+function findNeighbour(direction) {
+  const { steps, index, kind } = run;
+  if (kind === 'pelvic') return index + direction;
+  if (direction > 0) {
+    const next = steps.findIndex(({ type }, i) => i > index && type === 'settle');
+    return next < 0 ? steps.length : next;
+  }
+  const begin = steps[index].type === 'hold' ? index - 1 : index;
+  return steps[index].type === 'hold' ? begin : begin - 2;
+}
+
+const isFlowing = ({ pose }) => Boolean(POSE_TEXT[pose].movement.flows);
+
+/** Breathing in and out in turn. A flowing pose starts with the breath out. */
+const isBreathingIn = (step) =>
+  (Math.floor(run.time / BREATH_SECONDS) % 2 === 0) !== (isFlowing(step) && step.type === 'hold');
+
+function getShare(step) {
+  if (wantsStillness.matches) return 1;
+  if (step.type === 'settle') return ease((run.time - MOVE_AFTER_SECONDS) / MOVE_SECONDS);
+  return isFlowing(step) ? (1 + Math.cos((Math.PI * run.time) / BREATH_SECONDS)) / 2 : 1;
+}
+
+function drawPose() {
+  const step = run.steps[run.index];
+  const { movement, muscles } = POSE_TEXT[step.pose];
+  const mirror = step.side === 2 ? 'transform="translate(240 0) scale(-1 1)"' : '';
+  // The attribute is one of two fixed strings, so it is written straight into the markup.
+  $('#player-figure').innerHTML = `<g ${mirror}>${drawFigure(movement, muscles, getShare(step))}</g>`;
+}
+
+/** Smooth movement between ticks, only while something moves. */
+function animate() {
+  frame = 0;
+  if (!run || run.savedKey || run.isPaused || run.kind !== 'yoga' || !$('#player-figure')) return;
+  const step = run.steps[run.index];
+  drawPose();
+  if (step.type === 'settle' || isFlowing(step)) frame = requestAnimationFrame(animate);
+}
+
+function getWords(step) {
+  if (run.kind === 'pelvic') {
+    const [title, detail] = PHASES[step.type];
+    const position = step.type === 'ready' && run.position ? `${POSITIONS[run.position]}. ` : '';
+    return { title, detail: `${position}${detail}`, count: step.of && `${step.count} of ${step.of}` };
+  }
+  const { name, how } = POSE_TEXT[step.pose];
+  const side = step.side && (step.side === 1 ? 'First side' : 'Other side');
+  return { title: name, detail: how, count: side };
+}
+
+function showStep() {
+  const step = run.steps[run.index];
+  const { title, detail, count } = getWords(step);
+  // The same pose is not read out twice.
+  if (step.type !== 'hold') {
+    $('#player-words').innerHTML = html`
+      <h1 class="heading-large">${title}</h1>
+      <p class="player__count">${count || ''}</p>
+      <p>${detail}</p>
+    `;
+  }
+  if (run.kind === 'pelvic') {
+    const disc = $('#player-disc');
+    disc.dataset.phase = step.type;
+    disc.style.setProperty('--seconds', `${step.seconds}s`);
+  } else if (!frame) {
+    frame = requestAnimationFrame(animate);
+  }
+  showTime();
+}
+
+function showTime() {
+  const step = run.steps[run.index];
+  const left = Math.max(1, Math.ceil(step.seconds - run.time));
+  $('#player-time').textContent = step.seconds > 1 ? (run.kind === 'yoga' ? formatClock(left) : left) : '';
+  $('#player-progress').innerHTML = progressBar(
+    (getStepsSeconds(run.steps.slice(0, run.index)) + run.time) / run.total,
+  );
+  if (run.kind !== 'yoga') return;
+  const isHeld = step.type === 'hold';
+  $('#player-breath').textContent = isHeld
+    ? isBreathingIn(step)
+      ? 'Breathe in'
+      : 'Breathe out'
+    : 'Get ready';
+}
+
+const pauseButton = () =>
+  html`${icon(run.isPaused ? 'play' : 'pause')}${run.isPaused ? 'Carry on' : 'Pause'}`;
+
+const player = () => html`
+  <section class="player container" aria-label="${run.name}">
+    <div class="cluster cluster--apart">
+      <b>${run.name}</b>
+      <button type="button" class="button button--link" data-action="practice:end">End</button>
+    </div>
+    <div id="player-progress"></div>
+    ${
+      run.kind === 'yoga'
+        ? html`<svg
+            class="stage player__stage"
+            id="player-figure"
+            viewBox="0 0 240 160"
+            aria-hidden="true"
+          ></svg>`
+        : html`<div class="player__pulse" aria-hidden="true"><i id="player-disc"></i></div>`
+    }
+    <div class="player__clock">
+      <span class="figure" id="player-time" role="timer"></span>
+      ${run.kind === 'yoga' && html`<span id="player-breath"></span>`}
+    </div>
+    <div class="player__words" id="player-words" aria-live="polite"></div>
+    <div class="player__controls">
+      <button type="button" class="button button--large" data-action="practice:back">Back</button>
+      <button
+        type="button"
+        class="button button--primary button--large"
+        id="player-pause"
+        data-action="practice:pause"
+      >
+        ${pauseButton()}
+      </button>
+      <button type="button" class="button button--large" data-action="practice:skip">Skip</button>
+    </div>
+    ${
+      needsSugarNearby(getProfile()) &&
+      run.kind === 'yoga' &&
+      html`<p class="small muted">Keep something sugary near you if you use insulin or gliclazide.</p>`
+    }
+  </section>
+`;
+
+const feelButton = (value, label) => html`
+  <button
+    type="button"
+    class="segmented__option"
+    id="feel-${value}"
+    data-action="practice:feel"
+    data-value="${value}"
+    aria-pressed="${run.feel === value ? 'true' : 'false'}"
+  >
+    ${label}
+  </button>
+`;
+
+const done = () => html`
+  <section class="container container--narrow section">
+    <h1 class="heading-large">Done. Nicely held.</h1>
+    <p class="lead">
+      ${describePractice(run)}, ${pluralize(Math.max(1, Math.round(run.active / 60)), 'minute')}. It is in
+      your progress.
+    </p>
+    ${
+      run.program === 'squeeze' &&
+      html`
+        <p><b>How did the last few squeezes feel?</b></p>
+        <div class="segmented">
+          ${feelButton('ok', 'I could hold them')} ${feelButton('hard', 'They faded early')}
+        </div>
+        ${run.feel === 'hard' && html`<p>That is normal. The next round is a little easier.</p>`}
+      `
+    }
+    <div class="cluster player__after">
+      <button type="button" class="button button--primary button--large" data-action="practice:close">
+        Finish
+      </button>
+    </div>
+  </section>
+`;
+
+export const practiceView = {
+  tab: 'yoga',
+  render: () => (run.savedKey ? done() : player()),
+  mount() {
+    if (!run.savedKey) showStep();
+  },
+};
+
+function setPaused(shouldPause) {
+  if (shouldPause) pause();
+  else resume();
+  const button = $('#player-pause');
+  if (button) button.innerHTML = pauseButton();
+  if (!shouldPause && !frame) frame = requestAnimationFrame(animate);
+}
+
+// A phone in a pocket stops the clock, so nobody comes back to a session that ran on without them.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && isPlaying() && !run.isPaused) setPaused(true);
+});
+
+onActions({
+  'practice:yoga'() {
+    const { id, flow } = getChosenFlow();
+    start({ kind: 'yoga', program: id, name: PROGRAMME_TEXT[id].name, steps: getYogaSteps(flow) });
+  },
+  'practice:pelvic'() {
+    const plan = getPelvic();
+    start({
+      kind: 'pelvic',
+      program: plan.mode,
+      name: PELVIC_NAMES[plan.mode],
+      position: plan.position,
+      steps: getPelvicSteps(plan),
+    });
+  },
+  'practice:pause': () => setPaused(!run.isPaused),
+  'practice:skip': () => goToStep(findNeighbour(1)),
+  'practice:back': () => goToStep(findNeighbour(-1)),
+  'practice:end': finish,
+  'practice:feel'({ dataset }) {
+    run.feel = dataset.value;
+    ratePractice(run.savedKey, run.feel);
+    render();
+    $(`#feel-${run.feel}`).focus();
+  },
+  'practice:close'() {
+    stopPractice();
+    navigate('today');
+  },
+});

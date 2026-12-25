@@ -22,6 +22,8 @@ import {
 } from '../../services/selectors.js';
 import { remove, restore, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { stageNotice } from '../components/care.js';
+import { fold, foldLink, openFold } from '../components/fold.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
 import { progressBar, selectOptions } from '../components/fields.js';
@@ -31,8 +33,11 @@ import { installCard } from '../components/install-card.js';
 import { nameForm } from '../components/name-form.js';
 import { pushCard } from '../components/push-card.js';
 import { streakPanel } from '../components/streak.js';
-import { treatPanel } from '../components/treats.js';
+import { getTreatToday, treatPanel } from '../components/treats.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
+import { PROGRAMME_TEXT } from '../../content/practice.js';
+import { TREAT_OPTIONS } from '../../content/treats.js';
+import { getSuggestion } from '../../services/practice.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
 import { formatBodyWeight, formatDay, formatWeekday, parseNumber } from '../../content/format.js';
@@ -79,45 +84,59 @@ function startButton({ active, didTrain }) {
 function quoteOfTheDay() {
   const [text, source] = QUOTES[Math.round(parseDateKey(today()) / DAY_MS) % QUOTES.length];
   return html`
-    <div class="band band--chalk">
-      <figure class="container quote">
-        <blockquote>${text}</blockquote>
-        <figcaption>Quote of the day. ${source}</figcaption>
-      </figure>
-    </div>
+    <figure class="container section quote">
+      <blockquote>${text}</blockquote>
+      <figcaption>Quote of the day. ${source}</figcaption>
+    </figure>
   `;
 }
 
-const workoutPreview = ({ profile, week, index, workout, isLighter, title }) => html`
-  <div>
-    <div class="cluster cluster--apart">
-      <h2>${title}</h2>
-      <select class="input--auto" id="pick-workout" aria-label="Choose a workout" data-change="today:pick">
-        ${selectOptions(
-          week.map(({ name }, i) => ({ value: i, label: name })),
-          index,
-        )}
-      </select>
-    </div>
-    <ul class="list">
-      ${workout.slots.map((slot) => {
-        const exercise = EXERCISE_BY_ID[slot.ex];
-        const target = getNextTarget(profile, state.sessions, slot, isLighter ? 'week' : null);
-        return exerciseRow({ exercise, target, unit: profile.unit });
-      })}
-    </ul>
-  </div>
-`;
+function workoutFold({ profile, week, index, workout, isLighter, title }) {
+  const minutes = estimateMinutes(workout.slots, { pace: getPace(state.sessions) });
+  return fold({
+    id: 'workout',
+    title,
+    note: `${workout.name}, ${minutes} min`,
+    body: html`
+      <label class="field field--short">
+        Do a different one
+        <select id="pick-workout" data-change="today:pick">
+          ${selectOptions(
+            week.map(({ name }, i) => ({ value: i, label: name })),
+            index,
+          )}
+        </select>
+      </label>
+      <ul class="list">
+        ${workout.slots.map((slot) => {
+          const exercise = EXERCISE_BY_ID[slot.ex];
+          const target = getNextTarget(profile, state.sessions, slot, isLighter ? 'week' : null);
+          return exerciseRow({ exercise, target, unit: profile.unit });
+        })}
+      </ul>
+    `,
+  });
+}
 
-function cardioLog(profile) {
+/** Today's yoga in one line. */
+function yogaRow(profile) {
+  const suggestion = profile.care && getSuggestion();
+  if (profile.care && !suggestion) return null;
+  return foldLink({
+    href: '#yoga',
+    title: 'Yoga and Kegels',
+    note: suggestion ? PROGRAMME_TEXT[suggestion.id].name : 'Made for men or women',
+  });
+}
+
+function cardioFold(profile) {
   const goal = getCardioGoal(profile);
   const minutes = getCardioMinutesThisWeek();
-  return html`
-    <section class="log">
-      <h2>Cardio this week</h2>
-      <p class="cluster cluster--baseline">
-        <span class="figure">${minutes} min</span><span class="muted">of ${goal} min</span>
-      </p>
+  return fold({
+    id: 'cardio-log',
+    title: 'Cardio',
+    note: `${minutes} of ${goal} min this week`,
+    body: html`
       ${progressBar(minutes / goal)}
       <form class="field__row" id="cardio" data-form="cardio">
         <select id="cardio-type" name="type" aria-label="Activity" data-change="today:draft">
@@ -147,17 +166,19 @@ function cardioLog(profile) {
         }
       </form>
       <p class="small muted">Go at a pace where you can talk but not sing.</p>
-    </section>
-  `;
+    `,
+  });
 }
 
-function weightLog() {
+function weightFold() {
   const unit = getBodyUnit();
   const last = getWeightsOldestFirst().at(-1);
   const lastText = last && `Last ${formatBodyWeight(last, unit)}`;
-  return html`
-    <section class="log">
-      <h2>Body weight</h2>
+  return fold({
+    id: 'weight-log',
+    title: 'Body weight',
+    note: last ? lastText : 'Not logged yet',
+    body: html`
       <form class="field__row" id="weight" data-form="weight">
         ${bodyWeightFields('body-weight', unit, {
           weight: getDraft('body-weight') ?? '',
@@ -167,17 +188,19 @@ function weightLog() {
         })}
         <button class="button">Save</button>
       </form>
-      ${unit === 'st' && last && html`<p class="small muted">${lastText}</p>`}
-    </section>
-  `;
+    `,
+  });
 }
 
-function readingsLog(profile) {
+function readingsFold(profile) {
   const types = getUsefulTypes(profile);
   if (!types.length) return null;
-  return html`
-    <section class="log">
-      <h2>Health readings</h2>
+  const newest = getLatest(types[0]);
+  return fold({
+    id: 'readings-log',
+    title: 'Health readings',
+    note: newest ? formatReading(newest) : 'None yet',
+    body: html`
       ${types.map((type) => {
         const latest = getLatest(type);
         return html`
@@ -188,9 +211,32 @@ function readingsLog(profile) {
         `;
       })}
       <a class="button" href="#health">Log a reading</a>
-    </section>
-  `;
+    `,
+  });
 }
+
+const treatFold = () =>
+  fold({
+    id: 'treat-log',
+    title: 'Had a treat?',
+    note: TREAT_OPTIONS.find(({ value }) => value === getTreatToday())?.label ?? 'Tap to log it',
+    body: treatPanel(),
+  });
+
+const coachFold = (tip) =>
+  fold({
+    id: 'coach',
+    title: 'From your coach',
+    note: tip ? 'Advice and a health tip' : 'Today’s advice',
+    body: html`<p>${getCoachNote()}</p>
+      ${tip && html`<p><b>For your health today.</b> ${tip}</p>`}`,
+  });
+
+/** One request at a time, the most useful first. */
+const getOffer = () =>
+  pushCard() ||
+  installCard() ||
+  (!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`);
 
 export const todayView = {
   render() {
@@ -202,7 +248,6 @@ export const todayView = {
     const workout = week[index];
     const isLighter = isLighterWeek(profile, state.sessions);
     const didTrain = thisWeek.some((session) => session.date === today());
-    const tip = getDailyTip(profile);
     return html`
       <section class="hero">
         <div class="container hero__grid">
@@ -216,12 +261,10 @@ export const todayView = {
           })}
         </div>
       </section>
-      ${holdNotice(profile)} ${quoteOfTheDay()}
-      ${!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`}
-      ${!active && streakPanel()} ${!active && pushCard()} ${habitPlates()} ${treatPanel()}
-      ${!active && installCard()}
-      <section class="container section split">
-        ${workoutPreview({
+      ${holdNotice(profile)} ${stageNotice()} ${!active && getOffer()} ${!active && streakPanel()}
+      ${habitPlates()}
+      <div class="container folds">
+        ${workoutFold({
           profile,
           week,
           index,
@@ -229,23 +272,10 @@ export const todayView = {
           isLighter,
           title: didTrain && !active ? 'Next workout' : 'Workout',
         })}
-        <div>
-          <aside class="panel">
-            <h2>From your coach</h2>
-            <p class="lead">${getCoachNote()}</p>
-          </aside>
-          ${
-            tip &&
-            html`
-              <aside class="panel">
-                <h2>For your health today</h2>
-                <p class="lead">${tip}</p>
-              </aside>
-            `
-          }
-          ${cardioLog(profile)} ${weightLog()} ${readingsLog(profile)}
-        </div>
-      </section>
+        ${yogaRow(profile)} ${cardioFold(profile)} ${weightFold()} ${readingsFold(profile)} ${treatFold()}
+        ${coachFold(getDailyTip(profile))}
+      </div>
+      ${quoteOfTheDay()}
     `;
   },
 };
@@ -269,6 +299,7 @@ onActions({
   'go:field'({ dataset }) {
     const isHabit = dataset.value === 'protein';
     if (isHabit) chooseHabit(dataset.value);
+    else openFold(`${dataset.value}-log`);
     navigate('today');
     setTimeout(() => {
       const target = $(isHabit ? '#habit-panel' : `#${dataset.value}`);

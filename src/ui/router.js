@@ -10,10 +10,12 @@ import { $, $$ } from './html.js';
 /** @type {Record<string, View>} */
 const views = {};
 let isEditingWorkout = () => false;
+let isPractising = () => false;
 
 export function registerViews(entries, options) {
   Object.assign(views, entries);
   isEditingWorkout = options.isEditingWorkout;
+  isPractising = options.isPractising;
 }
 
 const getRequestedView = () => location.hash.slice(1);
@@ -24,6 +26,7 @@ export function getCurrentView() {
   if (requested === 'install') return 'install';
   if (!getProfile()) return requested === 'setup' || userId ? 'setup' : 'welcome';
   if (requested === 'workout' && !getActiveSession() && !isEditingWorkout()) return 'today';
+  if (requested === 'practice' && !isPractising()) return 'yoga';
   return requested !== 'welcome' && requested !== 'account' && views[requested] ? requested : 'today';
 }
 
@@ -31,6 +34,7 @@ function updateHeader(name) {
   const isVisitor = !getProfile();
   const { classList } = document.body;
   classList.toggle('is-visitor', isVisitor);
+  classList.toggle('is-practising', name === 'practice');
   // A first-time visitor has nothing to lose yet, so the "only on this device" bar can wait.
   classList.toggle(
     'has-nothing-saved',

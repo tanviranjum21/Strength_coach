@@ -15,6 +15,15 @@ h1 + .lead,
   margin-top: var(--space-3);
 }
 
+/* Read out, but not shown, where the tabs already say it. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .small {
   font-size: var(--text-small);
 }
@@ -301,6 +310,110 @@ h1 + .lead,
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--iron-900);
+}
+
+/* As tabs they share the width, and only one part of the screen shows. */
+.segmented--tabs {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.segmented--tabs .segmented__option {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  border-color: transparent;
+}
+
+.tabs-row {
+  padding-top: var(--space-5);
+}
+
+.tabs-row + .section {
+  padding-top: var(--space-5);
+}
+
+.tabs-row + .section::before {
+  display: none;
+}
+
+/* Rows that open to show more */
+.folds {
+  padding-block: var(--space-4) var(--space-5);
+}
+
+.fold {
+  border-top: 1px solid var(--color-line);
+}
+
+.fold:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.fold > summary,
+.fold--link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+  min-height: 3.75rem;
+  padding-block: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary > h2,
+.fold--link > h2 {
+  margin: 0;
+  font-size: var(--text-title);
+}
+
+.fold__note {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.fold > summary::after,
+.fold--link::after {
+  grid-column: 3;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--color-muted);
+  border-width: 0 2px 2px 0;
+  content: '';
+  rotate: 45deg;
+}
+
+.fold--link::after {
+  rotate: -45deg;
+}
+
+.fold[open] > summary::after {
+  rotate: 225deg;
+}
+
+.fold > summary:hover > h2,
+.fold--link:hover > h2 {
+  color: var(--color-primary-text);
+}
+
+.fold__body {
+  padding-block: var(--space-2) var(--space-5);
+}
+
+.fold__body > :last-child {
+  margin-bottom: 0;
 }
 
 /* Containers */

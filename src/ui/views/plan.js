@@ -18,6 +18,8 @@ import {
 import { getProfile } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
 import { choices, segmented, selectOptions } from '../components/fields.js';
+import { stageNotice } from '../components/care.js';
+import { fold, isFoldOpen } from '../components/fold.js';
 import { guideButton } from '../components/guide.js';
 import { healthChanges, holdNotice } from '../components/health.js';
 import { goalTargets } from '../components/plan-summary.js';
@@ -28,6 +30,7 @@ import { showToast } from '../toast.js';
 
 /** The workout on screen. Starts at the one that is up next. */
 let shownDay = null;
+let tab = 'workouts';
 export const getShownDay = () => {
   const profile = getProfile();
   return Math.min(shownDay ?? getNextWorkoutIndex(profile, state.sessions), profile.days - 1);
@@ -78,41 +81,52 @@ function planSlot(slot, profile, slots) {
       ${guideButton(exercise.id)}
       <div>
         <h3>${exercise.name}</h3>
-        <p class="small muted">${exercise.muscles.join(', ')}. Rest ${slot.rest} s.</p>
+        <p class="small muted">
+          ${slot.sets} × ${formatReps(exercise.reps, exercise.timed)}, rest ${slot.rest} s
+        </p>
       </div>
-      ${setStepper(slot, exercise, profile)}
-      <div class="plan-slot__actions">
-        ${
-          options.length > 1 &&
-          html`
-            <select
-              id="plan-swap-${slot.key.replace(/\W/g, '-')}"
-              data-change="plan:swap"
-              data-key="${slot.key}"
-              aria-label="Swap ${exercise.name}"
-            >
-              ${selectOptions(
-                options.map(({ id, name }) => ({ value: id, label: name })),
-                exercise.id,
-              )}
-            </select>
-          `
-        }
-        ${
-          slots.length > 1 &&
-          html`
-            <button
-              type="button"
-              class="button button--link"
-              data-action="plan:remove"
-              data-key="${slot.key}"
-              aria-label="Remove ${exercise.name}"
-            >
-              Remove
-            </button>
-          `
-        }
-      </div>
+      <details
+        class="plan-slot__change"
+        data-fold="slot-${slot.key}"
+        ${isFoldOpen(`slot-${slot.key}`) ? 'open' : ''}
+      >
+        <summary aria-label="Change ${exercise.name}">Change</summary>
+        <div>
+          ${setStepper(slot, exercise, profile)}
+          <div class="plan-slot__actions">
+            ${
+              options.length > 1 &&
+              html`
+                <select
+                  id="plan-swap-${slot.key.replace(/\W/g, '-')}"
+                  data-change="plan:swap"
+                  data-key="${slot.key}"
+                  aria-label="Swap ${exercise.name}"
+                >
+                  ${selectOptions(
+                    options.map(({ id, name }) => ({ value: id, label: name })),
+                    exercise.id,
+                  )}
+                </select>
+              `
+            }
+            ${
+              slots.length > 1 &&
+              html`
+                <button
+                  type="button"
+                  class="button button--link"
+                  data-action="plan:remove"
+                  data-key="${slot.key}"
+                  aria-label="Remove ${exercise.name}"
+                >
+                  Remove
+                </button>
+              `
+            }
+          </div>
+        </div>
+      </details>
     </li>
   `;
 }
@@ -123,7 +137,7 @@ function workoutEditor(profile) {
   const { name, slots } = week[day];
   return html`
     <section class="container section" id="workouts">
-      <h2>Your workouts</h2>
+      <h2 class="visually-hidden">Your workouts</h2>
       ${segmented({
         id: 'plan-day',
         action: 'plan:day',
@@ -151,7 +165,7 @@ function planShape(profile) {
   const isGentle = needsGentlePlan(profile);
   return html`
     <section class="container section">
-      <h2>Make it yours</h2>
+      <h2 class="visually-hidden">Make it yours</h2>
       <form class="plan-shape" data-change="plan:shape">
         <fieldset>
           <legend>How your week is split</legend>
@@ -188,10 +202,12 @@ function planShape(profile) {
   `;
 }
 
-const howItWorks = (profile) => html`
-  <section class="container section">
-    <h2>How your targets move</h2>
-    <div class="columns">
+const howItWorks = (profile) =>
+  fold({
+    id: 'targets',
+    title: 'How your targets move',
+    note: '3 rules',
+    body: html`<div class="columns">
       <div>
         <h3>Add reps, then weight</h3>
         <p>
@@ -216,9 +232,25 @@ const howItWorks = (profile) => html`
           ${profile.level !== 'new' && 'After five steady weeks you get a lighter one.'}
         </p>
       </div>
-    </div>
-  </section>
-`;
+    </div>`,
+  });
+
+const TABS = { workouts: 'Workouts', shape: 'Make it yours', goal: 'Goal' };
+
+/** What each tab shows. */
+const PANELS = {
+  workouts: workoutEditor,
+  shape: planShape,
+  goal: (profile) => html`
+    <section class="container section">
+      <h2>Your goal: ${GOALS[profile.focus].name.toLowerCase()}</h2>
+      ${goalTargets(profile)}
+      <p>${describePlan(profile)}</p>
+    </section>
+    ${healthChanges(profile)}
+    <div class="container folds">${howItWorks(profile)}</div>
+  `,
+};
 
 export const planView = {
   render() {
@@ -226,22 +258,25 @@ export const planView = {
     return html`
       <section class="hero">
         <div class="container plan-header">
-          <div>
-            <h1>${profile.days} days a week</h1>
-            <p class="lead">${describePlan(profile)}</p>
-          </div>
+          <h1>${profile.days} days a week</h1>
           <div class="cluster">
             <a class="button button--ghost" href="#setup">Change setup</a>
             <a class="button button--ghost" href="#exercises">All exercises</a>
           </div>
         </div>
       </section>
-      ${holdNotice(profile)} ${workoutEditor(profile)} ${planShape(profile)}
-      <section class="container section">
-        <h2>Your goal: ${GOALS[profile.focus].name.toLowerCase()}</h2>
-        ${goalTargets(profile)}
-      </section>
-      ${healthChanges(profile)} ${howItWorks(profile)}
+      ${holdNotice(profile)} ${stageNotice()}
+      <div class="container tabs-row">
+        ${segmented({
+          id: 'plan-tab',
+          action: 'plan:tab',
+          options: toOptions(TABS),
+          selected: tab,
+          label: 'Part of the plan',
+          isTabs: true,
+        })}
+      </div>
+      ${PANELS[tab](profile)}
     `;
   },
 };
@@ -279,6 +314,10 @@ onChanges({
 });
 
 onActions({
+  'plan:tab'({ id, dataset }) {
+    tab = dataset.value;
+    renderInPlace(id);
+  },
   'plan:day'({ id, dataset }) {
     shownDay = Number(dataset.value);
     renderInPlace(id);
