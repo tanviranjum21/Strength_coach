@@ -130,10 +130,12 @@ function createAccount(client) {
     },
     sendPasswordReset: (email) => run(client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl })),
     setPassword: (password) => run(client.auth.updateUser({ password })),
+    /** Runs a function in the database. */
+    call: (name) => run(client.rpc(name)),
     signOut: () => endSession(account.getUserId()),
     async deleteAccount() {
       const userId = account.getUserId();
-      await run(client.rpc('delete_my_account'));
+      await account.call('delete_my_account');
       await endSession(userId);
     },
   };

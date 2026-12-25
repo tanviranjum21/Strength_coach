@@ -249,6 +249,39 @@
   max-height: 7.5rem;
 }
 
+/* Stays in sight under the header while the sets scroll by. */
+.workout-clock {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 1;
+  width: fit-content;
+  margin-bottom: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  background: var(--iron-900);
+  color: #fff;
+}
+
+.workout-clock:empty {
+  display: none;
+}
+
+.workout-clock b {
+  margin-right: var(--space-1);
+  font: 700 var(--text-title) / 1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.treats__advice {
+  max-width: var(--measure);
+  margin-block: var(--space-4);
+}
+
+.treats__advice p:first-child {
+  font-size: var(--text-lead);
+  font-weight: 600;
+}
+
 #workout-rail {
   margin-bottom: var(--space-5);
   scroll-margin-top: 4rem;

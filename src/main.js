@@ -1,12 +1,15 @@
 /** Starts the app. */
 import { connect, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
-import { startOffline } from './services/offline.js';
+import { hasUpdate, onUpdateChange, startOffline, updateNow, wasJustUpdated } from './services/offline.js';
+import { refreshPush } from './services/push.js';
+import { getActiveSession } from './services/selectors.js';
 import { listenForEvents, onActions } from './ui/events.js';
 import { $, html } from './ui/html.js';
 import { closeMenu, setUpMenu } from './ui/menu.js';
 import { startRestClock } from './ui/rest-timer.js';
 import { getCurrentView, registerViews, render } from './ui/router.js';
+import { showToast } from './ui/toast.js';
 import { accountView } from './ui/views/account.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
@@ -21,6 +24,7 @@ import { reportView } from './ui/views/report.js';
 import { setupView } from './ui/views/setup.js';
 import { todayView } from './ui/views/today.js';
 import { welcomeView } from './ui/views/welcome.js';
+import { startWorkoutClock } from './ui/workout-clock.js';
 import { isEditingWorkout, stopEditing, summaryView, workoutView } from './ui/views/workout.js';
 
 registerViews(
@@ -57,6 +61,11 @@ function showNotice() {
   `;
 }
 
+/** Not during a workout, where nobody wants to be asked anything. */
+function showUpdate() {
+  $('#update').hidden = !hasUpdate() || getCurrentView() === 'workout';
+}
+
 /** Fresh data must not interrupt a workout or someone typing. */
 function isMidTask() {
   const focused = document.activeElement;
@@ -64,20 +73,25 @@ function isMidTask() {
   return isTyping || (getCurrentView() === 'workout' && Boolean($('.exercise-card')));
 }
 
-onActions({ skip: () => $('#main').focus() });
+onActions({ skip: () => $('#main').focus(), 'app:update': updateNow });
 listenForEvents();
 setUpMenu();
 startRestClock();
+startWorkoutClock(() => (getCurrentView() === 'workout' && !isEditingWorkout() ? getActiveSession() : null));
 
 addEventListener('hashchange', () => {
   if (location.hash !== '#workout') stopEditing();
   closeMenu();
   render();
+  showUpdate();
 });
 
+onUpdateChange(showUpdate);
+if (wasJustUpdated()) showToast('Updated. You have the newest version.');
 startOffline({ isBusy: () => isMidTask() || Boolean(account?.isBusy || account?.isRecovering) });
 
 connect((change) => {
   if (change === 'notice') showNotice();
   else if (!isMidTask()) render();
+  if (change === 'data') refreshPush();
 });

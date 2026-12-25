@@ -7,6 +7,7 @@ import { daysBetween, weekdayOf } from '../domain/dates.js';
 import { getSugarNow } from '../domain/readings.js';
 import { buildWeek, getFinishedSessions, isLighterWeek } from '../domain/schedule.js';
 import { getWorkoutStreak } from '../domain/streak.js';
+import { isWellFuelled } from '../domain/treats.js';
 import { clearDrafts, getDraft, setDraft } from './drafts.js';
 import { getProfile, today } from './selectors.js';
 import { state } from './store.js';
@@ -21,6 +22,8 @@ export function getCheckIn() {
 }
 
 export const keepCheckIn = (answers) => setDraft(DRAFT, { date: today(), answers });
+/** Only once they have said so today. */
+export const isUnwellToday = () => getCheckIn().feel === 'ill';
 export const clearCheckIn = () => clearDrafts(DRAFT);
 
 export function planToday(index, checkIn) {
@@ -28,7 +31,16 @@ export function planToday(index, checkIn) {
   const workout = buildWeek(profile)[index];
   const isLighter = isLighterWeek(profile, state.sessions);
   const isEasyDay = checkIn.feel === 'tired' || getSugarNow(state.readings, profile) === 'easy';
-  const plan = fitWorkout({ workout, profile, sessions: state.sessions, checkIn, isLighter, isEasyDay });
+  const isFuelled = isWellFuelled(state.days, profile, today());
+  const plan = fitWorkout({
+    workout,
+    profile,
+    sessions: state.sessions,
+    checkIn,
+    isLighter,
+    isEasyDay,
+    isFuelled,
+  });
   return { ...plan, name: workout.name, isLighter };
 }
 

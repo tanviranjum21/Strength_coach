@@ -116,7 +116,8 @@ src/
   services/    Saving, accounts and questions asked of the saved data.
   ui/          Router, components and one file for each screen.
   styles/      Design tokens first, then base, layout, components and screens.
-supabase/      Database tables, access rules and reminder emails.
+supabase/      Database tables, access rules and reminders.
+api/           The function on Vercel that sends phone notifications.
 tests/         Unit tests for the rules, browser tests for the app.
 ```
 

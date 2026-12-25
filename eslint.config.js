@@ -26,7 +26,7 @@ export default [
     files: ['src/service-worker.js'],
     languageOptions: { globals: { ...globals.serviceworker, BUILD: 'readonly' } },
   },
-  { files: ['scripts/**', 'tests/**', '*.config.js'], languageOptions: { globals: globals.node } },
+  { files: ['api/**', 'scripts/**', 'tests/**', '*.config.js'], languageOptions: { globals: globals.node } },
   { files: ['tests/e2e/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   domainOnly,
 ];

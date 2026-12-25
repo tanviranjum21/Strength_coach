@@ -1,6 +1,7 @@
 /** Signing in, creating an account, and account settings. */
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { account } from '../../services/account.js';
+import { turnOffPush } from '../../services/push.js';
 import { getName } from '../../services/selectors.js';
 import { cancelScheduledSaves, countPending, sendPending, state, userId } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
@@ -215,6 +216,9 @@ function signOut(button) {
       );
       return;
     }
+    // The next person on this device must not get these reminders.
+    await turnOffPush();
+    await sendPending();
     cancelScheduledSaves();
     await account.signOut();
     reopenAt('account');

@@ -42,6 +42,16 @@ Before each workout people say how today is. These are common coaching practice,
 - **Short on time:** rests are cut, except with high blood pressure or heart disease.
 - **Feeling strong:** extra reps on one set, except for newcomers and those two conditions.
 
+- **A treat:** a small one offers an easy 10-minute walk and leaves the workout alone. A big meal offers 15 minutes and,
+  with time for the whole workout, one extra set on the first two big lifts.
+
+A treat is never something to burn off, because exercise as payment for food is a known sign of disordered eating.
+So the app shows no calories, the extra sets apply to at most two big meals in any seven days, and the words say that one
+treat undoes nothing. Newcomers, people with high blood pressure or heart disease, and anyone tired or sore
+get no extra sets. People who are unwell or waiting for a doctor are offered no walk either. A short walk after eating
+lowers the rise in blood sugar ([review, 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9325803/)). The extra set is
+common coaching practice, not a medical rule. The code is in [`src/domain/treats.js`](../src/domain/treats.js).
+
 The check-in never opens a workout that is waiting for a doctor. The code is in
 [`src/domain/check-in.js`](../src/domain/check-in.js).
 

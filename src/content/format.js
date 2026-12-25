@@ -49,3 +49,11 @@ export function parseNumber(text) {
   const value = parseFloat(String(text ?? '').replace(',', '.'));
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
+
+/** 75 is 1:15, and 3675 is 1:01:15. */
+export function formatClock(seconds) {
+  const two = (number) => String(number).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+}

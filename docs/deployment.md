@@ -30,6 +30,16 @@ needs `index.html` in the root of the repository, which is why it is there.
 
 Never put a secret or `service_role` key in this repository.
 
+## Phone notifications
+
+1. Make a pair of keys with `npx web-push generate-vapid-keys`. Put the public one in `src/config.js` and
+   `api/push.mjs`, and save the private one in Vercel as the environment variable `VAPID_PRIVATE_KEY`.
+2. `api/push.mjs` must be part of the deployment itself, because Vercel looks for functions before the build runs. A
+   linked repository does this by itself. Without one, upload the file again whenever it changes.
+3. In the Supabase SQL Editor, run [`supabase/reminders.sql`](../supabase/reminders.sql). It contains the address
+   of the live site, so change that first if yours is different.
+4. In the app, open **Workout days and reminders**, turn notifications on and choose **Send a test**.
+
 ## Reminder emails
 
 The database sends these itself, through [Brevo](https://www.brevo.com).

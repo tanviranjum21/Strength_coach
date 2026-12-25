@@ -1,72 +1,109 @@
-/** The countdown between sets. Survives a reload, because phones close pages in the background. */
+/**
+ * The countdown at the bottom of the page: the rest between sets, or a set that is held for time, such as a
+ * plank. Survives a reload, because phones close pages in the background.
+ */
+import { formatClock } from '../content/format.js';
 import { readLocal, writeLocal } from '../services/storage.js';
 import { onActions } from './events.js';
 import { $, html } from './html.js';
+import { chime, shortBeep } from './sound.js';
 
 const HIDE_AFTER_SECONDS = 20;
-let rest = readLocal('rest');
-let audio = null;
+const GET_READY_SECONDS = 5;
 
-/** Browsers only allow sound after a tap, so this is called from one. */
-export function allowSound() {
-  try {
-    audio ??= new AudioContext();
-    audio.resume();
-  } catch {
-    // No sound on this device. The countdown still shows.
-  }
-}
+/**
+ * @type {{ end: number, kind?: 'ready'|'hold', seconds?: number, set?: object, rang?: boolean } | null}
+ * Without a kind it is a rest.
+ */
+let countdown = readLocal('rest');
+let shownKind = null;
+let onHeld = () => {};
 
-function chime() {
-  if (!audio) return;
-  for (const delay of [0, 0.25]) {
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.frequency.value = 880;
-    volume.gain.value = 0.15;
-    tone.connect(volume).connect(audio.destination);
-    tone.start(audio.currentTime + delay);
-    tone.stop(audio.currentTime + delay + 0.15);
-  }
-}
+const BUTTONS = {
+  rest: [
+    ['rest:add', '+30 s'],
+    ['rest:skip', 'Skip'],
+  ],
+  ready: [['rest:skip', 'Cancel']],
+  hold: [['rest:stop-hold', 'Stop']],
+};
+const LABELS = { rest: 'Rest', ready: 'Get into position', hold: 'Hold' };
 
-function setRest(next) {
-  rest = next;
-  writeLocal('rest', rest);
+function start(next) {
+  countdown = next;
+  writeLocal('rest', countdown);
   tick();
 }
 
-export const startRest = (seconds) => setRest({ end: Date.now() + seconds * 1000 });
-export const stopRest = () => setRest(null);
+const secondsFromNow = (seconds) => Date.now() + seconds * 1000;
+const getSecondsLeft = () => Math.ceil((countdown.end - Date.now()) / 1000);
 
-function tick() {
+export const startRest = (seconds) => start({ end: secondsFromNow(seconds) });
+export const stopRest = () => start(null);
+
+/** @param {object} set Handed back to the `whenHeld` listener, with the seconds held. */
+export const startHold = (seconds, set) =>
+  start({ kind: 'ready', end: secondsFromNow(GET_READY_SECONDS), seconds, set });
+export const whenHeld = (listener) => (onHeld = listener);
+
+function finishHold(held) {
+  const { set } = countdown;
+  stopRest();
+  onHeld(set, held);
+}
+
+function draw(kind, left) {
   const bar = $('#rest');
-  if (!rest) {
-    bar.hidden = true;
-    return;
-  }
-  const left = Math.ceil((rest.end - Date.now()) / 1000);
-  if (left < -HIDE_AFTER_SECONDS) return stopRest();
-  if (bar.hidden) {
+  if (shownKind !== kind) {
     bar.innerHTML = html`
       <span class="rest-timer__time" role="timer"></span>
-      <span class="rest-timer__label">Rest</span>
-      <button type="button" class="button button--ghost" data-action="rest:add">+30 s</button>
-      <button type="button" class="button button--ghost" data-action="rest:skip">Skip</button>
+      <span class="rest-timer__label" role="status">${LABELS[kind]}</span>
+      ${BUTTONS[kind].map(
+        ([action, label]) => html`
+          <button type="button" class="button button--ghost" data-action="${action}">${label}</button>
+        `,
+      )}
     `;
-    bar.hidden = false;
+    shownKind = kind;
   }
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  $('.rest-timer__time', bar).textContent = left > 0 ? clock : 'Go';
-  if (left <= 0 && !rest.rang) {
-    rest.rang = true;
+  bar.hidden = false;
+  $('.rest-timer__time', bar).textContent = left > 0 ? formatClock(left) : 'Go';
+}
+
+function tick() {
+  if (!countdown) {
+    $('#rest').hidden = true;
+    shownKind = null;
+    return;
+  }
+  const { kind = 'rest', end, seconds } = countdown;
+  const left = getSecondsLeft();
+  // Long over: the phone was put away, so nobody knows how the set went.
+  const isStale = left < -HIDE_AFTER_SECONDS - (kind === 'ready' ? seconds : 0);
+  if (isStale) return stopRest();
+  if (kind === 'ready' && left <= 0) {
+    shortBeep();
+    return start({ ...countdown, kind: 'hold', end: end + seconds * 1000 });
+  }
+  if (kind === 'hold' && left <= 0) {
+    chime();
+    return finishHold(seconds);
+  }
+  draw(kind, left);
+  if (left <= 0 && !countdown.rang) {
+    countdown.rang = true;
     chime();
   }
 }
 
 onActions({
-  'rest:add': () => setRest({ end: Math.max(Date.now(), rest.end) + 30_000 }),
+  'rest:add': () => start({ end: Math.max(Date.now(), countdown.end) + 30_000 }),
   'rest:skip': stopRest,
+  'rest:stop-hold'() {
+    const held = Math.min(countdown.seconds, countdown.seconds - getSecondsLeft());
+    if (held > 0) finishHold(held);
+    else stopRest();
+  },
 });
 
 export const startRestClock = () => setInterval(tick, 250);

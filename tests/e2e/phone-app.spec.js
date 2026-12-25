@@ -31,6 +31,20 @@ async function serve(folder, port) {
 
 const isKept = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 
+/** Puts a changed version on the server, as a release would, and waits until the page has fetched it. */
+async function release(page, folder) {
+  build(folder);
+  appendFileSync(path.join(folder, 'src/styles/base.css'), 'body { --new: yes; }');
+  const worker = path.join(folder, 'service-worker.js');
+  writeFileSync(worker, readFileSync(worker, 'utf8').replace('"version":"', '"version":"new-'));
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+    while (!registration.waiting) await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+}
+const isNew = (page) => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--new').trim());
+
 test.describe('without signal', () => {
   let folder;
   let port;
@@ -75,36 +89,75 @@ test.describe('without signal', () => {
 
   test('takes a new version on the next visit, but not during a workout', async ({ page }) => {
     const address = `http://localhost:${port}/`;
-    const isNew = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--new').trim());
     await page.goto(address);
     await isKept(page);
     await completeSetup(page, { weight: '75' });
     await page.reload();
     await startWorkout(page);
 
-    build(folder);
-    appendFileSync(path.join(folder, 'src/styles/base.css'), 'body { --new: yes; }');
-    // As a real build would: other contents, so another version.
-    const worker = path.join(folder, 'service-worker.js');
-    writeFileSync(worker, readFileSync(worker, 'utf8').replace('"version":"', '"version":"new-'));
-
-    await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
-      await registration.update();
-      while (!registration.waiting) await new Promise((resolve) => setTimeout(resolve, 50));
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    await release(page, folder);
+    await expect(page.locator('#update')).toBeHidden();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.waitForTimeout(500);
     await expect(page.locator('.exercise-card').first()).toBeVisible();
-    expect(await isNew()).toBe('');
+    expect(await isNew(page)).toBe('');
 
     await goTo(page, 'today');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Hey');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     // The page reloads itself here, which can cut a question short.
-    await expect.poll(() => isNew().catch(() => 'reloading')).toBe('yes');
+    await expect.poll(() => isNew(page).catch(() => 'reloading')).toBe('yes');
     const caches = await page.evaluate(() => window.caches.keys());
     expect(caches).toHaveLength(1);
+  });
+
+  test('offers an Update button when a new version is waiting', async ({ page }) => {
+    const address = `http://localhost:${port}/`;
+    await page.goto(address);
+    await isKept(page);
+    await completeSetup(page, { weight: '75' });
+    await page.reload();
+    await goTo(page, 'install');
+    await expect(page.locator('#update-status')).toContainText(/version [0-9a-f]{12}/);
+    await page.click('#update-check');
+    await expect(page.locator('#update-status')).toContainText('newest version');
+    await expect(page.locator('#update')).toBeHidden();
+
+    await release(page, folder);
+    await expect(page.locator('#update')).toContainText('A new version is ready');
+    await page.click('[data-action="app:update"]');
+    await expect(page.locator('#toast')).toContainText('newest version');
+    expect(await isNew(page)).toBe('yes');
+    await expect(page.locator('#update')).toBeHidden();
+    await expect(page.locator('#update-status')).toContainText('version new-');
+  });
+
+  test('shows a reminder that arrives while the app is closed', async ({ page, context }) => {
+    const address = `http://localhost:${port}/`;
+    await page.goto(address);
+    await isKept(page);
+    // A test browser cannot show notifications, so note what the app asks it to show.
+    const [worker] = context.serviceWorkers();
+    await worker.evaluate(() => {
+      self.shown = [];
+      self.registration.showNotification = async (title, options) => self.shown.push({ title, ...options });
+    });
+    const devtools = await context.newCDPSession(page);
+    let registrationId;
+    devtools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+      registrationId ??= registrations.find(({ scopeURL }) => scopeURL === address)?.registrationId;
+    });
+    await devtools.send('ServiceWorker.enable');
+    await expect.poll(() => registrationId).toBeTruthy();
+    await devtools.send('ServiceWorker.deliverPushMessage', {
+      origin: new URL(address).origin,
+      registrationId,
+      data: JSON.stringify({ title: 'Upper A at 18:00', body: 'Make it 4.', url: './' }),
+    });
+    const getShown = () => worker.evaluate(() => self.shown);
+    await expect
+      .poll(getShown)
+      .toMatchObject([{ title: 'Upper A at 18:00', body: 'Make it 4.', data: { url: './' } }]);
   });
 });
 

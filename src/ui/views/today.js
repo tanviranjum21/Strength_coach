@@ -30,6 +30,7 @@ import { getDailyTip, holdNotice } from '../components/health.js';
 import { installCard } from '../components/install-card.js';
 import { nameForm } from '../components/name-form.js';
 import { streakPanel } from '../components/streak.js';
+import { treatPanel } from '../components/treats.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
@@ -216,7 +217,7 @@ export const todayView = {
       </section>
       ${holdNotice(profile)} ${quoteOfTheDay()}
       ${!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`}
-      ${!active && streakPanel()} ${habitPlates()} ${!active && installCard()}
+      ${!active && streakPanel()} ${habitPlates()} ${treatPanel()} ${!active && installCard()}
       <section class="container section split">
         ${workoutPreview({
           profile,

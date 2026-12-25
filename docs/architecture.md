@@ -46,12 +46,31 @@ The app installs from the browser (`manifest.webmanifest`) and opens with no con
   it, so local changes show at once. To try the real thing: `npm run build`, then `node scripts/serve.js out`.
 - A new version is fetched in the background. `services/offline.js` moves to it when the app is opened or returned to,
   and never during a workout or while somebody is typing.
+- `services/offline.js` also shows an **Update** button when a new version is waiting. The website and the app are the
+  same files, so one release changes both.
 - What people log does not pass through the service worker. It is in browser storage, as described above.
 - An iPhone gives the home screen app its own storage. A log without an account does not follow it there, so
   `ui/views/install.js` asks those people to sign in first.
 
 To withdraw offline use, publish a `service-worker.js` that deletes its caches and unregisters itself. Deleting the
 file alone leaves old copies on people's phones.
+
+## Notifications
+
+1. `services/push.js` asks the browser for an address and saves it with the account under `devices/<id>`.
+2. Every five minutes the database (`supabase/reminders.sql`) finds who is due, puts the text in a queue, and calls
+   `api/push.mjs` on Vercel with a secret token that it made itself.
+3. The function collects the queue with that token, encrypts each message for its device, and sends it. It reports
+   addresses that no longer exist, and the database deletes them.
+4. The service worker shows the notification.
+
+A person on hold for a doctor gets none, and after three quiet weeks they stop.
+
+## During a workout
+
+`ui/rest-timer.js` counts down rests and held sets, and `ui/workout-clock.js` shows the time left or spent. Both work
+from a stored end time, so a reload changes nothing. `ui/screen.js` keeps the screen on, until 20 minutes pass
+without a touch.
 
 ## Drawing screens
 
@@ -84,7 +103,7 @@ equipment fit. Never change an existing `id`.
 [health-rules.md](health-rules.md) and add tests.
 
 **Change the streak rule or a workout name.** Both are repeated in `supabase/reminders.sql`, because the database
-writes the reminder emails. Change them together.
+writes the reminders. Change them together.
 
 ## Tests
 

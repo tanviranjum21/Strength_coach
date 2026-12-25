@@ -83,7 +83,7 @@ export function streakPanel() {
             class="button ${hasDays ? 'button--link' : 'button--primary'}"
             data-action="streak:choose-days"
           >
-            ${hasDays ? 'Change days' : 'Pick my days'}
+            ${hasDays ? 'Days and reminders' : 'Pick my days'}
           </button>
         </div>
       </div>

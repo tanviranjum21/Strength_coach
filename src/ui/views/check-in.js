@@ -8,6 +8,7 @@ import {
   describeSlotChange,
 } from '../../content/check-in.js';
 import { READING_TYPES } from '../../content/readings.js';
+import { TREAT_OPTIONS } from '../../content/treats.js';
 import { formatList, pluralize } from '../../content/format.js';
 import { SORE_JOINTS, TIME_LIMITS, getRecurringSoreness, getUsualDay } from '../../domain/check-in.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
@@ -16,11 +17,12 @@ import { getNextTarget } from '../../domain/progression.js';
 import { getNextWorkoutIndex } from '../../domain/schedule.js';
 import { describeHabit, getCheckIn, getOpener, keepCheckIn, planToday } from '../../services/check-in.js';
 import { getLatestToday, getUsefulTypes, isSugarStopping } from '../../services/readings.js';
-import { getActiveSession, getName, getProfile } from '../../services/selectors.js';
+import { getActiveSession, getName, getProfile, today } from '../../services/selectors.js';
 import { save, state } from '../../services/store.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { choices } from '../components/fields.js';
 import { checkList } from '../components/health.js';
+import { getTreatToday } from '../components/treats.js';
 import { readingAdvice, readingForm } from '../components/readings.js';
 import { onActions, onInputs } from '../events.js';
 import { $, html } from '../html.js';
@@ -61,6 +63,7 @@ function questions(checkIn) {
     ${question('What can you train with?', null, choices('place', toOptions(PLACES), checkIn.place))}
     ${question('Anything sore?', soreHint, choices('sore', toOptions(SORE_CHOICES), checkIn.sore, { type: 'checkbox' }))}
     ${question('How do you feel?', null, choices('feel', toOptions(FEELINGS), checkIn.feel))}
+    ${question('Had a treat today?', 'No guilt. It can shape the workout a little.', choices('treat', [{ value: 'none', label: 'No' }, ...TREAT_OPTIONS], getTreatToday() ?? 'none'))}
   `;
 }
 
@@ -194,6 +197,15 @@ export const checkInView = {
   },
 };
 
+/** Kept with the day, not the workout, so Today shows it as well. */
+function keepTreat() {
+  const answer = new FormData($('#check-in')).get('treat');
+  const treat = answer === 'none' ? null : answer;
+  if (treat === getTreatToday()) return;
+  const date = today();
+  save(`days/${date}`, { ...state.days[date], date, treat });
+}
+
 function readAnswers() {
   const form = new FormData($('#check-in'));
   const time = form.get('time');
@@ -215,6 +227,7 @@ function redrawResult() {
 onInputs({
   'check-in:answer'() {
     keepCheckIn(readAnswers());
+    keepTreat();
     redrawResult();
   },
 });

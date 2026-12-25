@@ -29,6 +29,14 @@
   --color-muscle: light-dark(#e8203f, #ff5468);
   --color-kit: light-dark(#1d5fbf, #5b9bf0);
 
+  /* Gym equipment in the demos. */
+  --kit-rubber: light-dark(#4b403c, #6f605a);
+  --kit-frame: light-dark(#a89b95, #544741);
+  --kit-frame-light: light-dark(#d9d0cb, #85766f);
+  --kit-steel: light-dark(#c9c0bb, #d8cfca);
+  --kit-wood: light-dark(#dcb886, #a37f52);
+  --kit-wood-edge: light-dark(#c49a63, #8a6841);
+
   /* Plates, in competition colours. */
   --plate-red: #d3203d;
   --plate-blue: #1f5fbf;

@@ -7,7 +7,7 @@ import {
   isInstalled,
   onInstallChange,
 } from '../../services/install.js';
-import { whenKept } from '../../services/offline.js';
+import { checkForUpdate, getVersion, hasUpdate, updateNow, whenKept } from '../../services/offline.js';
 import { countPending, userId } from '../../services/store.js';
 import { onActions } from '../events.js';
 import { html } from '../html.js';
@@ -32,6 +32,8 @@ const STEPS = {
 };
 
 let isKept = false;
+let version = null;
+let updateStatus = '';
 
 const redraw = () => {
   if (['install', 'today'].includes(getCurrentView())) renderInPlace();
@@ -47,6 +49,18 @@ const signInFirst = () => html`
     </p>
     <a class="button button--primary" href="#account">Create account or sign in</a>
   </aside>
+`;
+
+const updates = () => html`
+  <h2>Updates</h2>
+  <p>
+    The website and the app are the same, and new versions arrive by themselves. You never have to download
+    the app again.
+  </p>
+  <p id="update-status" role="status">${updateStatus || `This is version ${version}.`}</p>
+  <button type="button" class="button" id="update-check" data-action="install:check">
+    ${hasUpdate() ? 'Update now' : 'Check for updates'}
+  </button>
 `;
 
 const steps = (device) => html`
@@ -93,6 +107,7 @@ export const installView = {
           <p id="install-status" role="status">
             ${isKept ? 'Ready: this device can open the app without signal.' : 'Stay online for a moment while the app is saved to this device.'}
           </p>
+          ${version && updates()}
         </div>
         <div>
           <h2>Without signal you can</h2>
@@ -112,7 +127,24 @@ export const installView = {
   },
 };
 
-onActions({ 'install:ask': askToInstall });
+const UPDATE_MESSAGES = {
+  new: 'A new version is on its way. Tap Update when it appears.',
+  latest: 'You have the newest version.',
+  failed: 'Could not check. Try again when you are online.',
+};
+
+onActions({
+  'install:ask': askToInstall,
+  async 'install:check'() {
+    if (hasUpdate()) return updateNow();
+    updateStatus = UPDATE_MESSAGES[await checkForUpdate()];
+    redraw();
+  },
+});
+getVersion().then((found) => {
+  version = found;
+  if (getCurrentView() === 'install') redraw();
+});
 onInstallChange(redraw);
 whenKept().then(() => {
   isKept = true;

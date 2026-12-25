@@ -18,7 +18,7 @@
  * @property {[string, string]} steps What to do on the way there, and on the way back.
  * @property {'there'|'back'} slow Which half is lowering, so it takes longer.
  * @property {'front'|'above'} [view]
- * @property {Array} [props] Equipment: see ui/components/figure.js.
+ * @property {Array} [props] Equipment: see ui/components/equipment.js.
  * @property {number} [e] Which way the elbows bend.
  * @property {number} [zoom]
  */
@@ -178,7 +178,10 @@ export const MOVEMENTS = {
     ],
     steps: ['Sit down and back', 'Push the floor away'],
     slow: 'there',
-    props: [['barbell', 'sho', -4, -2]],
+    props: [
+      ['rack', 136, 44],
+      ['barbell', 'sho', -4, -2],
+    ],
   },
   legp: {
     poses: [
@@ -190,6 +193,7 @@ export const MOVEMENTS = {
     props: [
       ['line', 96, 138, 36, 88],
       ['bench', 72, 138, 34],
+      ['rail', 92, 124, 186, 36],
       ['platform', 'foot', 135],
     ],
   },
@@ -256,7 +260,7 @@ export const MOVEMENTS = {
   },
 
   // Horizontal push
-  bench: press(['barbell', 'hand', 0, 0]),
+  bench: { ...press(['barbell', 'hand', 0, 0]), props: [['rack', 46, 62], BENCH, ['barbell', 'hand', 0, 0]] },
   dbp: press(['dumbbell', 'hand', 0]),
   cpress: {
     poses: [
@@ -306,7 +310,7 @@ export const MOVEMENTS = {
 
   // Vertical push
   ohp: {
-    zoom: 0.84,
+    zoom: 0.8,
     poses: [
       { ...STAND, s: [11, -1] },
       { ...STAND, s: [3, -46] },

@@ -11,6 +11,7 @@ import {
   countRecentSets,
   getCandidates,
   getFinishedSessions,
+  getMostSets,
 } from './schedule.js';
 
 export const SORE_JOINTS = ['knee', 'back', 'shoulder'];
@@ -23,6 +24,7 @@ export const TIME_LIMITS = [10, 20, 40];
 /** Longest rest between sets when time is short: big lifts, then small ones. */
 const SHORT_RESTS = { 10: [90, 45], 20: [90, 45], 40: [120, 60] };
 const FEWEST_SETS = 2;
+const FUELLED_LIFTS = 2;
 
 const PACE_SESSIONS = 5;
 const PACE_LIMITS = [0.7, 1.5];
@@ -180,6 +182,13 @@ function fitSoreMuscles(slot, sore) {
   return group && slot.sets > 1 ? { ...slot, sets: slot.sets - 1, tender: group } : slot;
 }
 
+/** One more set on the first big lifts. */
+function addFuelledSets(slots, profile) {
+  const most = getMostSets(profile);
+  const lifts = slots.filter((slot) => isCompound(slot) && slot.sets < most).slice(0, FUELLED_LIFTS);
+  return slots.map((slot) => (lifts.includes(slot) ? { ...slot, sets: slot.sets + 1, isExtra: true } : slot));
+}
+
 /** The muscle that most needs today's work, when time forced a choice. */
 function getNeglectedMuscle(slots, { profile, sessions, today }) {
   if (!getFinishedSessions(sessions).length) return null;
@@ -208,6 +217,7 @@ export function fitWorkout({
   checkIn,
   isLighter = false,
   isEasyDay = checkIn.feel === 'tired',
+  isFuelled = false,
   today = toDateKey(),
 }) {
   const pace = getPace(sessions);
@@ -222,7 +232,10 @@ export function fitWorkout({
     if (fitted) used.add(fitted.ex);
     return fitted ?? [];
   });
-  const ready = possible.map((slot) => fitSoreMuscles(eased(slot), checkIn.sore));
+  // A big meal is extra fuel, but only on a day with nothing against it.
+  const mayAddSets = isFuelled && !ease && !checkIn.sore.length && checkIn.time === 'full';
+  const fuelled = mayAddSets ? addFuelledSets(possible, profile) : possible;
+  const ready = fuelled.map((slot) => fitSoreMuscles(eased(slot), checkIn.sore));
   const chosen = fitTime(ready, context);
   const wasCut = chosen !== ready;
   const maySprint =

@@ -1,5 +1,6 @@
--- Email reminders. Run in Supabase after schema.sql: SQL Editor, paste, Run. Safe to run again.
--- Every 5 minutes the database looks for people whose workout starts within 30 minutes and emails them through Brevo.
+-- Reminders on the phone and by email. Run in Supabase after schema.sql: SQL Editor, paste, Run. Safe to run again.
+-- Every 5 minutes the database looks for people whose workout starts within 30 minutes, or whose streak is about to end.
+-- Phone notifications work as soon as this has run. Emails also need private.setup_email(), further down.
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 create schema if not exists private;
@@ -11,6 +12,17 @@ create table if not exists private.reminder_log (
   token uuid not null default gen_random_uuid() unique,
   last_for date,
   stopped_at timestamptz
+);
+alter table private.reminder_log add column if not exists push_last_for date;
+alter table private.reminder_log add column if not exists push_test_at timestamptz;
+
+-- Notifications waiting for api/push.mjs to collect them.
+create table if not exists private.push_queue (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null,
+  body text not null,
+  made_at timestamptz not null default now()
 );
 
 create or replace function private.trained(uid uuid) returns date[]
@@ -36,22 +48,26 @@ begin
   return n;
 end $$;
 
--- The email one person should get at a given moment, or no row.
-create or replace function private.reminder_for(uid uuid, at timestamptz)
+-- What one person should be sent at a given moment, or no row. The channel is 'email' or 'push'.
+drop function if exists private.reminder_for(uuid, timestamptz);
+create or replace function private.reminder_for(uid uuid, at timestamptz, channel text)
 returns table (for_day date, subject text, headline text, body text)
 language plpgsql stable set search_path = '' as $$
 declare
   p jsonb; r jsonb; l private.reminder_log; who text; days int[]; t time; now_l timestamp; today date; on_at timestamptz;
-  done date[]; n int; d date; start_l timestamp; rescue boolean := false; hit boolean := false; nd int; k int; w text; clock text; runs text;
+  done date[]; n int; d date; last_sent date; start_l timestamp; rescue boolean := false; hit boolean := false; nd int; k int; w text; clock text; runs text;
 begin
   select data into p from public.entries where user_id = uid and path = 'data/users/' || uid || '/profile';
   r := p->'rem';
-  if r is null or (r->>'email') is distinct from 'true' then return; end if;
+  if r is null then return; end if;
+  if channel = 'email' and (r->>'email') is distinct from 'true' then return; end if;
+  if channel = 'push' and (r->>'push') is distinct from 'true' and (r->>'pushStreak') is distinct from 'true' then return; end if;
   -- Lifting is on hold until they see a doctor, so never urge them to train.
   if (p->>'hold') = 'true' then return; end if;
   select * into l from private.reminder_log where user_id = uid;
-  on_at := least(to_timestamp((r->>'at')::bigint / 1000.0), at);
-  if l.stopped_at >= on_at then return; end if;
+  on_at := least(to_timestamp((r->>case channel when 'push' then 'pushAt' else 'at' end)::bigint / 1000.0), at);
+  if channel = 'email' and l.stopped_at >= on_at then return; end if;
+  last_sent := case channel when 'push' then l.push_last_for else l.last_for end;
   select array_agg(x::int) into days from jsonb_array_elements_text(r->'days') x;
   if days is null then return; end if;
   t := (r->>'time')::time; now_l := at at time zone (r->>'tz'); today := now_l::date; done := private.trained(uid);
@@ -60,11 +76,13 @@ begin
   n := private.streak(done, days, (r->>'since')::date, today);
   foreach d in array array[today, today + 1] loop
     start_l := d + t;
-    if now_l < start_l - interval '30 minutes' or now_l >= start_l + interval '15 minutes' or l.last_for >= d or d = any (done) then continue; end if;
+    if now_l < start_l - interval '30 minutes' or now_l >= start_l + interval '15 minutes' or last_sent >= d or d = any (done) then continue; end if;
     if extract(dow from d)::int = any (days) then hit := true; exit; end if;
     if n > 0 and extract(dow from d - 1)::int = any (days) and d - 1 >= (r->>'since')::date and not (d - 1) = any (done) then hit := true; rescue := true; exit; end if;
   end loop;
   if not hit then return; end if;
+  -- Workout reminders and streak warnings are switched on one by one for the phone.
+  if channel = 'push' and (r->>case when rescue then 'pushStreak' else 'push' end) is distinct from 'true' then return; end if;
 
   -- Only letters, spaces, hyphens and apostrophes, so a name cannot carry a link or markup into the email.
   select left(trim(regexp_replace(coalesce(nullif(p->>'name', ''), u.raw_user_meta_data->>'name', ''), '[^[:alpha:] ''-]', '', 'g')), 30) into who from auth.users u where u.id = uid;
@@ -121,7 +139,7 @@ begin
   for u in select a.id, a.email from auth.users a join public.entries e on e.user_id = a.id and e.path = 'data/users/' || a.id || '/profile'
            where a.email is not null and a.email_confirmed_at is not null and e.data->'rem'->>'email' = 'true' loop
     begin -- one person's bad data must not stop everyone else's reminder
-      select * into m from private.reminder_for(u.id, now());
+      select * into m from private.reminder_for(u.id, now(), 'email');
       if found then
         insert into private.reminder_log as g (user_id, last_for) values (u.id, m.for_day)
           on conflict (user_id) do update set last_for = excluded.last_for returning g.token into tok;
@@ -157,5 +175,83 @@ begin
   return 'Saved. Check your inbox and spam folder for a test email.';
 end $$;
 
+-- Asks the website to send what is waiting. pg_net makes the call once this transaction is done.
+create or replace function private.call_push() returns void
+language sql set search_path = '' as $$
+  select net.http_post(
+    url := 'https://my-strength-coach.vercel.app/api/push',
+    headers := jsonb_build_object('content-type', 'application/json'),
+    body := jsonb_build_object('token', private.secret('push_token')),
+    timeout_milliseconds := 20000);
+$$;
+
+create or replace function private.send_pushes() returns void
+language plpgsql set search_path = '' as $$
+declare u record; m record;
+begin
+  delete from private.push_queue where made_at < now() - interval '30 minutes'; -- Too late to be of use.
+  for u in select e.user_id as id from public.entries e where e.path = 'data/users/' || e.user_id || '/profile'
+           and (e.data->'rem'->>'push' = 'true' or e.data->'rem'->>'pushStreak' = 'true')
+           and exists (select 1 from public.entries x where x.user_id = e.user_id and x.path like 'data/users/' || e.user_id || '/lists/devices/%') loop
+    begin -- one person's bad data must not stop everyone else's reminder
+      select * into m from private.reminder_for(u.id, now(), 'push');
+      if found then
+        insert into private.reminder_log as g (user_id, push_last_for) values (u.id, m.for_day)
+          on conflict (user_id) do update set push_last_for = excluded.push_last_for;
+        insert into private.push_queue (user_id, title, body) values (u.id, m.subject, m.body);
+      end if;
+    exception when others then raise warning 'notification skipped for %: %', u.id, sqlerrm;
+    end;
+  end loop;
+  if exists (select 1 from private.push_queue) then perform private.call_push(); end if;
+end $$;
+
+-- Made here and never shown, so there is nothing to copy. Only this database and its own calls know it.
+do $$ begin
+  if private.secret('push_token') is null then
+    perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'push_token');
+  end if;
+end $$;
+
+-- For api/push.mjs only: hands over what is waiting, once, to whoever holds the token.
+create or replace function public.claim_pushes(t text)
+returns table (endpoint text, p256dh text, auth text, title text, body text, url text)
+language sql volatile security definer set search_path = '' as $$
+  with taken as (delete from private.push_queue where t = private.secret('push_token') returning *)
+  select e.data->>'endpoint', e.data->>'p256dh', e.data->>'auth', q.title, q.body, './'
+  from taken q join public.entries e on e.user_id = q.user_id and e.path like 'data/users/' || q.user_id || '/lists/devices/%'
+$$;
+
+-- Phones that removed the app or took back permission.
+create or replace function public.forget_devices(t text, endpoints text[]) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.entries where t = private.secret('push_token')
+    and path like 'data/users/' || user_id || '/lists/devices/%' and data->>'endpoint' = any (endpoints)
+$$;
+revoke all on function public.claim_pushes(text), public.forget_devices(text, text[]) from public;
+grant execute on function public.claim_pushes(text), public.forget_devices(text, text[]) to anon, authenticated;
+
+-- Lets the app see that this file has been run.
+create or replace function public.push_ready() returns boolean language sql stable set search_path = '' as $$ select true $$;
+
+-- "Send a test" in the app: only to the person's own phones, and at most once in 20 seconds.
+create or replace function public.send_test_push() returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then return 'signed-out'; end if;
+  if not exists (select 1 from public.entries where user_id = me and path like 'data/users/' || me || '/lists/devices/%') then return 'no-device'; end if;
+  if exists (select 1 from private.reminder_log where user_id = me and push_test_at > now() - interval '20 seconds') then return 'wait'; end if;
+  insert into private.reminder_log as g (user_id, push_test_at) values (me, now())
+    on conflict (user_id) do update set push_test_at = excluded.push_test_at;
+  insert into private.push_queue (user_id, title, body) values (me, 'Notifications are working', 'This is how your coach will remind you.');
+  perform private.call_push();
+  return 'sent';
+end $$;
+revoke all on function public.send_test_push() from public, anon;
+grant execute on function public.send_test_push() to authenticated;
+
+revoke all on table private.push_queue, private.reminder_log from public, anon, authenticated;
 revoke all on all functions in schema private from public, anon, authenticated;
 select cron.schedule('workout-reminders', '*/5 * * * *', 'select private.send_reminders()');
+select cron.schedule('phone-notifications', '*/5 * * * *', 'select private.send_pushes()');

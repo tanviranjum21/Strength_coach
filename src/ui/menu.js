@@ -14,13 +14,13 @@ const menuContent = () => {
       <p><b>${name || 'Your profile'}</b>${email && html`<br /><span class="small muted">${email}</span>`}</p>
     </div>
     <a href="#profile">Profile and next steps</a>
-    <a href="#reminders">Workout days and streak</a>
+    <a href="#reminders">Workout days and reminders</a>
     <a href="#exercises">All exercises</a>
     <a href="#health">Health readings</a>
     <a href="#report">Report for my GP</a>
     <a href="#setup">Change my setup</a>
     ${account && html`<a href="#account">${userId ? 'Account' : 'Sign in or create account'}</a>`}
-    ${!isInstalled() && html`<a href="#install">Get the phone app</a>`}
+    <a href="#install">${isInstalled() ? 'App and updates' : 'Get the phone app'}</a>
     <a href="privacy.html">Privacy notice</a>
     ${userId && html`<button type="button" data-action="account:sign-out-from-menu">Sign out</button>`}
   `;

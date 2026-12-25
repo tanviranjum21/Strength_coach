@@ -39,7 +39,10 @@ import {
 import { $, html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
-import { allowSound, startRest, stopRest } from '../rest-timer.js';
+import { startHold, startRest, stopRest, whenHeld } from '../rest-timer.js';
+import { canKeepScreenOn } from '../screen.js';
+import { allowSound } from '../sound.js';
+import { workoutClock } from '../workout-clock.js';
 import { clearChosenWorkout, todayView } from './today.js';
 
 const EFFORTS = { easy: 'Easy', right: 'Just right', hard: 'Very hard' };
@@ -138,6 +141,25 @@ function setRow({ set, index, setIndex, exercise }) {
         ${set.done ? 'Done' : 'Tick'}
       </button>
     </li>
+  `;
+}
+
+/** For exercises held for time: counts down, then ticks the set by itself. */
+function holdButton(entry, exercise, index) {
+  const setIndex = entry.sets.findIndex((set) => !set.done);
+  if (!exercise.timed || editingId || setIndex === -1) return null;
+  const seconds = entry.sets[setIndex].r;
+  return html`
+    <button
+      type="button"
+      class="button button--accent button--large button--wide"
+      id="hold-${index}"
+      data-action="workout:hold"
+      data-index="${index}"
+      data-set="${setIndex}"
+    >
+      Start timer: ${seconds ? `${seconds} seconds` : `set ${setIndex + 1}`}
+    </button>
   `;
 }
 
@@ -254,6 +276,7 @@ function exerciseCard(session, index) {
         <ol class="set-list">
           ${entry.sets.map((set, setIndex) => setRow({ set, index, setIndex, exercise }))}
         </ol>
+        <div id="hold-button-${index}">${holdButton(entry, exercise, index)}</div>
         <div role="status">${newBest(entry, exercise, session)}</div>
         <div class="cluster">
           <button
@@ -345,20 +368,27 @@ function centreRail() {
   if (item) rail.scrollLeft = item.offsetLeft - (rail.clientWidth - item.clientWidth) / 2;
 }
 
+function redrawProgress(session, animate) {
+  if (!$('#workout-rail')) return;
+  $('#workout-rail').innerHTML = exerciseRail(session);
+  $('#workout-bar').innerHTML = loadedBar(session, { animate });
+  centreRail();
+}
+
 /** Redraws one exercise, so the rest of the page and the keyboard stay put. */
 function redrawExercise(index, { celebrate = false, animateBar = null } = {}) {
   const session = getSession();
   celebrates = celebrate;
   const card = $(`#exercise-${index}`);
+  // A timer can end while another exercise is on screen.
+  if (!card) return redrawProgress(session, animateBar);
   // The demo carries on from where it was.
   const demo = $('.demo', card);
   card.outerHTML = exerciseCard(session, index);
   celebrates = false;
   const next = $(`#exercise-${index} .demo`);
   if (next.dataset.id === demo.dataset.id) next.replaceWith(demo);
-  $('#workout-rail').innerHTML = exerciseRail(session);
-  $('#workout-bar').innerHTML = loadedBar(session, { animate: animateBar });
-  centreRail();
+  redrawProgress(session, animateBar);
   playDemos();
 }
 
@@ -366,7 +396,7 @@ function describeToday({ checkIn }) {
   const place = checkIn && checkIn.place !== checkIn.usual && PLACE_SUMMARY[checkIn.place];
   const time = checkIn && checkIn.time !== 'full' && `${checkIn.time} minutes`;
   const fitted = [time, place].filter(Boolean).join(' ');
-  return `${fitted && `Fitted to ${fitted}. `}Tick each set as you finish it, and the rest timer starts.`;
+  return `${fitted && `Fitted to ${fitted}. `}Tick each set as you finish it, and the rest timer starts.${canKeepScreenOn() ? ' Your screen stays on.' : ''}`;
 }
 
 export const workoutView = {
@@ -384,7 +414,7 @@ export const workoutView = {
         </div>
       </section>
       <section class="container section">
-        ${workoutSafety(getProfile())}
+        ${workoutSafety(getProfile())} ${!editingId && workoutClock(session)}
         <nav id="workout-rail" aria-label="Exercises in this workout">${exerciseRail(session)}</nav>
         ${exerciseCard(session, getCurrentIndex(session))}
         <label class="field">
@@ -593,11 +623,18 @@ function toggleSet(index, setIndex) {
   const set = entry.sets[setIndex];
   if (set.done) return askWhyUntick(entry, index, setIndex);
   if (askForMissingValue(set, EXERCISE_BY_ID[entry.id], index, setIndex)) return;
+  if (!editingId) allowSound();
+  finishSet(session, index, setIndex);
+  focusTick(index, setIndex);
+}
+
+function finishSet(session, index, setIndex) {
+  const entry = session.ex[index];
+  const set = entry.sets[setIndex];
   const bestBefore = findNewBest(entry, session);
   set.done = true;
   if (!editingId) {
     session.last = Date.now();
-    allowSound();
     if (findUnfinished(session) === -1) stopRest();
     else startRest(entry.rest || 90);
   }
@@ -606,8 +643,19 @@ function toggleSet(index, setIndex) {
     celebrate: findNewBest(entry, session) !== bestBefore,
     animateBar: isFinished(entry) ? 'last' : null,
   });
-  focusTick(index, setIndex);
 }
+
+/** The timer of a held set ran out, or was stopped early. */
+whenHeld(({ sessionId, exerciseId, index, setIndex }, seconds) => {
+  const session = getActiveSession();
+  const entry = session?.ex[index];
+  // The workout may have been finished or changed on another device meanwhile.
+  if (editingId || session?.id !== sessionId || entry?.id !== exerciseId) return;
+  const set = entry.sets[setIndex];
+  if (!set || set.done) return;
+  set.r = seconds;
+  finishSet(session, index, setIndex);
+});
 
 onActions({
   'workout:finish': finishWorkout,
@@ -630,6 +678,16 @@ onActions({
     });
   },
   'workout:tick': ({ dataset }) => toggleSet(Number(dataset.index), Number(dataset.set)),
+  'workout:hold'({ dataset }) {
+    const session = getSession();
+    const index = Number(dataset.index);
+    const setIndex = Number(dataset.set);
+    const entry = session.ex[index];
+    const set = entry.sets[setIndex];
+    if (askForMissingValue(set, EXERCISE_BY_ID[entry.id], index, setIndex)) return;
+    allowSound();
+    startHold(set.r, { sessionId: session.id, exerciseId: entry.id, index, setIndex });
+  },
   'workout:add-set'({ dataset }) {
     const session = getSession();
     const { sets } = session.ex[dataset.index];
@@ -701,6 +759,10 @@ onInputs({
         $(`#w-${index}-${i}`).value = set.w ?? '';
       });
       $(`#loading-${index}`).innerHTML = loadingAdvice(entry, session, index) ?? '';
+    }
+    if (dataset.field === 'r') {
+      const exercise = EXERCISE_BY_ID[entry.id];
+      $(`#hold-button-${index}`).innerHTML = holdButton(entry, exercise, index) ?? '';
     }
     saveSession(session);
   },

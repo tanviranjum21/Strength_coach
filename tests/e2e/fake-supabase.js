@@ -29,9 +29,11 @@ export class FakeSupabase {
   rows = new Map();
   isOffline = false;
   stoppedTokens = [];
+  /** False before supabase/reminders.sql has been run. */
+  isPushReady = true;
 
-  constructor({ emailReminders = false } = {}) {
-    this.config = { siteUrl: '/', supabaseUrl: HOST, supabaseKey: 'key', emailReminders };
+  constructor({ emailReminders = false, pushKey = '' } = {}) {
+    this.config = { siteUrl: '/', supabaseUrl: HOST, supabaseKey: 'key', emailReminders, pushKey };
   }
 
   rowsOf(email) {
@@ -82,6 +84,10 @@ export class FakeSupabase {
       case '/rest/v1/rpc/stop_reminders':
         this.stoppedTokens.push(body.t);
         return reply(204);
+      case '/rest/v1/rpc/push_ready':
+        return this.isPushReady ? reply(200, true) : reply(404, { message: 'no such function' });
+      case '/rest/v1/rpc/send_test_push':
+        return reply(200, 'sent');
     }
 
     const { sub: id, email } = decode(request.headers().authorization.split('.')[1]);

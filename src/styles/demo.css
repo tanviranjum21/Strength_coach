@@ -61,41 +61,135 @@
   stroke-width: 4.5;
 }
 
+/* Equipment: painted steel, rubber, padding and wood. */
 .kit__plate {
   fill: var(--color-kit);
+}
+
+.kit__rubber,
+.kit__pad {
+  fill: var(--kit-rubber);
+}
+
+.kit__rim {
   stroke: var(--color-surface);
-  stroke-width: 1.5;
+  stroke-width: 1.25;
+}
+
+.kit__steel {
+  fill: var(--kit-steel);
+}
+
+.kit__hole {
+  fill: var(--kit-rubber);
+}
+
+.kit__shine {
+  fill: rgb(255 255 255 / 0.28);
 }
 
 .kit__weight {
-  fill: var(--color-kit);
+  fill: var(--kit-rubber);
+  stroke: var(--color-surface);
+  stroke-width: 0.75;
 }
 
-.kit__hub {
-  fill: var(--color-line-strong);
+.kit__wood {
+  fill: var(--kit-wood);
 }
 
-.kit__box {
+.kit__wood-edge {
+  fill: var(--kit-wood-edge);
+}
+
+.kit__wall {
   fill: var(--color-line);
+  opacity: 0.6;
 }
 
-.kit__pad {
-  fill: var(--color-line-strong);
-}
-
-:is(.kit__bar, .kit__frame, .kit__pad-line, .kit__cable) {
+:is(
+  .kit__ring,
+  .kit__weight-light,
+  .kit__tube,
+  .kit__tube-light,
+  .kit__cushion,
+  .kit__cushion-light,
+  .kit__hook,
+  .kit__cable,
+  .kit__grip,
+  .kit__handle,
+  .kit__platform,
+  .kit__strap,
+  .kit__wall-edge
+) {
   fill: none;
-  stroke: var(--color-line-strong);
-  stroke-width: 3;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.kit__pad-line {
-  stroke-width: 6;
+.kit__ring {
+  stroke: rgb(255 255 255 / 0.45);
+  stroke-width: 0.9;
+}
+
+.kit__weight-light {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 1.2;
+}
+
+.kit__tube {
+  stroke: var(--kit-frame);
+  stroke-width: 5;
+}
+
+.kit__tube-light {
+  stroke: var(--kit-frame-light);
+  stroke-width: 1.4;
+}
+
+.kit__cushion {
+  stroke: var(--kit-rubber);
+  stroke-width: 8.5;
+}
+
+.kit__cushion-light {
+  stroke: rgb(255 255 255 / 0.25);
+  stroke-width: 1.6;
+}
+
+.kit__hook {
+  stroke: var(--color-accent);
+  stroke-width: 3;
 }
 
 .kit__cable {
-  stroke-width: 1.75;
+  stroke: var(--kit-rubber);
+  stroke-width: 1.5;
+}
+
+.kit__grip {
+  stroke: var(--kit-steel);
+  stroke-width: 5;
+}
+
+.kit__handle {
+  stroke: var(--kit-steel);
+  stroke-width: 3.5;
+}
+
+.kit__platform {
+  stroke: var(--kit-rubber);
+  stroke-width: 6;
+}
+
+.kit__strap {
+  stroke: var(--color-kit);
+  stroke-width: 3;
+}
+
+.kit__wall-edge {
+  stroke: var(--color-line-strong);
+  stroke-width: 2.5;
 }
 
 /* The player around the figure */

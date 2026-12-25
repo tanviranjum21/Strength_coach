@@ -30,6 +30,7 @@ export function describeSlotChange(slot, pushOn) {
       slot.reason === 'place' ? 'to suit what you have' : `to spare your ${SORE_NAMES[slot.reason]}`;
     return `In place of ${nameOf(slot.insteadOf)}, ${why}.`;
   }
+  if (slot.isExtra) return 'One extra set today, because you are well fuelled.';
   if (slot.ex === pushOn) return 'You feel strong, so get extra reps on the last set. Stop with one left.';
   return null;
 }
@@ -50,6 +51,9 @@ export function describePlan(plan, checkIn) {
     lines.push(
       `${nameOf(exercise)} made the cut because your ${muscle.toLowerCase()} had ${formatNumber(done)} of ${formatNumber(planned)} planned sets in the last seven days.`,
     );
+  }
+  if (slots.some((slot) => slot.isExtra)) {
+    lines.push('You had a big meal, so your first big lifts get one extra set. It is good fuel, not a debt.');
   }
   if (plan.hasShortRests) lines.push('Rests are shorter, so expect a rep or two fewer.');
   if (plan.ease === 'day')

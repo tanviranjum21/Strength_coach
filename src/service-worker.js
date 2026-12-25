@@ -26,9 +26,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** Sent by services/offline.js once nobody is in the middle of something. */
-self.addEventListener('message', ({ data }) => {
+/** Sent by services/offline.js. */
+self.addEventListener('message', ({ data, ports }) => {
   if (data === 'activate') self.skipWaiting();
+  if (data === 'version') ports[0]?.postMessage(BUILD.version);
 });
 
 self.addEventListener('fetch', (event) => {
@@ -41,5 +42,31 @@ self.addEventListener('fetch', (event) => {
       .open(CACHE)
       .then((cache) => cache.match(key))
       .then((kept) => kept ?? fetch(request)),
+  );
+});
+
+/** A reminder from api/push.mjs. A newer one takes the place of the last. */
+self.addEventListener('push', (event) => {
+  const { title, body, url } = event.data?.json() ?? {};
+  event.waitUntil(
+    self.registration.showNotification(title ?? 'Strength Coach', {
+      body,
+      icon: 'assets/icon-192.png',
+      badge: 'assets/badge.png',
+      tag: 'coach',
+      renotify: true,
+      data: { url: url ?? HOME },
+    }),
+  );
+});
+
+/** Goes back to the app if it is open, without disturbing a workout. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const [open] = windows;
+      return open ? open.focus() : self.clients.openWindow(event.notification.data.url);
+    }),
   );
 });
