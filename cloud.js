@@ -42,11 +42,11 @@ if (c.url && c.key && window.supabase && !window.claude?.use) {
   const say = e => /invalid login/i.test(e.message) ? 'That email and password do not match.' : /already registered/i.test(e.message) ? 'That email already has an account. Sign in instead.' : /not confirmed/i.test(e.message) ? 'Confirm your email first. Check your inbox for the link.' : /fetch|network/i.test(e.message) ? 'No connection. Try again when you are online.' : e.message;
   const run = async p => { const { data, error } = await p; if (error) throw new Error(say(error)); return data; };
   const Cloud = window.Cloud = {
-    recovery: false, email: () => me()?.email || '',
+    recovery: false, email: () => me()?.email || '', name: () => String(me()?.user_metadata?.name || ''),
     use: async n => ({ db: me() && { doc, collection }, user: { id: async () => me()?.id || null } })[n] ?? null,
     signIn: (email, password) => run(sb.auth.signInWithPassword({ email, password })),
     // True when signed in at once; false when the person must confirm by email first.
-    signUp: async (email, password) => !!(await run(sb.auth.signUp({ email, password, options: { emailRedirectTo: site } }))).session,
+    signUp: async (email, password, name) => !!(await run(sb.auth.signUp({ email, password, options: { emailRedirectTo: site, data: { name } } }))).session,
     reset: email => run(sb.auth.resetPasswordForEmail(email, { redirectTo: site })),
     setPassword: password => run(sb.auth.updateUser({ password })),
     async signOut() { const id = me()?.id; await sb.auth.signOut({ scope: 'local' }).catch(() => {}); forget(id); },

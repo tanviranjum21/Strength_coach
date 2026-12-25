@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Strength coach</title>
-<meta name="claude:search" content="A personal strength and fitness coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan, sets a weight and rep target for every exercise from the last session, times rests, and tracks cardio, protein, body weight and personal bests. Includes a chat with a coach. Bold red with a barbell that gains a plate for each workout.">
+<meta name="claude:search" content="A personal strength and fitness coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan, sets a weight and rep target for every exercise from the last session, times rests, and tracks cardio, protein, body weight and personal bests. Greets you by name, shows a quote of the day, and has a profile with next steps. Bold red with a barbell that gains a plate for each workout.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(38px,6.5vw,56px)}h2{font-size:30px;margin-bottom:14px}h3{font-size:23px}p{margin:0 0 12px;max-width:68ch}
 .wrap{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
-nav{position:sticky;top:0;z-index:5;background:var(--hero)}nav .wrap{display:flex;gap:4px}
+nav{position:sticky;top:0;z-index:5;background:var(--hero)}nav .wrap{display:flex;justify-content:space-between;align-items:center;position:relative}#tabs{display:flex;gap:4px}
 nav a{white-space:nowrap;color:#fff;text-decoration:none;font-weight:600;padding:12px 14px;border-bottom:4px solid transparent}nav a[aria-current]{border-color:var(--yel)}
 .hero{background:var(--hero);color:#fff;overflow:hidden}.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center;padding-block:28px}
 .hero p{font-size:18px}.hero svg{width:100%;display:block}.hero .row{margin-top:18px}
@@ -39,6 +39,13 @@ fieldset{border:0;padding:0;margin:0 0 26px}legend{font:700 23px "Barlow Condens
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:0 48px}
 .eff{margin-top:14px}.eff button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.eff button{padding:8px 12px}
 details summary{cursor:pointer;padding:10px 0;font-weight:500}
+#burger{background:none;border:0;color:#fff;padding:0;width:44px;display:grid;place-items:center}
+#menu{position:absolute;right:max(16px,3vw);top:calc(100% + 6px);width:min(300px,calc(100vw - 32px));background:var(--bg);border:1.5px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0004;padding:8px}#menu[hidden]{display:none}
+#menu a,#menu button{display:flex;align-items:center;width:100%;min-height:48px;padding:8px 12px;border:0;border-radius:6px;background:none;color:var(--ink);font-weight:500;text-decoration:none;text-align:left}#menu a:hover,#menu button:hover{background:var(--pan)}
+.who{display:flex;gap:12px;align-items:center;padding:8px 12px 12px;margin-bottom:6px;border-bottom:1px solid var(--line)}.who p{margin:0;overflow-wrap:anywhere}.ava{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--yel);color:#17110f;font-size:24px}.ava.lg{width:88px;height:88px;font-size:48px}
+.quote{background:var(--pan)}.quote figure{margin:0;padding-block:20px}.quote blockquote{margin:0;font:600 clamp(22px,3.4vw,28px)/1.2 "Barlow Condensed","Arial Narrow",sans-serif;max-width:46ch}.quote figcaption{margin-top:6px;font-size:14px;color:var(--mut)}
+#namef button{flex:none}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.stats .num{font-size:44px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}.step p{margin:0;color:var(--mut);font-size:15px}.step button{min-width:96px}
 #rest{position:fixed;inset:auto 0 0;z-index:6;background:#17110f;color:#fff;padding:10px 16px}#rest .row{max-width:1128px;margin:auto}#rest .num{font-size:38px;min-width:90px}#rest button{background:transparent;color:#fff;border-color:#ffffff70}
 #toast{position:fixed;left:50%;translate:-50% 0;bottom:84px;z-index:7;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:6px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px)}#toast button{background:none;border:0;color:inherit;text-decoration:underline;padding:4px}
 #rest[hidden],#toast[hidden],#save[hidden]{display:none}#save{background:var(--yel);color:#17110f;font-weight:500;padding:8px 0}
@@ -48,12 +55,12 @@ details summary{cursor:pointer;padding:10px 0;font-weight:500}
 .msg{max-width:70ch;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{background:var(--pan);border-radius:8px;padding:12px 16px;margin-left:auto;width:fit-content}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 48px}
-@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}nav a{padding:12px 7px}}
+@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}nav a{padding:12px 7px}}
 @media(prefers-reduced-motion:no-preference){.plate.new{animation:slide .5s ease-out}@keyframes slide{from{transform:translateX(200px);opacity:0}}}
 </style></head><body>
-<nav aria-label="Main"><div class="wrap" id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div></nav>
+<nav aria-label="Main"><div class="wrap"><div id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div><button id="burger" data-act="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><div id="menu" hidden></div></div></nav>
 <div id="save" role="status" hidden><div class="wrap"></div></div>
 <main id="main"><div class="hero"><div class="wrap"><div><h1>Strength coach</h1><p>Opening your training log.</p></div></div></div></main>
 <div id="rest" hidden></div><div id="toast" role="status" hidden></div>
-<script src="config.js"></script><script src="vendor/supabase-2.120.0.js"></script><script src="cloud.js"></script><script src="engine.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="vendor/supabase-2.120.0.js"></script><script src="cloud.js"></script><script src="engine.js"></script><script src="quotes.js"></script><script src="app.js"></script>
 </body></html>

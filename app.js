@@ -25,7 +25,7 @@ async function flush() {
   if (!failed && Object.keys(dirty).length) { clearTimeout(put.t); put.t = setTimeout(flush, 300); }
 }
 addEventListener('online', flush);
-function status(m = failed) { $('#save').hidden = !m; $('#save div').textContent = m; }
+function status(m = failed) { $('#save').hidden = !m; $('#save div').textContent = m; if (m && window.Cloud && !uid) $('#save div').insertAdjacentHTML('beforeend', ' <a href="#account" style="color:inherit">Sign in to save it</a>'); }
 function got(c, fromServer) {
   for (const [k, q] of Object.entries(dirty)) if (k.split('/')[0] === c) lay(k, q.d ? undefined : q.v);
   if (fromServer) persist();
@@ -43,7 +43,7 @@ async function connect() {
     gave = true; const k = window.Cloud ? 'local' : lastId || 'local'; S = { ...blank(), ...ls.get('data:' + k) }; dirty = ls.get('dirty:' + k) || {}; status(m); ready = true; render(); };
   const timer = setTimeout(() => fallback('Your saved log cannot be reached yet. This is the copy in this browser.'), 10000);
   const [d, u] = await Promise.all([use('db'), use('user')]), id = u && await u.id().catch(() => null);
-  if (!d || !id) { clearTimeout(timer); fallback(window.Cloud ? 'Your log is kept in this browser only. Sign in to save it to an account.' : 'Your log is being kept in this browser only.'); return; }
+  if (!d || !id) { clearTimeout(timer); fallback(window.Cloud ? 'Your log is kept in this browser only.' : 'Your log is being kept in this browser only.'); return; }
   const before = gave ? { S, dirty, same: lastId === id } : null, localDirty = ls.get('dirty:local') || {};
   if (!before || !before.same) {
     S = { ...blank(), ...ls.get('data:' + id) }; dirty = ls.get('dirty:' + id) || {};
@@ -69,13 +69,13 @@ async function connect() {
 
 /* ---------- Views ---------- */
 let editId = null, busy = false, summary = null, chosen = null, drafts = ls.get('drafts') || {}, rest = ls.get('rest'), audio = null, newPlate = false;
-const P = () => S.profile;
+const P = () => S.profile, nameOf = () => (P()?.name || window.Cloud?.name?.() || '').trim();
 const active = () => editId ? S.sessions[editId] : Object.values(S.sessions).filter(s => s.status === 'active').sort((a, b) => b.start - a.start)[0];
-const view = () => { const h = location.hash.slice(1); if (h === 'account' && window.Cloud) return h; if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary'].includes(h) ? h : 'today'; };
+const view = () => { const h = location.hash.slice(1); if (h === 'account' && window.Cloud) return h; if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary', 'profile'].includes(h) ? h : 'today'; };
 const go = v => { if (location.hash.slice(1) === v) render(); else location.hash = v; scrollTo(0, 0); };
 const VIEWS = {};
 function render() {
-  if (!ready) return; const v = view();
+  if (!ready) return; const v = view(); menu(false);
   main.innerHTML = VIEWS[v]();
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash.slice(1) === ({ workout: 'today', summary: 'today', setup: 'plan' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('nav').hidden = !P() && v !== 'account';
@@ -89,8 +89,9 @@ const aim = (e, t, u) => `${t.sets} × ${range(e, t.r)}${t.w != null ? ` at ${f1
 
 VIEWS.setup = () => {
   const p = { level: 'new', days: 3, eq: 'g', focus: 'both', unit: 'kg', sore: [], ...(P() || {}), ...(drafts.setup || {}) };
-  return `<div class="hero"><div class="wrap"><div><h1>${P() ? 'Change your setup' : 'Build muscle, get fitter'}</h1><p>${P() ? 'Your logged workouts stay as they are.' : 'Answer six questions. You get a weekly plan with a target for every set, and it adjusts to what you lift.'}</p>${!P() && window.Cloud && !uid ? '<p style="margin:0"><a href="#account" style="color:#fff">Already have an account? Sign in</a></p>' : ''}</div>${bell(3, 4)}</div></div>
+  return `<div class="hero"><div class="wrap"><div><h1>${P() ? 'Change your setup' : 'Build muscle, get fitter'}</h1><p>${P() ? 'Your logged workouts stay as they are.' : 'Answer seven questions. You get a weekly plan with a target for every set, and it adjusts to what you lift.'}</p>${!P() && window.Cloud && !uid ? '<p style="margin:0"><a href="#account" style="color:#fff">Already have an account? Sign in</a></p>' : ''}</div>${bell(3, 4)}</div></div>
   <section class="wrap"><form id="setup">
+  <fieldset><legend><label for="nm0" style="font-weight:inherit">What should we call you?</label></legend><input id="nm0" name="name" autocomplete="given-name" maxlength="40" placeholder="First name" style="max-width:320px" value="${esc(p.name ?? nameOf())}"></fieldset>
   <fieldset><legend>How long have you trained with weights?</legend><div class="ch">${opts('level', [['new', 'New to it', 'Under 6 months, or coming back'], ['some', 'Some experience', '6 months to 2 years'], ['exp', 'Experienced', 'Over 2 years, steadily']], p.level)}</div></fieldset>
   <fieldset><legend>How many days a week can you train?</legend><div class="ch">${opts('days', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], p.days)}</div></fieldset>
   <fieldset><legend>What can you train with?</legend><div class="ch">${opts('eq', [['g', 'Full gym'], ['d', 'Dumbbells and a bench'], ['b', 'Just my body']], p.eq)}</div></fieldset>
@@ -136,17 +137,68 @@ VIEWS.today = () => {
   const p = P(), a = active(), wk = wkDone(), plan = E.week(p), n = chosen ?? E.nextDay(p, S.sessions), d = plan[n % p.days], dl = E.isDeload(p, S.sessions), did = wk.some(s => s.date === today()), pr = S.days[today()]?.protein || 0, goal = protein(), cg = E.cardioGoal(p), cm = cardioWk();
   const labs = wk.map(s => E.day(s.date).toLocaleDateString(undefined, { weekday: 'short' }));
   const mins = Math.round((d.slots.reduce((t, s) => t + s.sets * (s.rest + 45), 0) / 60 + 8) / 5) * 5;
-  const out = `<div class="hero"><div class="wrap"><div><h1>${a ? 'Workout in progress' : did ? 'Done for today' : d.name}</h1><p>${a ? `${esc(a.name)}, ${a.ex.flatMap(x => x.sets).filter(t => t.done).length} sets ticked` : did ? `Rest up. Next is ${d.name}.` : `${d.slots.length} exercises, about ${mins} minutes${dl ? '. Lighter week.' : ''}`}</p>
+  const out = `<div class="hero"><div class="wrap"><div><h1>Hey ${esc(nameOf() || 'there')}</h1><p>${a ? `${esc(a.name)} is in progress, ${a.ex.flatMap(x => x.sets).filter(t => t.done).length} sets ticked` : did ? `You are done for today. Rest up, and ${d.name} is next.` : `Today is ${d.name}: ${d.slots.length} exercises, about ${mins} minutes${dl ? '. Lighter week.' : ''}`}</p>
   <div class="row">${a ? '<button class="yel" data-act="resume">Continue workout</button>' : `<button class="${did ? 'gho' : 'yel'}" data-act="start">${did ? 'Train again anyway' : 'Start workout'}</button>`}</div></div>${bell(wk.length, p.days, labs)}</div></div>
+  ${quote()}${nameOf() ? '' : `<section class="wrap" style="padding-bottom:0">${nameForm('What should we call you?')}</section>`}
   <section class="wrap two"><div><div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">${did && !a ? 'Next workout' : 'Workout'}</h2><select id="pick" aria-label="Choose a workout" data-ch="pick" style="width:auto">${plan.map((w, i) => `<option value="${i}" ${i === n % p.days ? 'selected' : ''}>${w.name}</option>`).join('')}</select></div>
   <ul class="list">${d.slots.map(s => { const e = EX[s.ex], t = E.target(p, S.sessions, s, dl); return `<li class="ex"><h3>${e.name}</h3><span class="num">${aim(e, t, p.unit)}</span><p>${esc(t.why)}</p></li>`; }).join('')}</ul></div>
   <div><div class="pan"><h2>From your coach</h2><p style="margin:0;font-size:18px">${esc(note())}</p></div>
-  <div><h2>Protein today</h2>${goal ? `<div class="row" style="align-items:baseline"><span class="num big">${pr} g</span><span class="mut">of ${goal} g</span></div><div class="bar" style="margin:8px 0 12px"><i style="width:${Math.min(100, pr / goal * 100)}%"></i></div>` : `<div class="num big">${pr} g</div><p class="mut">Log your body weight to get a target.</p>`}
+  <div id="prot"><h2>Protein today</h2>${goal ? `<div class="row" style="align-items:baseline"><span class="num big">${pr} g</span><span class="mut">of ${goal} g</span></div><div class="bar" style="margin:8px 0 12px"><i style="width:${Math.min(100, pr / goal * 100)}%"></i></div>` : `<div class="num big">${pr} g</div><p class="mut">Log your body weight to get a target.</p>`}
   <div class="row">${[10, 20, 30, 40].map(g => `<button data-act="prot" data-v="${g}" style="padding:8px 14px">+${g}</button>`).join('')}<button class="txt" data-act="prot" data-v="-10" ${pr ? '' : 'disabled'}>Remove 10</button></div><p class="sm mut" style="margin-top:8px">A palm of chicken or fish is about 25 g, two eggs 12 g, a cup of lentils 18 g.</p></div>
   <div><h2>Cardio this week</h2><div class="row" style="align-items:baseline"><span class="num big">${cm} min</span><span class="mut">of ${cg} min</span></div><div class="bar" style="margin:8px 0 12px"><i style="width:${Math.min(100, cm / cg * 100)}%"></i></div>
   <form id="cardio" class="row"><select id="ctype" data-keep aria-label="Activity" style="flex:1 1 120px">${['Walk', 'Run', 'Cycle', 'Swim', 'Row', 'Sport', 'Other'].map(x => `<option>${x}</option>`).join('')}</select><input id="cmin" data-keep inputmode="numeric" placeholder="Minutes" aria-label="Minutes" style="flex:1 1 90px"><button>Add</button></form><p class="sm mut" style="margin-top:8px">Go at a pace where you can still talk. Hard running counts too.</p></div>
   <div><h2>Body weight</h2><form id="weigh" class="row"><input id="bw" data-keep inputmode="decimal" placeholder="${lastW() ? `Last ${f1(E.conv(lastW().w, lastW().unit, p.unit))} ${p.unit}` : `Weight in ${p.unit}`}" aria-label="Body weight in ${p.unit}" style="flex:1"><button>Save</button></form></div></div></section>`;
   newPlate = false; return out;
+};
+
+// The same line all day, a new one tomorrow.
+const quote = () => { const Q = window.QUOTES; if (!Q) return ''; const [t, by] = Q[Math.round(Date.UTC(...today().split('-').map((n, i) => i === 1 ? n - 1 : +n)) / 864e5) % Q.length]; return `<div class="quote"><figure class="wrap"><blockquote>${esc(t)}</blockquote><figcaption>Quote of the day. ${esc(by)}</figcaption></figure></div>`; };
+const nameForm = l => `<form id="namef" class="f" style="max-width:420px"><label for="nm">${l}</label><div class="row" style="flex-wrap:nowrap"><input id="nm" autocomplete="given-name" maxlength="40" placeholder="First name" value="${esc(nameOf())}"><button>Save</button></div></form>`;
+
+/* Menu */
+function menu(open) {
+  const m = $('#menu'), b = $('#burger'); if (!m) return; const was = !m.hidden; m.hidden = !open; b.setAttribute('aria-expanded', !!open);
+  if (!open) return was;
+  const n = nameOf(), C = window.Cloud;
+  m.innerHTML = `<div class="who"><span class="num ava" aria-hidden="true">${esc((n || 'Y')[0].toUpperCase())}</span><p><b>${esc(n || 'Your profile')}</b>${uid && C ? `<br><span class="sm mut">${esc(C.email())}</span>` : ''}</p></div><a href="#profile">Profile and next steps</a><a href="#setup">Change my setup</a>${C ? `<a href="#account">${uid ? 'Account' : 'Sign in or create account'}</a><a href="privacy.html">Privacy notice</a>${uid ? '<button data-act="menuout">Sign out</button>' : ''}` : ''}`;
+  m.querySelector('a').focus({ preventScroll: true });
+}
+document.addEventListener('click', e => { if (!e.target.closest('#burger') && !e.target.closest('#menu button')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu(false)) $('#burger').focus(); });
+
+/* Profile */
+function streak() {
+  const w = new Set(E.done(S.sessions).map(s => E.monday(s.date))); let k = E.monday(today()), n = 0;
+  if (!w.has(k)) k = E.addDays(k, -7); // this week is not over, so it cannot break the run yet
+  while (w.has(k)) { n++; k = E.addDays(k, -7); } return n;
+}
+function steps() {
+  const p = P(), a = active(), wk = wkDone(), dl = E.isDeload(p, S.sessions), d = E.week(p)[E.nextDay(p, S.sessions)], did = wk.some(s => s.date === today()), out = [];
+  if (a) out.push(['Finish your workout', `${a.name} is still open.`, 'resume', 'Continue']);
+  else if (!did && wk.length < p.days) out.push([`Do ${d.name}`, `${pl(p.days - wk.length, 'workout')} left to hit ${p.days} this week.`, 'start', 'Start']);
+  else out.push([did ? 'Recover until your next workout' : 'Enjoy your rest', did ? `${d.name} is next. Give sore muscles about 48 hours.` : `All ${p.days} workouts are done this week.`]);
+  if (window.Cloud && !uid) out.push(['Save your progress to an account', 'Right now it is only in this browser.', 'acct', 'Sign in']);
+  const up = d.slots.map(s => [EX[s.ex], E.target(p, S.sessions, s, dl), E.past(S.sessions, s.ex, p.unit, { easy: false })[0]]).find(([e, t, h]) => e.inc && h && t.w > Math.max(...h.sets.map(x => x.w || 0)));
+  if (up) out.push([`Go up to ${f1(up[1].w)} ${p.unit} on ${up[0].name}`, `You earned it last time. It comes up in ${d.name}.`]);
+  const goal = protein(), pr = S.days[today()]?.protein || 0, lw = lastW(), age = lw ? Math.round((E.day(today()) - E.day(lw.date)) / 864e5) : null, cl = E.cardioGoal(p) - cardioWk();
+  if (goal && pr < goal) out.push([`Eat ${goal - pr} g more protein today`, `You are at ${pr} of ${goal} g.`, 'goto', 'Log it', 'prot']);
+  if (cl > 0) out.push([`Get ${Math.min(30, cl)} minutes of cardio`, `${cl} minutes left this week. A brisk walk counts.`, 'goto', 'Log it', 'cardio']);
+  if (age === null || age > 6) out.push(['Weigh yourself', age === null ? 'It sets your protein target.' : `Your last weigh-in was ${age} days ago.`, 'goto', 'Log it', 'weigh']);
+  return out.slice(0, 5);
+}
+VIEWS.profile = () => {
+  const p = P(), d = E.done(S.sessions), n = d.length, wk = wkDone(), st = streak(), name = nameOf(), first = d.at(-1);
+  const next = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000].find(m => m > n) || n + 100;
+  const gains = [...new Set(d.flatMap(s => s.ex.map(x => x.id)))].filter(i => EX[i]).map(i => { const h = E.past(S.sessions, i, p.unit); if (h.length < 2) return null; const a = E.best(h.at(-1), EX[i]), b = E.best(h[0], EX[i]); return { e: EX[i], a, b, g: (b - a) / a }; }).filter(x => x && x.g > .005).sort((a, b) => b.g - a.g).slice(0, 4), top = Math.max(.01, ...gains.map(x => x.g));
+  const bw = Object.values(S.weights).sort((a, b) => a.date < b.date ? -1 : 1), wt = x => E.conv(x.w, x.unit, p.unit), diff = bw.length > 1 ? wt(bw.at(-1)) - wt(bw[0]) : 0;
+  const line1 = !n ? 'Your first workout is the hardest one to start. Everything after builds on it.' : wk.length >= p.days ? 'You hit your plan this week. Well done.' : st > 1 ? `You have trained ${st} weeks in a row. Keep it going.` : `${pl(n, 'workout')} in since ${nice(first.date)}.`;
+  return `<div class="hero"><div class="wrap" style="grid-template-columns:auto minmax(0,1fr)"><span class="num ava lg" aria-hidden="true">${esc((name || 'Y')[0].toUpperCase())}</span><div><h1 style="overflow-wrap:anywhere">${esc(name || 'Your profile')}</h1><p style="margin:6px 0 0">${line1}</p></div></div></div>
+  <section class="wrap"><h2>Your next steps</h2><ul class="list">${steps().map(([t, s, act, l, v], i) => `<li class="step"><div><h3>${esc(t)}</h3><p>${esc(s)}</p></div>${act ? `<button class="${i ? '' : 'pri'}" data-act="${act}" ${v ? `data-v="${v}"` : ''} aria-label="${l}: ${esc(t)}">${l}</button>` : ''}</li>`).join('')}</ul></section>
+  <section class="wrap"><h2>Your progress so far</h2><div class="stats">${[[n, n === 1 ? 'workout' : 'workouts'], [`${wk.length} of ${p.days}`, 'done this week'], [st, st === 1 ? 'week in a row' : 'weeks in a row'], [cardioWk(), 'cardio minutes this week']].map(([a, b]) => `<div><div class="num">${a}</div><span class="mut">${b}</span></div>`).join('')}</div>
+  <div style="margin-top:26px;max-width:620px"><div class="row sp"><b>Next milestone: ${pl(next, 'workout')}</b><span class="mut">${next - n} to go</span></div><div class="bar" style="margin-top:8px"><i style="width:${n / next * 100}%"></i></div></div></section>
+  <section class="wrap two"><div><h2>Where you got stronger</h2>${gains.length ? gains.map(x => `<div style="margin-bottom:16px"><div class="row sp"><b>${x.e.name}</b><span>${f1(x.a)} to ${f1(x.b)} ${x.e.inc ? p.unit : x.e.sec ? 's' : 'reps'}, up ${Math.max(1, Math.round(x.g * 100))}%</span></div><div class="bar" style="margin-top:6px"><i style="width:${x.g / top * 100}%"></i></div></div>`).join('') + '<p class="sm mut">First session against latest. Weights are your estimated one-rep max.</p>' : '<p>Train the same exercise twice and your gains show up here.</p>'}<a class="txt" href="#progress" style="padding-left:0">See all charts</a></div>
+  <div><div><h2>Body weight</h2>${bw.length ? `<div class="num big">${f1(wt(bw.at(-1)))} ${p.unit}</div><p class="mut">${bw.length > 1 ? `${Math.abs(diff) < .05 ? 'No change' : (diff > 0 ? 'Up ' : 'Down ') + f1(Math.abs(diff)) + ' ' + p.unit} since ${nice(bw[0].date)}` : `Logged ${nice(bw[0].date)}`}</p>` : '<p>Not logged yet.</p>'}</div>
+  <div><h2>Your details</h2>${nameForm('Name')}<p style="margin-top:16px">${({ new: 'New to lifting', some: 'Some experience', exp: 'Experienced' })[p.level]}, ${p.days} days a week, ${({ g: 'full gym', d: 'dumbbells and a bench', b: 'body weight only' })[p.eq]}. Focus on ${({ muscle: 'muscle', both: 'muscle and fitness', fit: 'fitness' })[p.focus]}.</p><div class="row"><a class="txt" href="#setup" style="padding-left:0">Change setup</a>${window.Cloud ? `<a class="txt" href="#account">${uid ? 'Account settings' : 'Sign in'}</a>` : ''}</div></div></div></section>`;
 };
 
 /* Workout */
@@ -248,7 +300,7 @@ VIEWS.account = () => {
   const C = window.Cloud, unsent = Object.keys(dirty).length, box = b => `<section class="wrap" style="max-width:640px"><h1>${b}<p id="amsg" role="status" style="margin-top:14px;font-weight:500">${esc(accMsg)}</p></section>`;
   if (C.recovery) return box(`Choose a new password</h1><form id="newpass" class="f" style="margin-top:18px"><label class="f">New password, at least 8 characters<input id="np" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="pri">Save password</button></div></form>`);
   if (!uid) return box(`Keep your progress</h1><p style="margin-top:10px">An account saves your training online, so you can sign in and see it on any device.${S.profile ? ' What you have logged in this browser moves into it.' : ''}</p>
-  <form id="auth" class="f" style="gap:14px"><label class="f">Email<input id="em" type="email" autocomplete="email" required></label><label class="f">Password, at least 8 characters<input id="pw" type="password" autocomplete="current-password" minlength="8" required></label><div class="row"><button class="pri" value="in">Sign in</button><button value="up">Create account</button><button type="button" class="txt" data-act="forgot">Forgot password</button></div></form><p class="sm mut" style="margin-top:12px">By creating an account you agree to your entries being stored as described in the <a href="privacy.html" style="color:inherit">privacy notice</a>.</p>`);
+  <form id="auth" class="f" style="gap:14px"><label class="f">First name, for a new account<input id="anm" autocomplete="given-name" maxlength="40" value="${esc(nameOf())}"></label><label class="f">Email<input id="em" type="email" autocomplete="email" required></label><label class="f">Password, at least 8 characters<input id="pw" type="password" autocomplete="current-password" minlength="8" required></label><div class="row"><button class="pri" value="in">Sign in</button><button value="up">Create account</button><button type="button" class="txt" data-act="forgot">Forgot password</button></div></form><p class="sm mut" style="margin-top:12px">By creating an account you agree to your entries being stored as described in the <a href="privacy.html" style="color:inherit">privacy notice</a>.</p>`);
   return box(`Your account</h1><p style="margin-top:10px">Signed in as <b style="overflow-wrap:anywhere">${esc(C.email())}</b>. ${unsent ? `${pl(unsent, 'change')} not sent yet.` : 'Everything is saved to your account.'}</p><p>${pl(E.done(S.sessions).length, 'workout')} logged. <a href="#progress" class="txt" style="padding:0">See your progress</a></p>
   <div class="row"><button data-act="signout">Sign out</button><a class="txt" href="privacy.html">Privacy notice</a></div>
   <details style="margin-top:26px"><summary>Delete account</summary><p>This erases your account and everything you have logged. It cannot be undone.</p><form id="delacc" class="row"><input id="delw" aria-label="Type DELETE to confirm" placeholder="Type DELETE" autocomplete="off" style="flex:1"><button>Delete for good</button></form></details>`);
@@ -266,7 +318,7 @@ VIEWS.coach = () => {
 };
 function context() {
   const p = P(), d = E.done(S.sessions).slice(0, 8), dl = E.isDeload(p, S.sessions), n = E.nextDay(p, S.sessions), w = Object.values(S.weights).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8);
-  return `Today: ${today()}. Goal: get fit and build muscle, emphasis ${({ muscle: 'muscle', both: 'both equally', fit: 'fitness' })[p.focus]}. Experience: ${({ new: 'beginner', some: 'intermediate', exp: 'advanced' })[p.level]}. ${p.days} workouts a week. Equipment: ${({ g: 'full gym', d: 'dumbbells and bench', b: 'bodyweight only' })[p.eq]}. Sore areas: ${p.sore?.join(', ') || 'none reported'}. Units: ${p.unit}.
+  return `Name: ${nameOf() || 'not given'}. Today: ${today()}. Goal: get fit and build muscle, emphasis ${({ muscle: 'muscle', both: 'both equally', fit: 'fitness' })[p.focus]}. Experience: ${({ new: 'beginner', some: 'intermediate', exp: 'advanced' })[p.level]}. ${p.days} workouts a week. Equipment: ${({ g: 'full gym', d: 'dumbbells and bench', b: 'bodyweight only' })[p.eq]}. Sore areas: ${p.sore?.join(', ') || 'none reported'}. Units: ${p.unit}.
 Weekly plan:\n${E.week(p).map(x => `${x.name}: ${x.slots.map(s => `${EX[s.ex].name} ${s.sets}x${EX[s.ex].lo}-${EX[s.ex].hi}`).join('; ')}`).join('\n')}
 Next workout, ${E.week(p)[n].name}${dl ? ' (lighter week)' : ''}: ${E.week(p)[n].slots.map(s => { const t = E.target(p, S.sessions, s, dl); return `${EX[s.ex].name} ${aim(EX[s.ex], t, p.unit)}`; }).join('; ')}
 Recent workouts, newest first:\n${d.map(s => `${s.date} ${s.name}: ${s.ex.filter(x => EX[x.id] && x.sets.some(t => t.done)).map(x => `${EX[x.id].name} ${setText(x, EX[x.id], s.unit)}${x.effort ? ` (${x.effort})` : ''}`).join('; ')}${s.note ? `. Note: ${s.note}` : ''}`).join('\n') || 'none yet'}
@@ -304,6 +356,9 @@ function toast(m, undo) { const t = $('#toast'); t.textContent = m; if (undo) { 
 
 /* ---------- Events ---------- */
 const ACT = {
+  menu: () => menu($('#menu').hidden), acct: () => go('account'),
+  menuout: () => { go('account'); setTimeout(() => $('[data-act=signout]')?.click(), 80); },
+  goto: b => { const id = b.dataset.v; go('today'); setTimeout(() => { const el = $('#' + id); el?.scrollIntoView({ block: 'center' }); el?.querySelector('input,button')?.focus({ preventScroll: true }); }, 80); },
   forgot: () => acc(async () => { const e = $('#em'); if (!e.value || !e.checkValidity()) return tell('Enter your email first, then choose Forgot password.'); await Cloud.reset(e.value.trim()); tell('If that email has an account, a reset link is on its way.'); }),
   signout: b => acc(async () => { await flush(); if (Object.keys(dirty).length && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sign out and lose them'; return tell('Some changes have not been sent yet. Connect to the internet first, or sign out and lose them.'); } clearTimeout(put.t); await Cloud.signOut(); reopen('account'); }),
   start, finish, resume: () => { editId = null; go('workout'); }, home: () => go('today'),
@@ -344,7 +399,7 @@ document.addEventListener('change', e => {
   if (c === 'planswap') { put('profile', { ...p, swaps: { ...p.swaps, [t.dataset.key]: t.value } }); render(); toast('Swapped in your plan.'); }
   if (c === 'swap') { const s = active(), i = +t.dataset.i, o = s.ex[i]; s.ex[i] = entry({ ex: t.value, key: o.key, rest: o.rest, sets: o.sets.length + (s.deload ? 1 : 0) }, s.deload); saveS(s); if (!editId) put('profile', { ...p, swaps: { ...p.swaps, [o.key]: t.value } }); redraw(i); toast('Swapped here and in your plan.'); }
 });
-const readSetup = () => { const f = new FormData($('#setup')); return { level: f.get('level'), days: +f.get('days'), eq: f.get('eq'), focus: f.get('focus'), unit: f.get('unit'), sore: f.getAll('sore') }; };
+const readSetup = () => { const f = new FormData($('#setup')); return { name: f.get('name').trim(), level: f.get('level'), days: +f.get('days'), eq: f.get('eq'), focus: f.get('focus'), unit: f.get('unit'), sore: f.getAll('sore') }; };
 const clearDraft = (...k) => { k.forEach(x => delete drafts[x]); ls.set('drafts', drafts); };
 document.addEventListener('submit', e => {
   e.preventDefault(); const id = e.target.id, d = today(), p = P();
@@ -353,14 +408,14 @@ document.addEventListener('submit', e => {
     if (w) put('weights/' + d, { date: d, w, unit: n.unit });
     clearDraft('setup'); put('profile', { ...n, swaps: same ? p.swaps || {} : {}, since: p?.since || d }); chosen = null; go(p ? 'plan' : 'today');
   }
+  if (id === 'namef') { const n = $('#nm').value.trim(); if (!n) return toast('Enter a name first.'); put('profile', { ...p, name: n }); render(); toast(`Saved. Hey ${n}!`); }
   if (id === 'cardio') { const m = num($('#cmin').value); if (!m || m > 1000) return toast('Enter the minutes, from 1 to 1000.'); const k = 'cardio/' + d + '-' + Math.random().toString(36).slice(2, 8); put(k, { date: d, type: $('#ctype').value, min: Math.round(m) }); clearDraft('cmin'); render(); toast('Cardio added.', () => put(k, undefined)); }
   if (id === 'weigh') { const w = num($('#bw').value); if (!w || w < 20 || w > 900) return toast(`Enter your weight in ${p.unit}.`); const old = S.weights[d]; put('weights/' + d, { date: d, w, unit: p.unit }); clearDraft('bw'); render(); toast('Weight saved.', () => put('weights/' + d, old)); }
   if (id === 'chat') ask($('#q').value);
-  if (id === 'auth') { const up = e.submitter?.value === 'up', em = $('#em').value.trim(), pw = $('#pw').value; acc(async () => { if (up && !await Cloud.signUp(em, pw)) return tell('Check your email for a link to confirm your account.'); if (!up) await Cloud.signIn(em, pw); reopen('today'); }); }
+  if (id === 'auth') { const up = e.submitter?.value === 'up', em = $('#em').value.trim(), pw = $('#pw').value; acc(async () => { if (up && !await Cloud.signUp(em, pw, $('#anm').value.trim())) return tell('Check your email for a link to confirm your account.'); if (!up) await Cloud.signIn(em, pw); reopen('today'); }); }
   if (id === 'newpass') acc(async () => { await Cloud.setPassword($('#np').value); reopen('today'); });
   if (id === 'delacc') { if ($('#delw').value.trim() !== 'DELETE') return tell('Type DELETE in capitals to confirm.'); acc(async () => { clearTimeout(put.t); clearTimeout(flush.t); await Cloud.deleteAccount(); reopen('account'); }); }
 });
 addEventListener('hashchange', () => { if (location.hash !== '#workout') editId = null; render(); });
-if (window.Cloud) $('#tabs').insertAdjacentHTML('beforeend', `<a href="#account">${Cloud.email() ? 'Account' : 'Sign in'}</a>`);
 connect();
 }
