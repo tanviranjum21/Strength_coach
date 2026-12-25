@@ -3,7 +3,7 @@
 <style>:root{color-scheme:light dark}body{font:18px/1.5 system-ui,sans-serif;max-width:520px;margin:auto;padding:48px 16px;background:light-dark(#fff,#15100f);color:light-dark(#17110f,#f6efec)}h1{line-height:1.1}button{font:600 18px system-ui;min-height:48px;padding:10px 24px;border:0;border-radius:6px;background:#c4122f;color:#fff;cursor:pointer}a{color:light-dark(#b50f2a,#ff7f8c)}</style></head><body>
 <h1>Stop workout reminders?</h1><p id="m" role="status">You will not get any more reminder emails. Your account and progress stay as they are.</p>
 <p><button id="b">Stop reminders</button></p><p><a href="./">Go to Strength coach</a></p>
-<script src="config.js"></script><script>
+<script src="config.js?v=eee49879cc"></script><script>
 document.getElementById('b').onclick = async () => {
   const b = document.getElementById('b'), m = document.getElementById('m'), t = location.hash.slice(1), c = COACH_CONFIG; b.disabled = true;
   try {

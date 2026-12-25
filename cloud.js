@@ -21,9 +21,10 @@ if (c.url && c.key && window.supabase && !window.claude?.use) {
         }
         if (n === writes) { rows = out; break; } // a save landed while reading: read again
       }
-      subs.forEach(f => f());
-    } catch { timer = setTimeout(load, 10000); }
+    } catch { loading = false; timer = setTimeout(load, 10000); return; }
     loading = false;
+    // Outside the try: a fault in the page must be reported, not mistaken for a lost connection.
+    for (const f of subs) try { f(); } catch (e) { reportError(e); }
   }
   addEventListener('online', load);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
