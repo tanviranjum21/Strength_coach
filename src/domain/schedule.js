@@ -3,9 +3,9 @@ import { addDays, mondayOf, toDateKey } from './dates.js';
 import { EXERCISES, EXERCISE_BY_ID, MUSCLES } from './exercises.js';
 import { isAllowed, needsGentlePlan } from './health.js';
 
-const COMPOUND_PATTERNS = ['squat', 'hpush', 'vpush', 'hpull', 'vpull', 'hinge', 'lunge'];
+export const COMPOUND_PATTERNS = ['squat', 'hpush', 'vpush', 'hpull', 'vpull', 'hinge', 'lunge'];
 /** Equipment a person can use, best first. */
-const AVAILABLE = { g: ['g', 'd', 'b'], d: ['d', 'b'], b: ['b'] };
+export const AVAILABLE = { g: ['g', 'd', 'b'], d: ['d', 'b'], b: ['b'] };
 
 /** Workout names are repeated in supabase/reminders.sql: change both. */
 const SPLITS = {
@@ -44,7 +44,7 @@ export function getSwapOptions(pattern, profile) {
 }
 
 /** Exercises the plan may choose by itself: kind to sore joints and suited to experience. */
-function getCandidates(pattern, profile) {
+export function getCandidates(pattern, profile) {
   const sore = profile.sore || [];
   const preferIfAny = (list, test) => {
     const kept = list.filter(test);
@@ -81,7 +81,7 @@ export function buildWeek(profile) {
       const turn = (timesUsed[pattern] = (timesUsed[pattern] ?? -1) + 1);
       const rotation = getCandidates(pattern, profile).slice(0, 2);
       const swap = EXERCISE_BY_ID[profile.swaps?.[key]];
-      const useSwap = swap?.pattern === pattern && isAllowed(swap, profile);
+      const useSwap = getSwapOptions(pattern, profile).includes(swap);
       const isCompound = COMPOUND_PATTERNS.includes(pattern);
       return {
         key,

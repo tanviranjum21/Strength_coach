@@ -7,6 +7,7 @@ import { closeMenu, setUpMenu } from './ui/menu.js';
 import { startRestClock } from './ui/rest-timer.js';
 import { getCurrentView, registerViews, render } from './ui/router.js';
 import { accountView } from './ui/views/account.js';
+import { checkInView } from './ui/views/check-in.js';
 import { planView } from './ui/views/plan.js';
 import { profileView } from './ui/views/profile.js';
 import { progressView } from './ui/views/progress.js';
@@ -23,6 +24,7 @@ registerViews(
     setup: setupView,
     ready: readyView,
     today: todayView,
+    'check-in': checkInView,
     workout: workoutView,
     summary: summaryView,
     progress: progressView,

@@ -1,4 +1,4 @@
-import { choose, completeSetup, expect, getSaved, goTo, openWithLog, test } from './helpers.js';
+import { choose, completeSetup, expect, getSaved, goTo, openWithLog, startWorkout, test } from './helpers.js';
 
 const profile = {
   level: 'some',
@@ -46,7 +46,7 @@ function buildMonth(state, lib) {
 test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await page.goto('/');
   await completeSetup(page, { name: 'Mia', weight: '70' });
-  await page.click('[data-action="workout:start"]');
+  await startWorkout(page);
   const firstTick = page.locator('#exercise-0 [data-action="workout:tick"]').first();
   await firstTick.click();
   await expect(page.locator('#toast')).toContainText('Enter the weight first');
@@ -75,7 +75,7 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
 test('swapping an exercise changes the workout and the plan', async ({ page }) => {
   await page.goto('/');
   await completeSetup(page);
-  await page.click('[data-action="workout:start"]');
+  await startWorkout(page);
   await page.locator('#exercise-1 summary').click();
   const [name] = await page.selectOption('#swap-1', { index: 1 });
   const { profile: saved, sessions } = await getSaved(page);

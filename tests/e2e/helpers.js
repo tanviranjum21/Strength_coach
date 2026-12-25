@@ -37,6 +37,12 @@ export async function completeSetup(page, { health = [], answers = { sym: 'no' }
   await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
 }
 
+/** Starts the next workout without changing anything in the check-in. */
+export async function startWorkout(page) {
+  await page.click('[data-action="workout:start"]');
+  await page.click('[data-action="check-in:start"]');
+}
+
 export const getSaved = (page, owner = 'local') =>
   page.evaluate((id) => JSON.parse(localStorage.getItem(`coach:data:${id}`)), owner);
 

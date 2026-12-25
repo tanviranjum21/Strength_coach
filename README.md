@@ -15,14 +15,16 @@ Most workout apps are a notebook: you write down what you did. Strength Coach wo
 tells you the exact weight and reps for every set, explains the reason in one line, and adjusts after each
 workout. It also asks about your health first, and changes the plan if it needs to.
 
-|                                                                              Know what is next                                                                               |                                                             Tick sets as you go                                                              |                                                    Watch yourself get stronger                                                    |
-| :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/images/today.png" width="260" alt="Today screen: a barbell with one plate for each workout done this week, a Start workout button and a 23 workout streak" /> | <img src="docs/images/workout.png" width="260" alt="Workout screen: leg press with two of three sets done and a rest timer counting down" /> | <img src="docs/images/progress.png" width="260" alt="Progress screen: a rising strength chart and the workouts done each week" /> |
+|                                                                     Say how today is                                                                     |                                                                              Know what is next                                                                               |                                                             Tick sets as you go                                                              |                                                    Watch yourself get stronger                                                    |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/check-in.png" width="200" alt="Check-in screen: how long have you got, what can you train with, anything sore, how do you feel" /> | <img src="docs/images/today.png" width="200" alt="Today screen: a barbell with one plate for each workout done this week, a Start workout button and a 23 workout streak" /> | <img src="docs/images/workout.png" width="200" alt="Workout screen: leg press with two of three sets done and a rest timer counting down" /> | <img src="docs/images/progress.png" width="200" alt="Progress screen: a rising strength chart and the workouts done each week" /> |
 
 <sub>Screens show sample data.</sub>
 
 ## What it does
 
+- **Asks how you are today.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
+  around it, and every change comes with its reason. [How it adapts](#how-it-adapts-to-your-day)
 - **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
@@ -47,6 +49,20 @@ The method is called double progression: add reps first, then weight.
 
 These rules are plain functions with no user interface in them:
 [`src/domain/progression.js`](src/domain/progression.js).
+
+## How it adapts to your day
+
+| You say                   | Your coach                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| 10, 20 or 40 minutes      | Keeps the big lifts and the muscles you have trained least, at the pace you really train          |
+| Dumbbells or no equipment | Swaps only what you cannot do, for exercises you already know where possible                      |
+| Sore knees                | Replaces what loads them. After three times in five workouts, offers to protect them in your plan |
+| Sore muscles              | Takes one set off them                                                                            |
+| Tired                     | Lowers weight and sets, and does not hold it against your progress                                |
+| Unwell                    | Sends you to rest                                                                                 |
+
+It remembers, too: it asks about last time, and fills in the short workouts you always do on a Thursday. The rules
+are in [`src/domain/check-in.js`](src/domain/check-in.js).
 
 > [!IMPORTANT]
 > Strength Coach gives general guidance, not medical advice, and no clinician has reviewed its rules. They come

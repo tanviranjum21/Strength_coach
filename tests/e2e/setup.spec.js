@@ -63,6 +63,7 @@ test('workouts wait until each health concern is cleared', async ({ page }) => {
   await expect(startButtons(page)).toHaveCount(0);
   await page.click('[data-action="hold:clear"]');
   await startButtons(page).click();
+  await page.click('[data-action="check-in:start"]');
   await expect(page.locator('main')).toContainText('never hold your breath');
   await expect(page.locator('#exercise-0')).toContainText('10 to 15');
   expect((await getSaved(page)).profile.hold).toBe(false);

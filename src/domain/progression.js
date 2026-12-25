@@ -8,11 +8,18 @@ import { getFinishedSessions } from './schedule.js';
 const LONG_BREAK_MS = 21 * DAY_MS;
 const EASE_BACK = 0.9;
 const SECONDS_STEP = 5;
+const EASE_REASONS = {
+  week: 'Lighter week. Move well and leave feeling fresh.',
+  day: 'Lighter today, to suit your energy. Your usual weight is waiting for next time.',
+};
 
-/** Each time an exercise was trained, newest first, with only the sets that were ticked. */
+/**
+ * Each time an exercise was trained, newest first, with only the sets that were ticked.
+ * Lighter weeks and easy days say nothing about strength, so targets are set without them.
+ */
 export function getHistory(sessions, exerciseId, unit, { includeLighter = true } = {}) {
   return getFinishedSessions(sessions)
-    .filter((session) => includeLighter || !session.deload)
+    .filter((session) => includeLighter || !(session.deload || session.easy))
     .flatMap((session) =>
       session.ex
         .filter((entry) => entry.id === exerciseId)
@@ -111,14 +118,15 @@ function unloadedTarget({ exercise, sets, history, reps, was }) {
 
 /**
  * What to do next on one exercise, and why.
+ * @param {null|'week'|'day'} ease Take a set and some weight off, for a lighter week or a tired day.
  * @returns {{ sets: number, w: number|null, r: number, why: string }}
  */
-export function getNextTarget(profile, sessions, slot, isLighter = false, now = Date.now()) {
+export function getNextTarget(profile, sessions, slot, ease = null, now = Date.now()) {
   const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
   const { unit } = profile;
   const [low] = exercise.reps;
   const history = getHistory(sessions, exercise.id, unit, { includeLighter: false });
-  const sets = isLighter ? Math.max(1, slot.sets - 1) : slot.sets;
+  const sets = ease ? Math.max(1, slot.sets - 1) : slot.sets;
   const last = history[0];
   if (!last) return firstTarget(exercise, sets, profile);
 
@@ -129,8 +137,8 @@ export function getNextTarget(profile, sessions, slot, isLighter = false, now = 
     ? `Last time ${weight} ${unit} for ${reps.join(', ')}.`
     : `Last time ${reps.join(', ')} ${exercise.timed ? 'seconds' : 'reps'}.`;
 
-  if (isLighter) {
-    return { sets, w: lighterWeight, r: low, why: 'Lighter week. Move well and leave feeling fresh.' };
+  if (ease) {
+    return { sets, w: lighterWeight, r: low, why: EASE_REASONS[ease] };
   }
   if (now - last.start > LONG_BREAK_MS) {
     return { sets, w: lighterWeight, r: low, why: `${was} That was over three weeks ago, so ease back in.` };

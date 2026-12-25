@@ -32,6 +32,19 @@ The code is in [`src/domain/health.js`](../src/domain/health.js) and
 [`src/domain/targets.js`](../src/domain/targets.js), and the tests in
 [`tests/unit/health.test.js`](../tests/unit/health.test.js).
 
+## The daily check-in
+
+Before each workout people say how today is. These are common coaching practice, not medical limits.
+
+- **Sore joints:** no exercise marked as loading that joint heavily. People are told to skip anything that hurts, and
+  to see a doctor or physiotherapist for sharp pain, swelling, numbness, or pain that lasts over a week.
+- **Unwell:** no workout is offered.
+- **Short on time:** rests are cut, except with high blood pressure or heart disease.
+- **Feeling strong:** extra reps on one set, except for newcomers and those two conditions.
+
+The check-in never opens a workout that is waiting for a doctor. The code is in
+[`src/domain/check-in.js`](../src/domain/check-in.js).
+
 ## Sources
 
 - American Heart Association, resistance training and cardiovascular disease:

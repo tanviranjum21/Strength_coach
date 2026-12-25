@@ -198,6 +198,33 @@
 }
 
 /* Workout */
+/* Check-in */
+.check-in-bar {
+  position: sticky;
+  z-index: var(--layer-header);
+  bottom: var(--tab-bar);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-page);
+}
+
+.check-in-bar .cluster {
+  flex-wrap: nowrap;
+}
+
+.check-in-bar p {
+  margin: 0;
+  font: 700 var(--text-title) / 1.1 var(--font-display);
+}
+
+.check-in-bar .button {
+  flex: none;
+}
+
+.check-in__advice {
+  margin-block: var(--space-4) var(--space-5);
+}
+
 .workout-safety {
   margin-bottom: var(--space-5);
 }

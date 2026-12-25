@@ -1,5 +1,5 @@
 import { FakeSupabase } from './fake-supabase.js';
-import { completeSetup, expect, goTo, test } from './helpers.js';
+import { completeSetup, expect, goTo, test, startWorkout } from './helpers.js';
 
 const EMAIL = 'one@example.com';
 const PASSWORD = 'password1';
@@ -24,7 +24,7 @@ async function openDevice(browser, supabase) {
 
 async function logOneSet(page) {
   await completeSetup(page, { weight: '75' });
-  await page.click('[data-action="workout:start"]');
+  await startWorkout(page);
   await page.fill('#w-0-0', '40');
   await page.locator('[data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');

@@ -8,8 +8,8 @@ const CHEST_PRESS = 'cpress';
 const [LOW, HIGH] = EXERCISE_BY_ID[CHEST_PRESS].reps;
 const slot = { ex: CHEST_PRESS, sets: 3 };
 const three = (weight, reps) => [1, 2, 3].map(() => [weight, reps]);
-const next = (sessions, profile = createProfile(), isLighter = false) =>
-  getNextTarget(profile, byId(...sessions), slot, isLighter, NOW);
+const next = (sessions, profile = createProfile(), ease = null) =>
+  getNextTarget(profile, byId(...sessions), slot, ease, NOW);
 
 describe('getNextTarget', () => {
   it('leaves the weight open the first time', () => {
@@ -43,7 +43,7 @@ describe('getNextTarget', () => {
   });
 
   it('takes off a set and some weight in a lighter week', () => {
-    const { sets, w } = next([createSession(2, CHEST_PRESS, three(40, HIGH))], createProfile(), true);
+    const { sets, w } = next([createSession(2, CHEST_PRESS, three(40, HIGH))], createProfile(), 'week');
     assert.deepEqual([sets, w], [2, 35]);
   });
 

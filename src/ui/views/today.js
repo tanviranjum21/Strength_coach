@@ -1,5 +1,6 @@
 import { CARDIO_TYPES } from '../../content/options.js';
 import { QUOTES } from '../../content/quotes.js';
+import { estimateMinutes, getPace } from '../../domain/check-in.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
@@ -23,6 +24,7 @@ import {
 } from '../../services/selectors.js';
 import { remove, restore, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { exerciseRow } from '../components/exercise-row.js';
 import { progressBar, selectOptions } from '../components/fields.js';
 import { getDailyTip, holdNotice } from '../components/health.js';
 import { nameForm } from '../components/name-form.js';
@@ -34,18 +36,11 @@ import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
 
 const PROTEIN_STEPS = [10, 20, 30, 40];
-const SECONDS_PER_SET = 45;
-const WARM_UP_MINUTES = 8;
 
 /** A workout picked in place of the next one, until it is started. */
 let chosenWorkout = null;
 export const getChosenWorkout = () => chosenWorkout;
 export const clearChosenWorkout = () => (chosenWorkout = null);
-
-function estimateMinutes(slots) {
-  const seconds = slots.reduce((total, slot) => total + slot.sets * (slot.rest + SECONDS_PER_SET), 0);
-  return Math.round((seconds / 60 + WARM_UP_MINUTES) / 5) * 5;
-}
 
 function describeDay({ active, workout, didTrain, isLighter }) {
   if (active) {
@@ -53,7 +48,7 @@ function describeDay({ active, workout, didTrain, isLighter }) {
     return `${active.name} is in progress, ${ticked} sets ticked`;
   }
   if (didTrain) return `You are done for today. Rest up, and ${workout.name} is next.`;
-  const length = `${workout.slots.length} exercises, about ${estimateMinutes(workout.slots)} minutes`;
+  const length = `${workout.slots.length} exercises, about ${estimateMinutes(workout.slots, { pace: getPace(state.sessions) })} minutes`;
   return `Today is ${workout.name}: ${length}${isLighter ? '. Lighter week.' : ''}`;
 }
 
@@ -90,11 +85,6 @@ function quoteOfTheDay() {
   `;
 }
 
-function targetText(target, exercise, unit) {
-  const reps = `${target.sets} × ${target.r}${exercise.timed ? ' s' : ''}`;
-  return target.w == null ? reps : `${reps} at ${formatNumber(target.w)} ${unit}`;
-}
-
 const workoutPreview = ({ profile, week, index, workout, isLighter, title }) => html`
   <div>
     <div class="cluster cluster--apart">
@@ -109,14 +99,8 @@ const workoutPreview = ({ profile, week, index, workout, isLighter, title }) => 
     <ul class="list">
       ${workout.slots.map((slot) => {
         const exercise = EXERCISE_BY_ID[slot.ex];
-        const target = getNextTarget(profile, state.sessions, slot, isLighter);
-        return html`
-          <li class="exercise-row">
-            <h3>${exercise.name}</h3>
-            <span class="exercise-row__target">${targetText(target, exercise, profile.unit)}</span>
-            <p>${target.why}</p>
-          </li>
-        `;
+        const target = getNextTarget(profile, state.sessions, slot, isLighter ? 'week' : null);
+        return exerciseRow({ exercise, target, unit: profile.unit });
       })}
     </ul>
   </div>

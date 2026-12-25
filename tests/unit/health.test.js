@@ -56,7 +56,7 @@ describe('the plan for high blood pressure and heart disease', () => {
     const profile = createProfile({ health: ['bp'] });
     const sets = [1, 2, 3].map(() => [100, 20]);
     const session = createSession(2, 'legp', sets, { effort: 'easy' });
-    const target = getNextTarget(profile, byId(session), { ex: 'legp', sets: 3 }, false, NOW);
+    const target = getNextTarget(profile, byId(session), { ex: 'legp', sets: 3 }, null, NOW);
     assert.equal(target.w, 105);
   });
 });

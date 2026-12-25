@@ -30,7 +30,7 @@ Each saved item is one row in `public.entries`:
 | Path                                             | Holds                                         |
 | ------------------------------------------------ | --------------------------------------------- |
 | `data/users/<user>/profile`                      | Goal, equipment, health answers, workout days |
-| `data/users/<user>/lists/sessions/<id>`          | One workout with its sets                     |
+| `data/users/<user>/lists/sessions/<id>`          | One workout with its sets and check-in        |
 | `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily protein           |
 
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
@@ -44,6 +44,12 @@ page, such as charts. `ui/router.js` picks the view from the address, for exampl
 Markup is written with the `html` tag from `ui/html.js`. It escapes every value, so a name like `<b>` is shown and
 never run. Buttons name what they do with `data-action="workout:start"`, and the view that owns the action
 registers it with `onActions()`. There is one click listener for the whole page.
+
+## From plan to today's workout
+
+`buildWeek()` makes the plan from the profile. `fitWorkout()` in `domain/check-in.js` fits one of its workouts to the
+answers of the daily check-in, and `getNextTarget()` sets the weight and reps. The plan itself never changes for one
+day. An easy day is stored with `easy: true`, so progression skips it.
 
 ## Common changes
 

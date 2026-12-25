@@ -1,9 +1,11 @@
 /** Logging a workout, set by set, and the summary afterwards. */
+import { PLACE_SUMMARY, SORE_NAMES, describeSlotChange } from '../../content/check-in.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
+import { SORE_JOINTS } from '../../domain/check-in.js';
 import { adaptExercise, getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import { platesPerSide, warmUpSets } from '../../domain/loads.js';
 import { getNextTarget, getPersonalBests } from '../../domain/progression.js';
-import { buildWeek, getNextWorkoutIndex, getSwapOptions, isLighterWeek } from '../../domain/schedule.js';
+import { buildWeek, getNextWorkoutIndex, getSwapOptions } from '../../domain/schedule.js';
 import {
   createId,
   getActiveSession,
@@ -11,6 +13,7 @@ import {
   getSessionsThisWeek,
   today,
 } from '../../services/selectors.js';
+import { clearCheckIn } from '../../services/check-in.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
 import { selectOptions } from '../components/fields.js';
@@ -18,6 +21,7 @@ import { workoutSafety } from '../components/health.js';
 import { onActions, onChanges, onInputs } from '../events.js';
 import {
   formatDay,
+  formatList,
   formatNumber,
   formatSets,
   formatWeekday,
@@ -28,7 +32,7 @@ import { $, html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
 import { allowSound, startRest, stopRest } from '../rest-timer.js';
-import { clearChosenWorkout, getChosenWorkout, todayView } from './today.js';
+import { clearChosenWorkout, todayView } from './today.js';
 
 const EFFORTS = { easy: 'Easy', right: 'Just right', hard: 'Very hard' };
 /** Only the first exercises need warm-up sets. */
@@ -46,13 +50,16 @@ export const stopEditing = () => (editingId = null);
 const getSession = () => (editingId ? state.sessions[editingId] : getActiveSession());
 const saveSession = (session) => save(`sessions/${session.id}`, session);
 
-function createEntry(slot, isLighter) {
-  const target = getNextTarget(getProfile(), state.sessions, slot, isLighter);
+const getEase = (session) => (session.deload ? 'week' : session.easy ? 'day' : null);
+
+function createEntry(slot, ease, note = null) {
+  const target = getNextTarget(getProfile(), state.sessions, slot, ease);
   return {
     id: slot.ex,
     key: slot.key,
+    today: Boolean(slot.insteadOf),
     rest: slot.rest,
-    why: target.why,
+    why: [note, target.why].filter(Boolean).join(' '),
     effort: null,
     sets: Array.from({ length: target.sets }, () => ({ w: target.w, r: target.r, done: false })),
   };
@@ -143,8 +150,15 @@ const effortPicker = (entry, index) => html`
   </div>
 `;
 
-function swapPicker(entry, exercise, index) {
-  const options = getSwapOptions(exercise.pattern, getProfile());
+/** The person with the equipment they have with them today. */
+function getProfileToday(session) {
+  const profile = getProfile();
+  return { ...profile, eq: session.checkIn?.place ?? profile.eq };
+}
+
+function swapPicker(session, exercise, index) {
+  const entry = session.ex[index];
+  const options = getSwapOptions(exercise.pattern, getProfileToday(session));
   if (options.length < 2 || entry.sets.some((set) => set.done)) return null;
   return html`
     <label class="field">
@@ -203,7 +217,7 @@ function exerciseCard(session, index) {
       <details>
         <summary>Form and swaps</summary>
         <p>${exercise.cue}</p>
-        ${swapPicker(entry, exercise, index)}
+        ${swapPicker(session, exercise, index)}
       </details>
     </article>
   `;
@@ -217,6 +231,13 @@ function redrawExercise(index) {
   $(`#exercise-${index} details`).open = wasOpen;
 }
 
+function describeToday({ checkIn }) {
+  const place = checkIn && checkIn.place !== checkIn.usual && PLACE_SUMMARY[checkIn.place];
+  const time = checkIn && checkIn.time !== 'full' && `${checkIn.time} minutes`;
+  const fitted = [time, place].filter(Boolean).join(' ');
+  return `${fitted && `Fitted to ${fitted}. `}Tick each set as you finish it, and the rest timer starts.`;
+}
+
 export const workoutView = {
   tab: 'today',
   render() {
@@ -225,13 +246,7 @@ export const workoutView = {
       <section class="hero">
         <div class="container section">
           <h1>${session.name}</h1>
-          <p class="lead">
-            ${
-              editingId
-                ? `Editing ${formatDay(session.date)}`
-                : 'Tick each set as you finish it. The rest timer starts by itself.'
-            }
-          </p>
+          <p class="lead">${editingId ? `Editing ${formatDay(session.date)}` : describeToday(session)}</p>
         </div>
       </section>
       <section class="container section">
@@ -259,6 +274,19 @@ ${session.note}</textarea>
   },
 };
 
+/** A closing word that fits the day they had. */
+function describeEffort({ checkIn, easy }) {
+  if (!checkIn) return null;
+  if (easy) return 'You were tired and trained anyway. Your usual weights are back next time.';
+  const joints = checkIn.sore.filter((area) => SORE_JOINTS.includes(area));
+  if (joints.length) {
+    return `Notice how your ${formatList(joints.map((joint) => SORE_NAMES[joint]))} feel tomorrow, and say so at your next check-in.`;
+  }
+  if (checkIn.time !== 'full')
+    return `You had ${checkIn.time} minutes and used them. Short workouts count in full.`;
+  return null;
+}
+
 function personalBestText(best, exercise, unit) {
   if (!best) return null;
   if (!exercise.load) return html`<p>Best set ${best.now}, up from ${best.before}</p>`;
@@ -273,6 +301,7 @@ export const summaryView = {
     const session = state.sessions[summaryId];
     if (!session) return todayView.render();
     const profile = getProfile();
+    const word = describeEffort(session);
     const bests = getPersonalBests(state.sessions, session);
     const sets = session.ex.flatMap((entry) => entry.sets.filter((set) => set.done));
     const volume = Math.round(sets.reduce((total, set) => total + (set.w || 0) * set.r, 0));
@@ -321,6 +350,7 @@ export const summaryView = {
         </div>
         <div>
           <h2>Before next time</h2>
+          ${word && html`<p class="lead">${word}</p>`}
           <p>
             Eat a meal with 25 to 40 g of protein in the next few hours. Give the same muscles about 48 hours
             before you train them hard again.
@@ -332,15 +362,14 @@ export const summaryView = {
   },
 };
 
-function startWorkout() {
+/** Opens today's version of a planned workout, made from the check-in. */
+export function startWorkout(index, plan, checkIn) {
   const profile = getProfile();
   if (getHoldReason(profile)) return navigate('today');
-  const index = (getChosenWorkout() ?? getNextWorkoutIndex(profile, state.sessions)) % profile.days;
-  const workout = buildWeek(profile)[index];
-  const isLighter = isLighterWeek(profile, state.sessions);
   const now = Date.now();
   editingId = null;
   clearChosenWorkout();
+  clearCheckIn();
   saveSession({
     id: createId(),
     date: today(),
@@ -348,12 +377,14 @@ function startWorkout() {
     last: now,
     day: index,
     days: profile.days,
-    name: workout.name,
+    name: plan.name,
     unit: profile.unit,
     status: 'active',
-    deload: isLighter,
+    deload: plan.isLighter,
+    easy: plan.ease === 'day',
+    checkIn: { ...checkIn, usual: profile.eq },
     note: '',
-    ex: workout.slots.map((slot) => createEntry(slot, isLighter)),
+    ex: plan.slots.map((slot) => createEntry(slot, plan.ease, describeSlotChange(slot, plan.pushOn))),
   });
   navigate('workout');
 }
@@ -403,7 +434,6 @@ function toggleSet(index, setIndex) {
 }
 
 onActions({
-  'workout:start': startWorkout,
   'workout:finish': finishWorkout,
   'workout:resume'() {
     editingId = null;
@@ -485,15 +515,19 @@ onChanges({
     const session = getSession();
     const profile = getProfile();
     const old = session.ex[dataset.index];
-    // A lighter week drops a set when the entry is made, so ask for one more.
-    const sets = old.sets.length + (session.deload ? 1 : 0);
-    session.ex[dataset.index] = createEntry(
-      { ex: value, key: old.key, rest: old.rest, sets },
-      session.deload,
-    );
+    const ease = getEase(session);
+    // Easing off drops a set when the entry is made, so ask for one more.
+    const sets = old.sets.length + (ease ? 1 : 0);
+    // A choice made for sore knees or a hotel room should not change the plan.
+    const isForToday = old.today || getProfileToday(session).eq !== profile.eq;
+    session.ex[dataset.index] = {
+      ...createEntry({ ex: value, key: old.key, rest: old.rest, sets }, ease),
+      today: isForToday,
+    };
     saveSession(session);
-    if (!editingId) save('profile', { ...profile, swaps: { ...profile.swaps, [old.key]: value } });
+    if (!editingId && !isForToday)
+      save('profile', { ...profile, swaps: { ...profile.swaps, [old.key]: value } });
     redrawExercise(dataset.index);
-    showToast('Swapped here and in your plan.');
+    showToast(isForToday ? 'Swapped for today.' : 'Swapped here and in your plan.');
   },
 });

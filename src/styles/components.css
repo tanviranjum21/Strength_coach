@@ -375,6 +375,11 @@ aside.panel + aside.panel {
   text-align: right;
 }
 
+.exercise-row .exercise-row__note {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
 .exercise-row p {
   grid-column: 1 / -1;
   margin: 0;

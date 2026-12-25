@@ -127,7 +127,7 @@ function getHeavierStep(profile, nextWorkout) {
     const exercise = EXERCISE_BY_ID[slot.ex];
     const [last] = getHistory(state.sessions, slot.ex, profile.unit, { includeLighter: false });
     if (!exercise.load || !last) continue;
-    const target = getNextTarget(profile, state.sessions, slot, isLighter);
+    const target = getNextTarget(profile, state.sessions, slot, isLighter ? 'week' : null);
     if (target.w > Math.max(...last.sets.map((set) => set.w || 0))) {
       return {
         title: `Go up to ${formatNumber(target.w)} ${profile.unit} on ${exercise.name}`,
