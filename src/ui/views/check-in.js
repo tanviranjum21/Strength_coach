@@ -231,7 +231,14 @@ onActions({
     const swaps = Object.fromEntries(
       Object.entries(profile.swaps || {}).filter(([, id]) => !EXERCISE_BY_ID[id]?.stresses?.includes(joint)),
     );
-    save('profile', { ...profile, swaps, sore: [...(profile.sore || []), joint] });
+    const added = Object.fromEntries(
+      Object.entries(profile.edits?.added ?? {}).map(([day, ids]) => [
+        day,
+        ids.filter((id) => !EXERCISE_BY_ID[id]?.stresses?.includes(joint)),
+      ]),
+    );
+    const edits = profile.edits && { ...profile.edits, added };
+    save('profile', { ...profile, swaps, edits, sore: [...(profile.sore || []), joint] });
     redrawResult();
     showToast(`Your plan now protects your ${SORE_NAMES[joint]}. Undo it any time in Change my setup.`);
   },

@@ -67,6 +67,13 @@ test('sends somebody who is ill to rest', async ({ page }) => {
 test('offers to protect a joint that keeps getting sore', async ({ page }) => {
   await page.goto('/');
   await completeSetup(page);
+  await goTo(page, 'exercises');
+  await page.fill('#library-text', 'bent-over row');
+  await page.locator('.library__item').first().click();
+  await page.getByRole('button', { name: 'Add to workout' }).click();
+  expect(Object.values((await getSaved(page)).profile.edits.added)).toEqual([['bbrow']]);
+  // Clears the message about the added exercise, which would cover the buttons for a while.
+  await page.reload();
   for (let i = 0; i < 2; i++) {
     await goTo(page, 'today');
     await openCheckIn(page);
@@ -82,7 +89,9 @@ test('offers to protect a joint that keeps getting sore', async ({ page }) => {
   await choose(page, 'sore', 'back');
   await page.click('[data-action="check-in:protect"]');
   await expect(page.locator('#toast')).toContainText('protects your lower back');
-  expect((await getSaved(page)).profile.sore).toEqual(['back']);
+  const { profile } = await getSaved(page);
+  expect(profile.sore).toEqual(['back']);
+  expect(Object.values(profile.edits.added).flat()).toEqual([]);
 });
 
 test('cannot be used to train while on hold', async ({ page }) => {

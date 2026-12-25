@@ -5,13 +5,14 @@ import { MOVEMENTS } from '../../src/content/movements.js';
 import { HABITS } from '../../src/content/habits.js';
 import { MILESTONE_KINDS, compareWeight } from '../../src/content/milestones.js';
 import { STYLES } from '../../src/content/plan-options.js';
-import { estimateMinutes } from '../../src/domain/check-in.js';
+import { estimateMinutes, fitWorkout } from '../../src/domain/check-in.js';
 import { EXERCISES, EXERCISE_BY_ID } from '../../src/domain/exercises.js';
 import { getDailyHabits } from '../../src/domain/habits.js';
 import { adaptExercise } from '../../src/domain/health.js';
 import { MILESTONES, getMilestones } from '../../src/domain/milestones.js';
 import { buildWeek, getNextWorkoutIndex } from '../../src/domain/schedule.js';
 import { getStyle, getStyles } from '../../src/domain/splits.js';
+import { getNextTarget } from '../../src/domain/progression.js';
 import { createProfile } from './helpers.js';
 
 const EVERY_STYLE = [2, 3, 4, 5].flatMap((days) => getStyles(days).map((style) => ({ days, style })));
@@ -92,6 +93,36 @@ describe('shaping a plan', () => {
     const session = { status: 'done', days: 3, day: 0, start: 1, date: '2026-01-01', ex: [] };
     assert.equal(getNextWorkoutIndex(createProfile({ days: 3 }), { a: session }), 1);
     assert.equal(getNextWorkoutIndex(createProfile({ days: 3, style: 'ppl' }), { a: session }), 0);
+  });
+});
+
+describe('a shaped plan on an unusual day', () => {
+  it('never offers one exercise twice in a workout', () => {
+    for (const shape of EVERY_STYLE) {
+      const profile = createProfile(shape);
+      for (const workout of buildWeek(profile)) {
+        for (const place of ['g', 'd', 'b']) {
+          for (const sore of [[], ['knee'], ['back', 'shoulder']]) {
+            const checkIn = { time: 'full', place, sore, feel: 'ok' };
+            const { slots } = fitWorkout({ workout, profile, sessions: {}, checkIn });
+            const label = `${shape.style} ${workout.name} ${place} ${sore}`;
+            assert.ok(slots.length > 0, label);
+            assert.equal(new Set(slots.map(({ ex }) => ex)).size, slots.length, label);
+          }
+        }
+      }
+    }
+  });
+
+  it('takes weight off when somebody moves to more reps', () => {
+    const start = Date.now() - 86_400_000;
+    const sets = [1, 2, 3].map(() => ({ w: 100, r: 6, done: true }));
+    const session = { id: 'a', date: '2026-01-01', start, status: 'done', unit: 'kg', days: 3, day: 0 };
+    const sessions = { a: { ...session, ex: [{ id: 'bsq', sets }] } };
+    const slot = { ex: 'bsq', sets: 3 };
+    const target = getNextTarget(createProfile({ reps: 'light' }), sessions, slot);
+    assert.deepEqual([target.w, target.r], [80, 10]);
+    assert.equal(getNextTarget(createProfile(), sessions, slot).w, 100);
   });
 });
 

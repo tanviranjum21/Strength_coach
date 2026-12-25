@@ -54,7 +54,7 @@ const training = (report, profile) => html`
     <dl class="report__facts">
       ${row('Strength workouts', describeWorkouts(report, profile))}
       ${row('Kind of lifting', needsGentlePlan(profile) ? 'Lighter weights, 10 to 15 reps or more, long rests, no long holds' : 'Moderate weights, mostly 6 to 15 reps, stopping a few reps early')}
-      ${row('Cardio', `${Math.round(report.cardioPerWeek)} minutes a week logged (goal now: ${getCardioGoal(profile)})`)}
+      ${row('Cardio', `${Math.round(report.cardioPerWeek)} minutes a week logged, with hard minutes counted twice (goal now: ${getCardioGoal(profile)})`)}
       ${report.weight && row('Body weight', describeWeight(report.weight))}
       ${
         report.gains.length > 0 &&

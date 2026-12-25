@@ -170,7 +170,10 @@ function getProfileToday(session) {
 
 function swapPicker(session, exercise, index) {
   const entry = session.ex[index];
-  const options = getSwapOptions(exercise.pattern, getProfileToday(session));
+  const isElsewhere = ({ id }) => session.ex.some((other) => other !== entry && other.id === id);
+  const options = getSwapOptions(exercise.pattern, getProfileToday(session)).filter(
+    (option) => !isElsewhere(option),
+  );
   if (options.length < 2 || entry.sets.some((set) => set.done)) return null;
   return html`
     <label class="field">

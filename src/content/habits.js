@@ -7,6 +7,14 @@ export const HABITS = {
   sleep: { name: 'Sleep', unit: 'h', hint: 'Most adults need 7 to 9 hours.' },
 };
 
+/** For everybody, including people waiting for their GP or on a gentle plan. */
+export const GENTLE_MOVE_IDEAS = [
+  'A ten-minute walk after a meal is a good start.',
+  'Walk at a pace where you can still talk.',
+  'Get off the bus one stop early, if you feel well.',
+  'Light gardening counts.',
+];
+
 /** Free ways to get moving in the UK, one a day. */
 export const MOVE_IDEAS = [
   'NHS Couch to 5K takes a complete beginner to running 5K in nine weeks, and it is free.',

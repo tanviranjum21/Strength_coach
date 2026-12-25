@@ -80,6 +80,23 @@ function loadedTarget({ exercise, sets, profile, history, weight, reps, was }) {
     };
   }
 
+  if (lowest < low && profile.reps === 'light' && !needsGentlePlan(profile)) {
+    // The weight comes from a time of fewer reps, so work out one that suits the new range.
+    const lighter = roundLoad(
+      (getBestScore(history[0], exercise) / (1 + low / 30)) * EASE_BACK,
+      exercise,
+      unit,
+    );
+    if (lighter < weight) {
+      return {
+        sets,
+        w: lighter,
+        r: low,
+        why: `${was} Less weight today, so you can do ${low} reps or more.`,
+      };
+    }
+  }
+
   if (lowest < low) {
     const previous = history[1];
     const missedTwice =

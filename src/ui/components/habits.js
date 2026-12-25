@@ -1,9 +1,9 @@
 /** Today's habits as five weight plates. Each fills up as it is logged. */
 import { formatNumber } from '../../content/format.js';
-import { HABITS, MOVE_IDEAS } from '../../content/habits.js';
+import { GENTLE_MOVE_IDEAS, HABITS, MOVE_IDEAS } from '../../content/habits.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { HABIT_LIMITS, getDailyHabits } from '../../domain/habits.js';
-import { hasCondition } from '../../domain/health.js';
+import { getHoldReason, hasCondition, needsGentlePlan } from '../../domain/health.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { getProfile, getProteinTarget, today } from '../../services/selectors.js';
 import { save, state } from '../../services/store.js';
@@ -103,7 +103,11 @@ const CONTROLS = {
 };
 
 function getHint(key, profile) {
-  if (key === 'move') return MOVE_IDEAS[Math.round(parseDateKey(today()) / DAY_MS) % MOVE_IDEAS.length];
+  if (key === 'move') {
+    const isGentle = needsGentlePlan(profile) || getHoldReason(profile);
+    const ideas = isGentle ? GENTLE_MOVE_IDEAS : MOVE_IDEAS;
+    return ideas[Math.round(parseDateKey(today()) / DAY_MS) % ideas.length];
+  }
   // Some people with heart trouble are told to drink less, not more.
   if (key === 'drinks' && hasCondition(profile, 'heart')) {
     return 'If you have been told to limit fluids, follow that and leave this one out.';

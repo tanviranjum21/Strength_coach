@@ -104,7 +104,7 @@ export function getRecurringSoreness(profile, sessions, sore, today = toDateKey(
 }
 
 /** Keeps the planned exercise unless it is out of reach or hard on something sore. */
-function fitExercise(slot, { profile, sessions, checkIn }) {
+function fitExercise(slot, { profile, sessions, checkIn }, used) {
   const planned = EXERCISE_BY_ID[slot.ex];
   const isInReach = (exercise) => AVAILABLE[checkIn.place].includes(exercise.equipment);
   const getSoreJoint = (exercise) => checkIn.sore.find((joint) => exercise.stresses?.includes(joint));
@@ -112,7 +112,9 @@ function fitExercise(slot, { profile, sessions, checkIn }) {
   if (!reason) return slot;
 
   const todaysProfile = { ...profile, eq: checkIn.place, sore: [...(profile.sore || []), ...checkIn.sore] };
-  const options = getCandidates(slot.pat, todaysProfile).filter((exercise) => !getSoreJoint(exercise));
+  const options = getCandidates(slot.pat, todaysProfile).filter(
+    (exercise) => !getSoreJoint(exercise) && !used.has(exercise.id),
+  );
   // One they have done before already has a target.
   const isKnown = (exercise) => getHistory(sessions, exercise.id, profile.unit).length > 0;
   const choice = options.find(isKnown) ?? options[0];
@@ -213,7 +215,13 @@ export function fitWorkout({
   const ease = isLighter ? 'week' : isEasyDay ? 'day' : null;
   const eased = (slot) => (ease ? { ...slot, sets: Math.max(1, slot.sets - 1) } : slot);
 
-  const possible = workout.slots.map((slot) => fitExercise(slot, context)).filter(Boolean);
+  // Some weeks ask for a movement twice in a day, and each time should be another exercise.
+  const used = new Set(workout.slots.map(({ ex }) => ex));
+  const possible = workout.slots.flatMap((slot) => {
+    const fitted = fitExercise(slot, context, used);
+    if (fitted) used.add(fitted.ex);
+    return fitted ?? [];
+  });
   const ready = possible.map((slot) => fitSoreMuscles(eased(slot), checkIn.sore));
   const chosen = fitTime(ready, context);
   const wasCut = chosen !== ready;

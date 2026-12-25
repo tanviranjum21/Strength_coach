@@ -69,9 +69,10 @@ function setStepper(slot, exercise, profile) {
   `;
 }
 
-function planSlot(slot, profile, canRemove) {
+function planSlot(slot, profile, slots) {
+  const isElsewhere = ({ id }) => slots.some((other) => other !== slot && other.ex === id);
   const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
-  const options = getSwapOptions(slot.pat, profile);
+  const options = getSwapOptions(slot.pat, profile).filter((option) => !isElsewhere(option));
   return html`
     <li class="plan-slot">
       ${guideButton(exercise.id)}
@@ -98,7 +99,7 @@ function planSlot(slot, profile, canRemove) {
           `
         }
         ${
-          canRemove &&
+          slots.length > 1 &&
           html`
             <button
               type="button"
@@ -132,7 +133,7 @@ function workoutEditor(profile) {
       })}
       <p class="plan-length">About ${estimateMinutes(slots)} minutes, ${slots.length} exercises.</p>
       <ul class="plan-slots" aria-label="${name}">
-        ${slots.map((slot) => planSlot(slot, profile, slots.length > 1))}
+        ${slots.map((slot) => planSlot(slot, profile, slots))}
       </ul>
       <div class="cluster">
         <a class="button button--primary" href="#exercises">Add an exercise</a>

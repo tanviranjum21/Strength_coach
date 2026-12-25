@@ -73,3 +73,25 @@ test('a demo plays, pauses and can be dragged', async ({ page }) => {
   await expect(demo.getByRole('button')).toHaveText('Play');
   await expect(demo.locator('.is-now')).toHaveText(await demo.locator('li').nth(1).innerText());
 });
+
+test('a swap goes away with the exercise it was made for', async ({ page }) => {
+  await openPlan(page);
+  const add = async () => {
+    await goTo(page, 'exercises');
+    await page.fill('#library-text', 'hack');
+    await page.locator('.library__item').click();
+    await page.getByRole('button', { name: 'Add to workout' }).click();
+    await goTo(page, 'plan');
+  };
+  const added = page.locator('.plan-slot').last();
+  await add();
+  await added.locator('select').selectOption('sumo');
+  await expect(added).toContainText('Dumbbell sumo squat');
+  await added.getByRole('button', { name: /^Remove/ }).click();
+  await add();
+  await expect(added.locator('h3')).toHaveText('Hack squat machine');
+  const inUse = await page.locator('.plan-slots').last().locator('h3').allInnerTexts();
+  const offered = (await added.locator('option').allInnerTexts()).map((name) => name.trim());
+  expect(offered.length).toBeGreaterThan(1);
+  expect(offered.filter((name) => inUse.includes(name))).toEqual(['Hack squat machine']);
+});

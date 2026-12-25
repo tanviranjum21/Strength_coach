@@ -202,3 +202,16 @@ test('daily habits share one log and fill their plates', async ({ page }) => {
   await page.locator('#cardio .button').click();
   await expect(page.locator('#habit-move')).toHaveAccessibleName('Move: 30 of 22 min');
 });
+
+test('never suggests hard effort to somebody on a gentle plan', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page, { health: ['bp'], answers: { sym: 'no', bp: 'ok' } });
+  for (let day = 1; day <= 7; day++) {
+    await page.clock.setFixedTime(new Date(2027, 0, day, 12));
+    await goTo(page, 'plan');
+    await expect(page.locator('.plan-slot').first()).toBeVisible();
+    await goTo(page, 'today');
+    await page.locator('[data-action="habit:choose"][data-value="move"]').click();
+    await expect(page.locator('#habit-panel')).not.toContainText(/hard|parkrun|5K|five-a-side/i);
+  }
+});

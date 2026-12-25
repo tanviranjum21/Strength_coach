@@ -187,7 +187,15 @@ const STEPS = [
     hint: 'We leave out exercises that load it heavily. Skip this if nothing hurts.',
     fields: ({ sore }) => choices('sore', toOptions(SORE_AREAS), sore, { type: 'checkbox', large: true }),
   },
-  { id: 'you', title: 'About you', fields: personFields },
+  {
+    id: 'you',
+    title: 'About you',
+    fields: personFields,
+    getError: ({ weight, pounds, body }) =>
+      (weight?.trim() || pounds?.trim()) && !readBodyWeight({ weight, pounds }, body)
+        ? 'That weight does not look right. Check it, or leave it empty.'
+        : '',
+  },
 ];
 
 const LAST_STEP = STEPS.length - 1;
@@ -360,7 +368,10 @@ onInputs({
         if (other !== input && (input.value === 'none' || other.value === 'none')) other.checked = false;
       }
     }
-    setDraft('setup', readForm());
+    const answers = readForm();
+    // A number typed in kilograms means nothing in stones.
+    if (input.name === 'body') Object.assign(answers, { weight: '', pounds: '' });
+    setDraft('setup', answers);
     // Conditions change which questions and days are offered, and stones need a second box.
     if (['health', 'body'].includes(input.name)) renderInPlace(input.id);
   },

@@ -15,14 +15,15 @@ const FEWEST_SETS = 2;
 const HEAVY_EXTRA_REST = 30;
 export const SET_LIMITS = { fewest: 1, most: 6, mostWhenGentle: 3 };
 
-const EXERCISES_BY_PATTERN = Map.groupBy(EXERCISES, ({ pattern }) => pattern);
+const EXERCISES_BY_PATTERN = {};
+for (const exercise of EXERCISES) (EXERCISES_BY_PATTERN[exercise.pattern] ??= []).push(exercise);
 
 export const isUsable = (exercise, profile) =>
   AVAILABLE[profile.eq].includes(exercise.equipment) && isAllowed(exercise, profile);
 
 /** Every exercise a slot may be swapped to, including harder ones. */
 export const getSwapOptions = (pattern, profile) =>
-  EXERCISES_BY_PATTERN.get(pattern).filter((exercise) => isUsable(exercise, profile));
+  EXERCISES_BY_PATTERN[pattern].filter((exercise) => isUsable(exercise, profile));
 
 /** Exercises the plan may choose by itself: kind to sore joints and suited to experience. */
 export function getCandidates(pattern, profile) {

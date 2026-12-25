@@ -39,8 +39,9 @@ export function removeFromPlan(dayIndex, key) {
   const addedId = key.split(':+')[1];
   if (!addedId) return changeEdits({ off: [...off, key] });
   const { [key]: _sets, ...otherSets } = sets;
+  const { [key]: _swap, ...swaps } = getProfile().swaps ?? {};
   const left = (added[dayIndex] ?? []).filter((id) => id !== addedId);
-  return changeEdits({ added: { ...added, [dayIndex]: left }, sets: otherSets });
+  return change({ swaps, edits: { ...getEdits(), added: { ...added, [dayIndex]: left }, sets: otherSets } });
 }
 
 /** @returns {(() => void)|null} Undo, or null when that workout already has it. */

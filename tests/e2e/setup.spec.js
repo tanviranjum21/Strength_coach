@@ -102,3 +102,25 @@ for (const width of [360, 760, 1280]) {
     }
   });
 }
+
+test('an impossible body weight is questioned, and stones are saved as pounds', async ({ page }) => {
+  await page.goto('/');
+  await goTo(page, 'setup');
+  const next = page.locator('[data-form=setup] .button--primary');
+  await next.click();
+  await choose(page, 'health', 'none');
+  await next.click();
+  await choose(page, 'sym', 'no');
+  for (let i = 0; i < 4; i++) await next.click();
+  await page.fill('#setup-weight', '70');
+  await choose(page, 'body', 'st');
+  await expect(page.locator('#setup-weight')).toHaveValue('');
+  await page.fill('#setup-weight', '70');
+  await next.click();
+  await expect(page.locator('#error-you')).toContainText('does not look right');
+  await page.fill('#setup-weight', '11');
+  await page.fill('#setup-weight-lb', '6');
+  await next.click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
+  expect(Object.values((await getSaved(page)).weights)[0]).toMatchObject({ w: 160, unit: 'lb' });
+});
