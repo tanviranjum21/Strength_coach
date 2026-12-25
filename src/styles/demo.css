@@ -1,0 +1,168 @@
+/* The moving figure that shows how an exercise is done. */
+.stage {
+  display: block;
+  width: 100%;
+  background: var(--color-surface);
+}
+
+.stage__floor {
+  stroke: var(--color-line-strong);
+  stroke-width: 2;
+}
+
+.body {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.body--torso {
+  stroke-width: 15;
+}
+
+.body--trunk {
+  fill: var(--color-ink);
+  stroke-width: 7;
+}
+
+.body--arm {
+  stroke-width: 7;
+}
+
+.body--far {
+  stroke: var(--color-line-strong);
+}
+
+/* A thin gap, so an arm in front of the body can be told apart from it. */
+.body--near-arm {
+  paint-order: stroke;
+  filter: drop-shadow(0 0 0.8px var(--color-surface)) drop-shadow(0 0 0.8px var(--color-surface));
+}
+
+.body__head {
+  fill: var(--color-ink);
+}
+
+.muscle {
+  fill: none;
+  stroke: var(--color-muscle);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+
+.muscle--arm {
+  stroke-width: 5;
+}
+
+.muscle--second {
+  stroke: var(--color-accent);
+  stroke-width: 4.5;
+}
+
+.kit__plate {
+  fill: var(--color-kit);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.kit__weight {
+  fill: var(--color-kit);
+}
+
+.kit__hub {
+  fill: var(--color-line-strong);
+}
+
+.kit__box {
+  fill: var(--color-line);
+}
+
+.kit__pad {
+  fill: var(--color-line-strong);
+}
+
+:is(.kit__bar, .kit__frame, .kit__pad-line, .kit__cable) {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.kit__pad-line {
+  stroke-width: 6;
+}
+
+.kit__cable {
+  stroke-width: 1.75;
+}
+
+/* The player around the figure */
+.demo {
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.demo__controls {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.demo__controls .button {
+  min-width: 6.25rem;
+}
+
+.demo__controls input {
+  accent-color: var(--color-primary);
+}
+
+.demo figcaption {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.demo__steps {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.demo__steps li {
+  padding: var(--space-1) var(--space-3);
+  border-left: 4px solid var(--color-line);
+  color: var(--color-muted);
+}
+
+.demo__steps .is-now {
+  border-color: var(--color-primary);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.demo__muscles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small);
+}
+
+.muscle-key {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.muscle-key::before {
+  width: 1.25rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--color-muscle);
+  content: '';
+}
+
+.muscle-key--second::before {
+  background: var(--color-accent);
+}

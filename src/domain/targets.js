@@ -39,6 +39,9 @@ export function getProteinGoal(profile, latestWeight) {
   return Math.round((convertWeight(latestWeight.w, latestWeight.unit, 'kg') * perKilo) / 5) * 5;
 }
 
+/** UK guidelines count a minute of hard effort as two easier ones. */
+export const countCardioMinutes = ({ min, hard }) => min * (hard ? 2 : 1);
+
 /** Weekly sets per muscle to aim for. */
 export const getSetGoal = (profile) => (needsGentlePlan(profile) ? 4 : SETS_PER_MUSCLE[profile.level]);
 

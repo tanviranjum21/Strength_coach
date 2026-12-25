@@ -31,7 +31,7 @@ Each saved item is one row in `public.entries`:
 | ------------------------------------------------ | --------------------------------------------- |
 | `data/users/<user>/profile`                      | Goal, equipment, health answers, workout days |
 | `data/users/<user>/lists/sessions/<id>`          | One workout with its sets and check-in        |
-| `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily protein           |
+| `data/users/<user>/lists/{cardio,weights,days}/` | Cardio, weigh-ins and daily habits            |
 | `data/users/<user>/lists/readings/<id>`          | One blood pressure or blood sugar reading     |
 
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
@@ -52,11 +52,15 @@ registers it with `onActions()`. There is one click listener for the whole page.
 answers of the daily check-in, and `getNextTarget()` sets the weight and reps. The plan itself never changes for one
 day. An easy day is stored with `easy: true`, so progression skips it.
 
+The week starts from a split in `domain/splits.js`. Swaps, set counts, removed and added exercises are stored in the
+profile (`swaps`, `edits`) and applied on top by `buildWeek()`, so the plan can always go back to how it was made.
+
 ## Common changes
 
 **Add a screen.** Create `ui/views/<name>.js` that exports a view, and register it in `main.js`.
 
-**Add an exercise.** Add an entry to `domain/exercises.js`. The plan uses it wherever its movement pattern and
+**Add an exercise.** Add an entry to `domain/exercises.js`, two poses to `content/movements.js` and three mistakes to
+`content/mistakes.js`. A test fails when one is missing. Mark it `optional` to offer it without changing any plan. The plan uses it wherever its movement pattern and
 equipment fit. Never change an existing `id`.
 
 **Add a health condition.** Add its words to `content/conditions.js`, an icon with the same key to

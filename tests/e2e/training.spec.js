@@ -76,7 +76,7 @@ test('swapping an exercise changes the workout and the plan', async ({ page }) =
   await page.goto('/');
   await completeSetup(page);
   await startWorkout(page);
-  await page.locator('#exercise-1 summary').click();
+  await page.click('#rail-1');
   const [name] = await page.selectOption('#swap-1', { index: 1 });
   const { profile: saved, sessions } = await getSaved(page);
   expect(Object.values(saved.swaps)).toEqual([name]);
@@ -87,8 +87,9 @@ test('protein, cardio and weight can be logged and undone', async ({ page }) => 
   await page.goto('/');
   await completeSetup(page, { weight: '70' });
   await goTo(page, 'today');
-  await page.click('[data-action="today:protein"][data-value="30"]');
-  await expect(page.locator('#protein')).toContainText('30 g');
+  await page.click('#habit-protein');
+  await page.click('#habit-protein-30');
+  await expect(page.locator('#habit-panel')).toContainText('30 of 110 g today');
   await page.fill('#cardio-minutes', '20');
   await page.locator('#cardio button').click();
   await expect(page.getByText('20 min', { exact: true })).toBeVisible();
@@ -128,4 +129,76 @@ test('workout days drive the streak', async ({ page }) => {
   await page.locator('[data-form=reminders] .button--primary').click();
   await expect(page.locator('.streak')).toContainText('07:30');
   await expect(page.locator('.streak .figure')).toHaveText('12');
+});
+
+test('a ticked set is only undone on purpose', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page);
+  await startWorkout(page);
+  await page.fill('#w-0-0', '40');
+  const tick = page.locator('.exercise-card .set-row__tick').first();
+  const dialog = page.locator('#dialog');
+  await tick.click();
+  await expect(page.locator('#rest')).toBeVisible();
+
+  await tick.click();
+  await expect(dialog).toContainText('Set 1 is already done');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(tick).toHaveAttribute('aria-pressed', 'true');
+
+  await tick.click();
+  await dialog.getByText('I have not finished the reps').click();
+  await expect(tick).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#r-0-0')).toBeFocused();
+  await expect(page.locator('#rest')).toBeHidden();
+
+  await tick.click();
+  await tick.click();
+  await dialog.getByText('I ticked it by mistake').click();
+  await expect(tick).toHaveAttribute('aria-pressed', 'false');
+  await expect(tick).toBeFocused();
+  await expect(page.locator('#w-0-0')).toHaveValue('40');
+});
+
+test('finishing an exercise loads a plate and leads to the next one', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page);
+  await startWorkout(page);
+  await expect(page.locator('.mistakes li')).toHaveCount(3);
+  await page.fill('#w-0-0', '40');
+  const ticks = page.locator('.exercise-card .set-row__tick');
+  for (let i = 0; i < (await ticks.count()); i++) await ticks.nth(i).click();
+  await expect(page.locator('#workout-bar svg')).toHaveAccessibleName('Barbell with 1 of 5 plates loaded');
+  await page
+    .locator('.exercise-card')
+    .getByRole('button', { name: /^Next:/ })
+    .click();
+  await expect(page.locator('#exercise-1')).toBeVisible();
+  await expect(page.locator('#rail-1')).toHaveAttribute('aria-current', 'step');
+  await page.reload();
+  await expect(page.locator('#exercise-1')).toBeVisible();
+});
+
+test('a new best is called out as it happens', async ({ page }) => {
+  await openWithLog(page, { profile: { ...profile, name: 'Mia' }, build: buildMonth });
+  await startWorkout(page);
+  await page.fill('.set-row input', '150');
+  await page.locator('.set-row__tick').first().click();
+  await expect(page.locator('.new-best')).toContainText('New personal best: 150 kg');
+});
+
+test('daily habits share one log and fill their plates', async ({ page }) => {
+  await openWithLog(page, { profile: { ...profile, name: 'Mia' }, build: buildMonth });
+  await page.click('#habit-veg');
+  for (let i = 0; i < 5; i++) await page.click('#habit-veg-1');
+  await expect(page.locator('#habit-veg')).toHaveClass(/is-done/);
+  await page.click('#habit-sleep');
+  await page.click('#habit-sleep-8');
+  const [day] = Object.values((await getSaved(page)).days);
+  expect(day).toMatchObject({ veg: 5, sleep: 8 });
+  await page.fill('#cardio-minutes', '15');
+  await page.check('#cardio-hard');
+  await page.locator('#cardio .button').click();
+  await expect(page.locator('#habit-move')).toHaveAccessibleName('Move: 30 of 22 min');
 });

@@ -14,6 +14,7 @@
  * @property {string[]} [stresses] Joints it loads heavily.
  * @property {boolean} [advanced] Kept from newcomers when there is another option.
  * @property {boolean} [timed] Measured in seconds.
+ * @property {boolean} [optional] Offered as a choice, and never picked by the plan unless nothing else suits.
  */
 
 /** @type {Exercise[]} */
@@ -75,6 +76,42 @@ export const EXERCISES = [
     muscles: ['Quads', 'Glutes'],
     cue: 'Sit back to the chair, touch lightly, and stand. Use a height that does not hurt.',
   },
+  {
+    id: 'hack',
+    name: 'Hack squat machine',
+    pattern: 'squat',
+    equipment: 'g',
+    reps: [8, 12],
+    load: 'lower',
+    muscles: ['Quads', 'Glutes'],
+    cue: 'Keep your back flat on the pad and lower until your thighs are level.',
+    stresses: ['knee'],
+    optional: true,
+  },
+  {
+    id: 'sumo',
+    name: 'Dumbbell sumo squat',
+    pattern: 'squat',
+    equipment: 'd',
+    reps: [10, 15],
+    load: 'dumbbell',
+    muscles: ['Glutes', 'Quads'],
+    cue: 'Stand wide with toes turned out, and keep your knees over your toes.',
+    stresses: ['knee'],
+    optional: true,
+  },
+  {
+    id: 'lext',
+    name: 'Leg extension',
+    pattern: 'quad',
+    equipment: 'g',
+    reps: [10, 15],
+    load: 'lower',
+    muscles: ['Quads'],
+    cue: 'Straighten your knees fully, squeeze for a second, and lower slowly.',
+    stresses: ['knee'],
+    optional: true,
+  },
 
   // Horizontal push
   {
@@ -123,7 +160,7 @@ export const EXERCISES = [
   },
   {
     id: 'pushup',
-    name: 'Push-up',
+    name: 'Press-up',
     pattern: 'hpush',
     equipment: 'b',
     reps: [8, 20],
@@ -133,7 +170,7 @@ export const EXERCISES = [
   },
   {
     id: 'fpush',
-    name: 'Feet-raised push-up',
+    name: 'Feet-raised press-up',
     pattern: 'hpush',
     equipment: 'b',
     reps: [8, 20],
@@ -142,6 +179,17 @@ export const EXERCISES = [
     cue: 'Put your feet on a chair and lower until your nose nearly touches the floor.',
     stresses: ['shoulder'],
     advanced: true,
+  },
+  {
+    id: 'ipush',
+    name: 'Incline press-up',
+    pattern: 'hpush',
+    equipment: 'b',
+    reps: [8, 20],
+    load: null,
+    muscles: ['Chest', 'Triceps', 'Shoulders'],
+    cue: 'Hands on a sturdy bench or worktop. The higher it is, the easier it gets.',
+    optional: true,
   },
 
   // Vertical push
@@ -192,7 +240,7 @@ export const EXERCISES = [
   },
   {
     id: 'pike',
-    name: 'Pike push-up',
+    name: 'Pike press-up',
     pattern: 'vpush',
     equipment: 'b',
     reps: [6, 15],
@@ -203,13 +251,25 @@ export const EXERCISES = [
   },
   {
     id: 'cgpu',
-    name: 'Close-hands push-up',
+    name: 'Close-hands press-up',
     pattern: 'vpush',
     equipment: 'b',
     reps: [6, 15],
     load: null,
     muscles: ['Triceps', 'Chest'],
     cue: 'Hands under your shoulders and elbows close to your ribs.',
+  },
+  {
+    id: 'hkp',
+    name: 'Half-kneeling dumbbell press',
+    pattern: 'vpush',
+    equipment: 'd',
+    reps: [8, 12],
+    load: 'dumbbell',
+    muscles: ['Shoulders', 'Triceps'],
+    cue: 'Squeeze the glute of your back leg and press without leaning. Reps are per side.',
+    stresses: ['shoulder'],
+    optional: true,
   },
 
   // Horizontal pull
@@ -262,6 +322,20 @@ export const EXERCISES = [
     load: null,
     muscles: ['Back', 'Shoulders'],
     cue: 'Lie face down and lift your arms in a Y, then a T, with thumbs up. One Y and one T is a rep.',
+  },
+  {
+    id: 'bbrow',
+    name: 'Barbell bent-over row',
+    pattern: 'hpull',
+    equipment: 'g',
+    reps: [6, 10],
+    load: 'upper',
+    muscles: ['Back', 'Biceps'],
+    cue: 'Hinge until your back is almost level, and pull to your lower ribs without standing up.',
+    barbell: true,
+    stresses: ['back'],
+    advanced: true,
+    optional: true,
   },
 
   // Vertical pull
@@ -330,6 +404,29 @@ export const EXERCISES = [
     muscles: ['Back', 'Shoulders'],
     cue: 'Lie face down, hover your arms, and sweep from your hips to overhead and back.',
   },
+  {
+    id: 'apull',
+    name: 'Assisted pull-up machine',
+    pattern: 'vpull',
+    equipment: 'g',
+    reps: [6, 12],
+    load: null,
+    muscles: ['Back', 'Biceps'],
+    cue: 'Pull your elbows to your sides. When you reach 12, use less help from the machine.',
+    stresses: ['shoulder'],
+    optional: true,
+  },
+  {
+    id: 'slat',
+    name: 'Straight-arm pulldown',
+    pattern: 'vpull',
+    equipment: 'g',
+    reps: [10, 15],
+    load: 'upper',
+    muscles: ['Back', 'Core'],
+    cue: 'Keep a soft elbow and sweep the bar to your thighs using your back.',
+    optional: true,
+  },
 
   // Hinge
   {
@@ -385,6 +482,31 @@ export const EXERCISES = [
     load: null,
     muscles: ['Glutes', 'Hamstrings'],
     cue: 'Drive through your heel and keep your hips level. Reps are per side.',
+  },
+  {
+    id: 'dl',
+    name: 'Deadlift',
+    pattern: 'hinge',
+    equipment: 'g',
+    reps: [5, 8],
+    load: 'lower',
+    muscles: ['Glutes', 'Hamstrings', 'Back'],
+    cue: 'Bar over mid-foot, chest up, and push the floor away. Stand tall without leaning back.',
+    barbell: true,
+    stresses: ['back'],
+    advanced: true,
+    optional: true,
+  },
+  {
+    id: 'gbr',
+    name: 'Glute bridge',
+    pattern: 'hinge',
+    equipment: 'b',
+    reps: [12, 20],
+    load: null,
+    muscles: ['Glutes', 'Hamstrings'],
+    cue: 'Push through your heels and squeeze your glutes for a second at the top.',
+    optional: true,
   },
 
   // Lunge
@@ -443,6 +565,30 @@ export const EXERCISES = [
     muscles: ['Glutes'],
     cue: 'Keep your toes forward and lift from the side of your hip. Reps are per side.',
   },
+  {
+    id: 'stepup',
+    name: 'Dumbbell step-up',
+    pattern: 'lunge',
+    equipment: 'd',
+    reps: [8, 12],
+    load: 'dumbbell',
+    muscles: ['Quads', 'Glutes'],
+    cue: 'Put your whole foot on the step and stand up without pushing off the floor. Reps are per side.',
+    stresses: ['knee'],
+    optional: true,
+  },
+  {
+    id: 'bstep',
+    name: 'Step-up',
+    pattern: 'lunge',
+    equipment: 'b',
+    reps: [10, 20],
+    load: null,
+    muscles: ['Quads', 'Glutes'],
+    cue: 'A bottom stair is enough to start. Lower yourself slowly. Reps are per side.',
+    stresses: ['knee'],
+    optional: true,
+  },
 
   // Hamstring curl
   {
@@ -475,6 +621,17 @@ export const EXERCISES = [
     muscles: ['Hamstrings', 'Glutes'],
     cue: 'Lie on your back with heels on a towel, hips up, and slide your feet out and in.',
   },
+  {
+    id: 'slegc',
+    name: 'Seated leg curl',
+    pattern: 'ham',
+    equipment: 'g',
+    reps: [10, 15],
+    load: 'upper',
+    muscles: ['Hamstrings'],
+    cue: 'Hold the pad down on your thighs and pull your heels under the seat.',
+    optional: true,
+  },
 
   // Side delts
   {
@@ -496,6 +653,17 @@ export const EXERCISES = [
     load: null,
     muscles: ['Shoulders', 'Core'],
     cue: 'Wide feet, and tap each shoulder without letting your hips turn.',
+  },
+  {
+    id: 'clatr',
+    name: 'Cable side raise',
+    pattern: 'side',
+    equipment: 'g',
+    reps: [12, 20],
+    load: 'upper',
+    muscles: ['Shoulders'],
+    cue: 'Stand side-on to the cable and lift to shoulder height. Reps are per side.',
+    optional: true,
   },
 
   // Rear delts
@@ -561,6 +729,28 @@ export const EXERCISES = [
     muscles: ['Biceps'],
     cue: 'Loop a towel under one foot, curl against your own leg, and resist on the way down.',
   },
+  {
+    id: 'bcurl',
+    name: 'Barbell curl',
+    pattern: 'bi',
+    equipment: 'g',
+    reps: [8, 12],
+    load: 'upper',
+    muscles: ['Biceps'],
+    cue: 'Stand tall, keep your elbows still, and curl without swinging. An EZ bar is kinder to your wrists.',
+    optional: true,
+  },
+  {
+    id: 'ccurl',
+    name: 'Cable curl',
+    pattern: 'bi',
+    equipment: 'g',
+    reps: [10, 15],
+    load: 'upper',
+    muscles: ['Biceps'],
+    cue: 'Step back so the cable pulls all the way, and keep your elbows by your sides.',
+    optional: true,
+  },
 
   // Triceps
   {
@@ -606,13 +796,25 @@ export const EXERCISES = [
   },
   {
     id: 'kpu',
-    name: 'Kneeling close push-up',
+    name: 'Kneeling close press-up',
     pattern: 'tri',
     equipment: 'b',
     reps: [8, 20],
     load: null,
     muscles: ['Triceps', 'Chest'],
     cue: 'Knees down, hands narrow, elbows close.',
+  },
+  {
+    id: 'bdip',
+    name: 'Bench dip',
+    pattern: 'tri',
+    equipment: 'b',
+    reps: [8, 20],
+    load: null,
+    muscles: ['Triceps', 'Chest'],
+    cue: 'Keep your hips close to the bench and stop when your elbows reach 90 degrees. Bend your knees to make it easier.',
+    stresses: ['shoulder'],
+    optional: true,
   },
 
   // Calves
@@ -645,6 +847,17 @@ export const EXERCISES = [
     load: null,
     muscles: ['Calves'],
     cue: 'Stand on a step and hold a wall. Reps are per side.',
+  },
+  {
+    id: 'scalf',
+    name: 'Seated calf raise',
+    pattern: 'calf',
+    equipment: 'g',
+    reps: [12, 20],
+    load: 'lower',
+    muscles: ['Calves'],
+    cue: 'Lower to a full stretch, then lift as high as you can and pause.',
+    optional: true,
   },
 
   // Core
@@ -690,6 +903,30 @@ export const EXERCISES = [
     muscles: ['Core'],
     cue: 'Keep your body in one line. Hold each side for the full time.',
     timed: true,
+  },
+  {
+    id: 'bdog',
+    name: 'Bird dog',
+    pattern: 'core',
+    equipment: 'b',
+    reps: [8, 15],
+    load: null,
+    muscles: ['Core', 'Glutes'],
+    cue: 'On hands and knees, reach the opposite arm and leg without letting your back sag. Reps are per side.',
+    optional: true,
+  },
+  {
+    id: 'hkr',
+    name: 'Hanging knee raise',
+    pattern: 'core',
+    equipment: 'g',
+    reps: [8, 15],
+    load: null,
+    muscles: ['Core'],
+    cue: 'Tuck your hips up at the top, and do not swing.',
+    stresses: ['shoulder'],
+    advanced: true,
+    optional: true,
   },
 ];
 

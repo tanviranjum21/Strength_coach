@@ -1,4 +1,4 @@
-import { GOALS, LEVELS } from '../../content/options.js';
+import { EQUIPMENT_SUMMARY, GOALS, LEVELS } from '../../content/options.js';
 import { convertWeight } from '../../domain/loads.js';
 import { getTopGains } from '../../domain/progression.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
@@ -6,6 +6,7 @@ import { getWeeksInARow, getWorkoutStreak } from '../../domain/streak.js';
 import { account } from '../../services/account.js';
 import { getNextSteps } from '../../services/coach-notes.js';
 import {
+  getBodyUnit,
   getCardioMinutesThisWeek,
   getName,
   getProfile,
@@ -17,9 +18,8 @@ import { progressBar } from '../components/fields.js';
 import { describeConditions } from '../components/health.js';
 import { nameForm } from '../components/name-form.js';
 import { figures } from '../components/plan-summary.js';
-import { formatDay, formatNumber, pluralize } from '../../content/format.js';
+import { formatBodyWeight, formatDay, formatNumber, pluralize } from '../../content/format.js';
 import { html } from '../html.js';
-import { EQUIPMENT_SUMMARY } from './plan.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000];
 
@@ -120,19 +120,22 @@ function gainsList(sessions, { unit }) {
   `;
 }
 
-function weightSummary({ unit }) {
+function weightSummary() {
+  const unit = getBodyUnit();
   const weights = getWeightsOldestFirst();
   if (!weights.length) return html`<p>Not logged yet.</p>`;
-  const inUnit = (entry) => convertWeight(entry.w, entry.unit, unit);
-  const first = weights[0];
-  const change = inUnit(weights.at(-1)) - inUnit(first);
+  const [first] = weights;
+  const last = weights.at(-1);
+  const changeUnit = unit === 'st' ? 'lb' : unit;
+  const change =
+    convertWeight(last.w, last.unit, changeUnit) - convertWeight(first.w, first.unit, changeUnit);
   const direction = change > 0 ? 'Up' : 'Down';
   const summary =
     weights.length === 1
       ? `Logged ${formatDay(first.date)}`
-      : `${Math.abs(change) < 0.05 ? 'No change' : `${direction} ${formatNumber(Math.abs(change))} ${unit}`} since ${formatDay(first.date)}`;
+      : `${Math.abs(change) < 0.05 ? 'No change' : `${direction} ${formatNumber(Math.abs(change))} ${changeUnit}`} since ${formatDay(first.date)}`;
   return html`
-    <p class="figure">${formatNumber(inUnit(weights.at(-1)))} ${unit}</p>
+    <p class="figure">${formatBodyWeight(last, unit)}</p>
     <p class="muted">${summary}</p>
   `;
 }
@@ -176,7 +179,7 @@ export const profileView = {
         <div>
           <section class="log">
             <h2>Body weight</h2>
-            ${weightSummary(profile)}
+            ${weightSummary()}
           </section>
           ${details(profile)}
         </div>

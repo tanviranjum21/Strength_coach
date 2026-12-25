@@ -1,5 +1,6 @@
 /** Fits a planned workout to the day a person is having: their time, equipment, soreness and energy. */
 import { daysBetween, toDateKey, weekdayOf } from './dates.js';
+import { SECONDS_PER_SET, WARM_UP_MINUTES, countSeconds, secondsFor } from './duration.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { needsGentlePlan } from './health.js';
 import { getHistory } from './progression.js';
@@ -19,9 +20,6 @@ const SORE_MUSCLES = {
 };
 export const TIME_LIMITS = [10, 20, 40];
 
-const SECONDS_PER_SET = 45;
-/** Minutes set aside for warming up. */
-const WARM_UP = { 10: 2, 20: 3, 40: 5, full: 8 };
 /** Longest rest between sets when time is short: big lifts, then small ones. */
 const SHORT_RESTS = { 10: [90, 45], 20: [90, 45], 40: [120, 60] };
 const FEWEST_SETS = 2;
@@ -46,13 +44,12 @@ export const getUsualDay = (profile) => ({ time: 'full', place: profile.eq, sore
 
 const isCompound = (slot) => COMPOUND_PATTERNS.includes(slot.pat);
 const mainMuscle = (slot) => EXERCISE_BY_ID[slot.ex].muscles[0];
-const secondsFor = (slot, sets, pace) => sets * (slot.rest + SECONDS_PER_SET) * pace;
 
 const countSets = (slots) => slots.reduce((total, slot) => total + slot.sets, 0);
 
 export function estimateMinutes(slots, { pace = 1, time = 'full' } = {}) {
-  const seconds = slots.reduce((total, slot) => total + secondsFor(slot, slot.sets, pace), 0);
-  return Math.max(5, Math.round((seconds / 60 + WARM_UP[time]) / 5) * 5);
+  const seconds = countSeconds(slots, pace);
+  return Math.max(5, Math.round((seconds / 60 + WARM_UP_MINUTES[time]) / 5) * 5);
 }
 
 /** How long this person really takes, compared with the estimate: 1.2 is a fifth longer. */
@@ -65,7 +62,7 @@ export function getPace(sessions) {
           const done = entry.sets.filter((set) => set.done).length;
           return total + done * ((entry.rest || 90) + SECONDS_PER_SET);
         },
-        WARM_UP[session.checkIn?.time ?? 'full'] * 60,
+        WARM_UP_MINUTES[session.checkIn?.time ?? 'full'] * 60,
       );
       return actual / expected;
     })
@@ -144,9 +141,7 @@ function rankSlots(slots, { profile, sessions, today }) {
 /** Drops the least useful exercises first, then shares out the sets that still fit. */
 function fitTime(slots, { profile, sessions, checkIn, pace, today }) {
   const { time } = checkIn;
-  const fitsWhole = (list) =>
-    list.reduce((total, slot) => total + secondsFor(slot, slot.sets, pace), 0) + WARM_UP[time] * 60 <=
-    time * 60;
+  const fitsWhole = (list) => countSeconds(list, pace) + WARM_UP_MINUTES[time] * 60 <= time * 60;
   if (time === 'full' || fitsWhole(slots)) return slots;
 
   const [bigRest, smallRest] = SHORT_RESTS[time];
@@ -156,7 +151,7 @@ function fitTime(slots, { profile, sessions, checkIn, pace, today }) {
     slots.map((slot) => (needsGentlePlan(profile) ? slot : { ...slot, rest: shorten(slot) })),
     { profile, sessions, today },
   );
-  let secondsLeft = (time - WARM_UP[time]) * 60;
+  let secondsLeft = (time - WARM_UP_MINUTES[time]) * 60;
   const sets = new Map();
   ranked.forEach((slot, i) => {
     const fewest = Math.min(FEWEST_SETS, slot.sets);

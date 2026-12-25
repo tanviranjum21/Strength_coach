@@ -11,6 +11,7 @@ import {
   rateSugar,
 } from './readings.js';
 import { getFinishedSessions } from './schedule.js';
+import { countCardioMinutes } from './targets.js';
 
 export const REPORT_WEEKS = [4, 12, 26];
 /** Shorter or longer than this was not timed as a workout. */
@@ -111,7 +112,7 @@ export function buildReport(state, weeks, today) {
       minutes: getTypicalMinutes(sessions),
       dates: [...new Set(sessions.map(({ date }) => date))],
     },
-    cardioPerWeek: cardio.reduce((total, { min }) => total + min, 0) / weeksLogged,
+    cardioPerWeek: cardio.reduce((total, entry) => total + countCardioMinutes(entry), 0) / weeksLogged,
     gains: getTopGains(sessionsById, profile.unit),
     weight: summarizeWeight(weights, profile.unit),
     pressure: summarizePressure(pressure),

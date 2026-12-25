@@ -51,19 +51,20 @@ describe('ratePressure', () => {
 describe('rateSugar', () => {
   it('is right at each limit in both units', () => {
     const expected = [
-      [69, 'mg', 'low'],
-      [70, 'mg', 'snack'],
-      [99, 'mg', 'snack'],
-      [100, 'mg', 'ok'],
-      [249, 'mg', 'ok'],
-      [250, 'mg', 'easy'],
+      [3.9, 'mmol', 'low'],
+      [4, 'mmol', 'snack'],
+      [6.9, 'mmol', 'snack'],
+      [7, 'mmol', 'ok'],
+      [12.9, 'mmol', 'ok'],
+      [13, 'mmol', 'easy'],
+      [16.6, 'mmol', 'easy'],
+      [71, 'mg', 'low'],
+      [72, 'mg', 'snack'],
+      [125, 'mg', 'snack'],
+      [126, 'mg', 'ok'],
+      [234, 'mg', 'easy'],
       [299, 'mg', 'easy'],
       [300, 'mg', 'high'],
-      [3.8, 'mmol', 'low'],
-      [3.9, 'mmol', 'snack'],
-      [5.5, 'mmol', 'snack'],
-      [5.6, 'mmol', 'ok'],
-      [13.9, 'mmol', 'easy'],
       [16.7, 'mmol', 'high'],
     ];
     for (const [v, unit, rating] of expected)
@@ -78,7 +79,7 @@ describe('rateSugar', () => {
   it('counts for three hours', () => {
     assert.equal(getSugarNow({ a: sugar(60) }, onMedicine, NOW + 2 * HOUR), 'low');
     assert.equal(getSugarNow({ a: sugar(60) }, onMedicine, NOW + 4 * HOUR), null);
-    const treated = { a: sugar(60), b: sugar(110, 'mg', NOW + HOUR / 4) };
+    const treated = { a: sugar(60), b: sugar(130, 'mg', NOW + HOUR / 4) };
     assert.equal(getSugarNow(treated, onMedicine, NOW + HOUR / 2), 'ok');
   });
 });
@@ -159,7 +160,7 @@ describe('trends', () => {
   });
 
   it('suggests a doctor when readings stay raised in somebody without the condition', () => {
-    const days = [142, 145, 139].map((sys, i) => ({ date: daysAgo(3 - i), values: [sys, 80] }));
+    const days = [136, 138, 134].map((sys, i) => ({ date: daysAgo(3 - i), values: [sys, 80] }));
     assert.equal(isWorthShowing(days, createProfile()), true);
     assert.equal(isWorthShowing(days, createProfile({ health: ['bp'] })), false);
     assert.equal(isWorthShowing(days.slice(1), createProfile()), false);

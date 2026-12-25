@@ -4,7 +4,13 @@
 
 A lifter knows a week is going well when plates go on the bar. So the app has one signature image, a barbell that
 gains a plate for each workout done, and everything around it stays quiet. It appears on the landing page, during
-setup, on Today and after each workout, and always counts something real.
+setup, on Today, in and after each workout, and always counts something real.
+
+The same plates carry the daily habits and the milestones. Five habits fill five plates in competition colours, and
+each milestone passed is a plate to keep. Milestones are counted from the log, so they are never taken back by a rest.
+
+The second image is the moving figure. It is drawn from a few joint positions in `content/movements.js`, not filmed, so
+it loads at once, works offline, and matches the page. The muscle that works most is red and the weight is blue.
 
 ## Tokens
 
@@ -34,6 +40,7 @@ or more.
 3. **Reachable with a thumb.** On phones the tabs sit at the bottom. Controls are at least 44px tall, and 48px while
    training.
 4. **Never colour alone.** A finished set also says "Done", and charts have labels and a table.
-5. **Movement means something.** A plate slides on when you earn it. Nothing else moves by itself, and nothing moves
-   for people who ask for less motion.
-6. **Plain words.** Buttons say what happens, and errors say what to do next.
+5. **Movement means something.** A plate slides on when you earn it, and a demo shows how to move. Nothing else moves
+   by itself. For people who ask for less motion, demos wait until Play is pressed.
+6. **A finished set stays finished.** Undoing real work always asks why first, and keeping it is the default.
+7. **Plain words.** Buttons say what happens, and errors say what to do next.

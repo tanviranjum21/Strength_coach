@@ -1,7 +1,7 @@
 /** Questions the screens ask about saved data. */
 import { mondayOf, toDateKey } from '../domain/dates.js';
 import { getFinishedSessions } from '../domain/schedule.js';
-import { getProteinGoal } from '../domain/targets.js';
+import { countCardioMinutes, getProteinGoal } from '../domain/targets.js';
 import { account } from './account.js';
 import { state } from './store.js';
 
@@ -26,13 +26,16 @@ export function getCardioMinutesThisWeek() {
   const monday = mondayOf(today());
   return Object.values(state.cardio)
     .filter((entry) => entry.date >= monday)
-    .reduce((total, entry) => total + entry.min, 0);
+    .reduce((total, entry) => total + countCardioMinutes(entry), 0);
 }
 
 export const getWeightsOldestFirst = () =>
   Object.values(state.weights).sort((a, b) => a.date.localeCompare(b.date));
 
-export const getProteinToday = () => state.days[today()]?.protein || 0;
 export const getProteinTarget = () => getProteinGoal(state.profile, getWeightsOldestFirst().at(-1));
+
+export const getProteinToday = () => state.days[today()]?.protein || 0;
+
+export const getBodyUnit = () => state.profile.body ?? state.profile.unit;
 
 export const createId = () => `${today()}-${Math.random().toString(36).slice(2, 8)}`;

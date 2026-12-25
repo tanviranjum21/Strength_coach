@@ -3,13 +3,16 @@ import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS } from '../../content/options.js';
 import { addDays, parseDateKey } from '../../domain/dates.js';
 import { getNextTarget } from '../../domain/progression.js';
+import { EXERCISES, EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { buildWeek } from '../../domain/schedule.js';
 import { getFullCardioGoal } from '../../domain/targets.js';
 import { account } from '../../services/account.js';
 import { getDraft, setDraft } from '../../services/drafts.js';
 import { today } from '../../services/selectors.js';
 import { barbell } from '../components/barbell.js';
+import { demoPlayer } from '../components/demo.js';
 import { segmented } from '../components/fields.js';
+import { mistakeList } from '../components/guide.js';
 import { checkList } from '../components/health.js';
 import { icon } from '../components/icons.js';
 import { figures, weekOverview } from '../components/plan-summary.js';
@@ -27,7 +30,16 @@ const NO_CONDITION_CHANGES = [
 const DEMO_EXERCISE = 'cpress';
 
 /** What the visitor is trying out on the page. */
-const demo = { days: 3, eq: 'g', focus: 'muscle', condition: 'none', weight: 40, reps: 10, effort: 'right' };
+const demo = {
+  exercise: 'gsq',
+  days: 3,
+  eq: 'g',
+  focus: 'muscle',
+  condition: 'none',
+  weight: 40,
+  reps: 10,
+  effort: 'right',
+};
 const touched = { plan: false, saidHealthy: false };
 let animatePlates = 'all';
 
@@ -97,6 +109,31 @@ const hero = () => html`
           })}
         </div>
       </div>
+    </div>
+  </section>
+`;
+
+/** One from each part of the body, to try before signing up. */
+const SHOWCASE = ['gsq', 'pushup', 'drow', 'drdl', 'bss'];
+
+const exerciseShowcase = () => html`
+  <section class="container section split split--center split--even">
+    ${demoPlayer(demo.exercise)}
+    <div>
+      <h2 class="heading-large">See it done right before you lift</h2>
+      <p>
+        ${EXERCISES.length} exercises, each with a moving demo. Drag the slider to go through a rep at your
+        own speed.
+      </p>
+      ${segmented({
+        id: 'exercise',
+        action: 'welcome:choose',
+        options: SHOWCASE.map((id) => ({ value: id, label: EXERCISE_BY_ID[id].name })),
+        selected: demo.exercise,
+        label: 'Exercise',
+      })}
+      <h3 class="question">Three mistakes most people make</h3>
+      ${mistakeList(demo.exercise)}
     </div>
   </section>
 `;
@@ -233,7 +270,7 @@ function conditionPreview() {
             href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2992214"
             >2010</a
           >, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6908414/">2016</a>). It is general guidance and
-          does not replace your doctor’s advice.
+          does not replace your GP’s advice.
         </p>
       </details>
     </section>
@@ -260,7 +297,7 @@ const closing = () => html`
 
 export const welcomeView = {
   render() {
-    const page = html`${hero()}${weekPreview()}${progressionDemo()}${conditionPreview()}${closing()}`;
+    const page = html`${hero()}${exerciseShowcase()}${weekPreview()}${progressionDemo()}${conditionPreview()}${closing()}`;
     animatePlates = null;
     return page;
   },

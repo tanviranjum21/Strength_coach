@@ -10,7 +10,7 @@ test('a usual day is one extra tap and the planned workout', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('How are you today, Mia?');
   await expect(page.locator('#check-in-result')).toContainText('Your planned workout, as it is.');
   await page.click('[data-action="check-in:start"]');
-  await expect(page.locator('.exercise-card')).toHaveCount(5);
+  await expect(page.locator('.rail__item')).toHaveCount(5);
 });
 
 test('fits the workout to the day and keeps the plan', async ({ page }) => {
@@ -39,7 +39,6 @@ test('fits the workout to the day and keeps the plan', async ({ page }) => {
     checkIn: { time: 10, place: 'b', sore: ['knee'], feel: 'tired', usual: 'g' },
   });
 
-  await page.locator('#exercise-0 summary').click();
   await page.locator('#swap-0').selectOption({ index: 1 });
   await expect(page.locator('#toast')).toContainText('Swapped for today.');
   expect((await getSaved(page)).profile.swaps).toEqual({});

@@ -4,7 +4,7 @@ import { SORE_NAMES } from '../../content/check-in.js';
 import { formatDay, formatList, formatNumber, formatShortDate, pluralize } from '../../content/format.js';
 import { SUGAR_TIMES, SUGAR_UNITS, formatPressure, formatReading } from '../../content/readings.js';
 import { needsGentlePlan } from '../../domain/health.js';
-import { convertSugar } from '../../domain/readings.js';
+import { SUGAR_LIMITS, convertSugar } from '../../domain/readings.js';
 import { REPORT_WEEKS, buildReport } from '../../domain/report.js';
 import { getCardioGoal } from '../../domain/targets.js';
 import { getDraft, setDraft } from '../../services/drafts.js';
@@ -121,7 +121,7 @@ function pressureSection({ pressure }) {
 function sugarSection({ sugar }) {
   if (!sugar) return null;
   const unit = SUGAR_UNITS[sugar.unit];
-  const limit = (mg) => `${formatNumber(convertSugar(mg, 'mg', sugar.unit))} ${unit}`;
+  const limit = (mmol) => `${formatNumber(convertSugar(mmol, 'mmol', sugar.unit))} ${unit}`;
   return html`
     <section>
       <h3>Blood sugar at home</h3>
@@ -133,8 +133,8 @@ function sugarSection({ sugar }) {
               ${pluralize(count, 'reading')}`,
           ),
         )}
-        ${row(`Below ${limit(70)}`, pluralize(sugar.low, 'reading'))}
-        ${row(`At ${limit(250)} or higher`, pluralize(sugar.high, 'reading'))}
+        ${row(`Below ${limit(SUGAR_LIMITS.low)}`, pluralize(sugar.low, 'reading'))}
+        ${row(`At ${limit(SUGAR_LIMITS.easy)} or higher`, pluralize(sugar.high, 'reading'))}
       </dl>
     </section>
   `;
@@ -151,7 +151,7 @@ function limitsSection(report, profile) {
       <h3>Limits the app uses</h3>
       <p>
         ${usesPressure && 'No lifting at 160/100 mmHg or higher. '}
-        ${usesSugar && 'No training with blood sugar below 70 mg/dL (3.9 mmol/L) or at 300 mg/dL (16.7) or higher, and lighter training from 250 mg/dL (13.9). '}
+        ${usesSugar && 'No training with blood sugar below 4 mmol/L or at 16.7 or higher, and lighter training from 13. '}
         Should mine be different?
       </p>
     </section>
@@ -217,7 +217,7 @@ function sheet(report, profile) {
 const controls = (report) => html`
   <section class="hero no-print">
     <div class="container section">
-      <h1>Report for my doctor</h1>
+      <h1>Report for my GP</h1>
       <p class="lead">One page to print or save as a PDF. It is made on this device and sent to nobody.</p>
       ${segmented({
         id: 'report-weeks',

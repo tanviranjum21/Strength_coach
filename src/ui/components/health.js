@@ -57,10 +57,10 @@ export function healthChanges(profile) {
   if (!conditions.length) return null;
   const notes = [
     conditions.some((key) => ['t2', 'bp', 'heart'].includes(key)) &&
-      'If you have kidney disease, ask your doctor how much protein is right for you.',
+      'If you have kidney disease, ask your GP how much protein is right for you.',
     conditions.includes('t2') &&
-      'If you have diabetic eye disease or a foot ulcer, ask your doctor before you lift.',
-    'This is general guidance, not medical advice. Your doctor’s word comes first.',
+      'If you have diabetic eye disease or a foot ulcer, ask your GP or diabetes nurse before you lift.',
+    'This is general guidance, not medical advice. Your GP’s word comes first.',
   ].filter(Boolean);
   return html`
     <section class="container section">
@@ -87,7 +87,7 @@ export function workoutSafety(profile) {
     needsGentlePlan(profile) &&
       'Breathe out as you lift and never hold your breath. Finish each set feeling you could do four or five more.',
     mayHaveLowSugar(profile) && 'Keep something sugary with you, and stop if you feel shaky or sweaty.',
-    'Stop and get help if you feel chest pain, faint, or very short of breath.',
+    'Stop if you feel chest pain, faint, or very short of breath, and call 999 if it does not pass.',
   ].filter(Boolean);
   return html`<div class="panel workout-safety">${lines.map((line) => html`<p>${line}</p>`)}</div>`;
 }

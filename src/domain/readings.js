@@ -16,9 +16,9 @@ const PRESSURE_LASTS_DAYS = 30;
 const RECENT_DAYS = 5;
 const FEWEST_DAYS = 3;
 
-const PRESSURE_LIMITS = { urgent: [180, 120], high: [160, 100], raised: [140, 90], low: [90, 60] };
-/** In mg/dL. */
-const SUGAR_LIMITS = { low: 70, snack: 100, easy: 250, high: 300 };
+const PRESSURE_LIMITS = { urgent: [180, 120], high: [160, 100], raised: [135, 85], low: [90, 60] };
+/** In mmol/L, as UK meters show it. */
+export const SUGAR_LIMITS = { low: 4, snack: 7, easy: 13, high: 16.7 };
 
 const TYPED_LIMITS = { sys: [60, 260], dia: [30, 160], mg: [20, 600], mmol: [1.1, 33.3] };
 const isWithin = (value, [low, high]) => value !== null && value >= low && value <= high;
@@ -47,8 +47,8 @@ export function ratePressure(reading) {
  * @returns {'low'|'snack'|'ok'|'easy'|'high'}
  */
 export function rateSugar(reading, profile) {
-  // Rounded, so 3.9 and 5.6 mmol/L match the printed 70 and 100 mg/dL.
-  const value = Math.round(convertSugar(reading.v, reading.unit, 'mg'));
+  // Rounded to what a meter shows, so both units change over at the same reading.
+  const value = Math.round(convertSugar(reading.v, reading.unit, 'mmol') * 10) / 10;
   if (value < SUGAR_LIMITS.low) return 'low';
   if (value >= SUGAR_LIMITS.high) return 'high';
   if (value >= SUGAR_LIMITS.easy) return 'easy';
@@ -103,7 +103,7 @@ export function compareDays(days) {
   return { count, before: averageOf(days.slice(0, count)), after: averageOf(days.slice(-count)) };
 }
 
-/** Whether blood pressure stays raised in somebody who has not told us about it. */
+/** Whether blood pressure at home stays raised in somebody who has not told us about it. */
 export function isWorthShowing(days, profile) {
   if (hasCondition(profile, 'bp') || days.length < FEWEST_DAYS) return false;
   const [sys, dia] = [0, 1].map((i) => average(days.slice(-RECENT_DAYS).map(({ values }) => values[i])));

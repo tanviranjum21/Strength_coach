@@ -75,6 +75,8 @@ begin
     order by (data->>'start')::numeric desc limit 1;
   w := (case nd when 2 then array['Full body A','Full body B'] when 3 then array['Full body A','Full body B','Full body C']
     when 4 then array['Upper A','Lower A','Upper B','Lower B'] when 5 then array['Upper','Lower','Push','Pull','Legs'] end)[coalesce(k, 0) + 1];
+  -- The names above belong to the default way to split a week.
+  if coalesce(p->>'style', '') not in ('', case nd when 4 then 'ul' when 5 then 'mix' else 'full' end) then w := null; end if;
   w := coalesce(w, 'Your workout'); clock := to_char(t, 'HH24:MI'); runs := n || '-workout streak';
   for_day := d;
   if rescue then

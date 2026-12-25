@@ -4,7 +4,6 @@ import { estimateMinutes, getPace } from '../../domain/check-in.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
-import { convertWeight } from '../../domain/loads.js';
 import { getNextTarget } from '../../domain/progression.js';
 import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
 import { getCardioGoal } from '../../domain/targets.js';
@@ -13,11 +12,10 @@ import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
 import {
   createId,
   getActiveSession,
+  getBodyUnit,
   getCardioMinutesThisWeek,
   getName,
   getProfile,
-  getProteinTarget,
-  getProteinToday,
   getSessionsThisWeek,
   getWeightsOldestFirst,
   today,
@@ -25,19 +23,19 @@ import {
 import { remove, restore, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
 import { exerciseRow } from '../components/exercise-row.js';
+import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
 import { progressBar, selectOptions } from '../components/fields.js';
+import { chooseHabit, habitPlates } from '../components/habits.js';
 import { getDailyTip, holdNotice } from '../components/health.js';
 import { nameForm } from '../components/name-form.js';
 import { streakPanel } from '../components/streak.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
-import { formatDay, formatNumber, formatWeekday, parseNumber } from '../../content/format.js';
+import { formatBodyWeight, formatDay, formatWeekday, parseNumber } from '../../content/format.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
-
-const PROTEIN_STEPS = [10, 20, 30, 40];
 
 /** A workout picked in place of the next one, until it is started. */
 let chosenWorkout = null;
@@ -108,47 +106,6 @@ const workoutPreview = ({ profile, week, index, workout, isLighter, title }) => 
   </div>
 `;
 
-function proteinLog() {
-  const goal = getProteinTarget();
-  const eaten = getProteinToday();
-  return html`
-    <section class="log" id="protein">
-      <h2>Protein today</h2>
-      <p class="cluster cluster--baseline">
-        <span class="figure">${eaten} g</span>
-        <span class="muted">${goal ? `of ${goal} g` : 'Log your body weight to get a target.'}</span>
-      </p>
-      ${goal && progressBar(eaten / goal)}
-      <div class="cluster">
-        ${PROTEIN_STEPS.map(
-          (grams) => html`
-            <button
-              type="button"
-              class="button button--compact"
-              data-action="today:protein"
-              data-value="${grams}"
-            >
-              +${grams}
-            </button>
-          `,
-        )}
-        <button
-          type="button"
-          class="button button--link"
-          data-action="today:protein"
-          data-value="-10"
-          ${eaten ? '' : 'disabled'}
-        >
-          Remove 10
-        </button>
-      </div>
-      <p class="small muted">
-        A palm of chicken or fish is about 25 g, two eggs 12 g, a cup of lentils 18 g.
-      </p>
-    </section>
-  `;
-}
-
 function cardioLog(profile) {
   const goal = getCardioGoal(profile);
   const minutes = getCardioMinutesThisWeek();
@@ -176,34 +133,38 @@ function cardioLog(profile) {
           value="${getDraft('cardio-minutes')}"
         />
         <button class="button">Add</button>
+        ${
+          !needsGentlePlan(profile) &&
+          html`
+            <label class="cardio-hard">
+              <input type="checkbox" name="hard" value="1" id="cardio-hard" />
+              <span>Hard effort: too breathless to chat. Counts double.</span>
+            </label>
+          `
+        }
       </form>
-      <p class="small muted">
-        Go at a pace where you can still talk. ${!needsGentlePlan(profile) && 'Hard running counts too.'}
-      </p>
+      <p class="small muted">Go at a pace where you can talk but not sing.</p>
     </section>
   `;
 }
 
-function weightLog({ unit }) {
+function weightLog() {
+  const unit = getBodyUnit();
   const last = getWeightsOldestFirst().at(-1);
-  const hint = last
-    ? `Last ${formatNumber(convertWeight(last.w, last.unit, unit))} ${unit}`
-    : `Weight in ${unit}`;
+  const lastText = last && `Last ${formatBodyWeight(last, unit)}`;
   return html`
     <section class="log">
       <h2>Body weight</h2>
       <form class="field__row" id="weight" data-form="weight">
-        <input
-          id="body-weight"
-          name="weight"
-          inputmode="decimal"
-          placeholder="${hint}"
-          aria-label="Body weight in ${unit}"
-          data-input="today:draft"
-          value="${getDraft('body-weight')}"
-        />
+        ${bodyWeightFields('body-weight', unit, {
+          weight: getDraft('body-weight') ?? '',
+          pounds: getDraft('body-weight-lb') ?? '',
+          hint: lastText,
+          action: 'today:draft',
+        })}
         <button class="button">Save</button>
       </form>
+      ${unit === 'st' && last && html`<p class="small muted">${lastText}</p>`}
     </section>
   `;
 }
@@ -254,7 +215,7 @@ export const todayView = {
       </section>
       ${holdNotice(profile)} ${quoteOfTheDay()}
       ${!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`}
-      ${!active && streakPanel()}
+      ${!active && streakPanel()} ${habitPlates()}
       <section class="container section split">
         ${workoutPreview({
           profile,
@@ -278,7 +239,7 @@ export const todayView = {
               </aside>
             `
           }
-          ${proteinLog()} ${cardioLog(profile)} ${weightLog(profile)} ${readingsLog(profile)}
+          ${cardioLog(profile)} ${weightLog()} ${readingsLog(profile)}
         </div>
       </section>
     `;
@@ -302,18 +263,14 @@ onActions({
   'go:account': () => navigate('account'),
   /** Opens Today at one of its logs, ready to type. */
   'go:field'({ dataset }) {
+    const isHabit = dataset.value === 'protein';
+    if (isHabit) chooseHabit(dataset.value);
     navigate('today');
     setTimeout(() => {
-      const target = $(`#${dataset.value}`);
+      const target = $(isHabit ? '#habit-panel' : `#${dataset.value}`);
       target.scrollIntoView({ block: 'center' });
       $$('input, button', target)[0]?.focus({ preventScroll: true });
     }, 80);
-  },
-  'today:protein'({ dataset }) {
-    const date = today();
-    const protein = Math.max(0, getProteinToday() + Number(dataset.value));
-    save(`days/${date}`, { date, protein });
-    render();
   },
 });
 
@@ -322,7 +279,12 @@ onForms({
     const minutes = parseNumber(form.elements.minutes.value);
     if (!minutes || minutes > 1000) return showToast('Enter the minutes, from 1 to 1000.');
     const key = `cardio/${createId()}`;
-    save(key, { date: today(), type: form.elements.type.value, min: Math.round(minutes) });
+    save(key, {
+      date: today(),
+      type: form.elements.type.value,
+      min: Math.round(minutes),
+      hard: Boolean(form.elements.hard?.checked),
+    });
     clearDrafts('cardio-minutes');
     render();
     showToast('Cardio added.', () => {
@@ -331,13 +293,13 @@ onForms({
     });
   },
   weight(form) {
-    const { unit } = getProfile();
-    const weight = parseNumber(form.elements.weight.value);
-    if (!weight || weight < 20 || weight > 900) return showToast(`Enter your weight in ${unit}.`);
+    const unit = getBodyUnit();
+    const entry = readBodyWeight(Object.fromEntries(new FormData(form)), unit);
+    if (!entry) return showToast(`Enter your weight in ${unit === 'st' ? 'stones and pounds' : unit}.`);
     const date = today();
     const previous = state.weights[date];
-    save(`weights/${date}`, { date, w: weight, unit });
-    clearDrafts('body-weight');
+    save(`weights/${date}`, { date, ...entry });
+    clearDrafts('body-weight', 'body-weight-lb');
     render();
     showToast('Weight saved.', () => {
       restore(`weights/${date}`, previous);

@@ -20,6 +20,9 @@ const PATHS = {
   heart: `${HEART}M5 12h4l1.5-3 2.5 5 1.5-2H19`,
   // Interface
   check: 'M5 12.5l5 5L20 7',
+  cross: 'M6 6l12 12M18 6L6 18',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8 5v14M16 5v14',
 };
 
 export const icon = (name) => html`

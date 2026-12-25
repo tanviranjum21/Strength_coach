@@ -71,7 +71,7 @@ const restAdvice = (profile) => html`
     Start again when you have felt like yourself for a day. Pick “Tired” that day for an easier first workout.
   </p>
   <p>
-    Get medical help now for chest pain, fainting, or trouble breathing.
+    Call 999 for chest pain, fainting, or trouble breathing. For anything else that worries you, call 111.
     ${hasCondition(profile, 'pre', 't2') && 'Illness can also raise blood sugar, so check it if you normally do.'}
   </p>
 `;
@@ -94,8 +94,8 @@ function sorenessAdvice(profile, checkIn) {
         `,
       )}
       <p>
-        Skip anything that hurts. For sharp pain, swelling, numbness, or pain that lasts over a week, see a
-        doctor or physiotherapist first.
+        Skip anything that hurts. For sharp pain, swelling, numbness, or pain that lasts over a week, see a GP
+        or physiotherapist first.
       </p>
     </div>
   `;

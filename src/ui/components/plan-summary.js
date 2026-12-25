@@ -2,8 +2,8 @@ import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { adaptExercise } from '../../domain/health.js';
 import { buildWeek } from '../../domain/schedule.js';
 import { getCardioPlan, getFatLossMilestone, getFullCardioGoal } from '../../domain/targets.js';
-import { getProteinTarget, getWeightsOldestFirst } from '../../services/selectors.js';
-import { formatNumber, formatReps } from '../../content/format.js';
+import { getBodyUnit, getProteinTarget, getWeightsOldestFirst } from '../../services/selectors.js';
+import { formatBodyWeight, formatReps } from '../../content/format.js';
 import { html } from '../html.js';
 import { progressBar } from './fields.js';
 import { getConditions } from './health.js';
@@ -52,11 +52,11 @@ function describeMilestone(profile, cardioGoal, fatLoss) {
       return `Reach ${cardioGoal} minutes of cardio four weeks in a row.`;
     case 'fat':
       return fatLoss
-        ? `Reach ${formatNumber(fatLoss.goal)} ${profile.unit}, which is 5% less than your first weigh-in. Half a kilo a week is a good pace. Skip this if you are not overweight.`
+        ? `Reach ${formatBodyWeight({ w: fatLoss.goal, unit: profile.unit }, getBodyUnit())}, which is 5% less than your first weigh-in. Half a kilo a week is a good pace. Skip this if you are not overweight.`
         : 'Log your weight to set a first milestone of 5%.';
     case 'health':
       return getConditions(profile).length
-        ? 'Hit your week four times in a row, then go over your numbers with your doctor.'
+        ? 'Hit your week four times in a row, then go over your numbers with your GP.'
         : 'Hit your workouts and your cardio four weeks in a row.';
     default:
       return 'Hit your workouts and your cardio in the same week, four weeks in a row.';

@@ -26,6 +26,8 @@ export const GOALS = {
 
 export const EQUIPMENT = { g: 'Full gym', d: 'Dumbbells and a bench', b: 'Just my body' };
 
+export const EQUIPMENT_SUMMARY = { g: 'full gym', d: 'dumbbells and a bench', b: 'body weight only' };
+
 export const LEVELS = {
   new: { name: 'New to it', detail: 'Under 6 months, or coming back', summary: 'New to lifting' },
   some: { name: 'Some experience', detail: '6 months to 2 years', summary: 'Some experience' },
@@ -34,7 +36,19 @@ export const LEVELS = {
 
 export const SORE_AREAS = { knee: 'Knees', back: 'Lower back', shoulder: 'Shoulders' };
 
-export const CARDIO_TYPES = ['Walk', 'Run', 'Cycle', 'Swim', 'Row', 'Sport', 'Other'];
+export const CARDIO_TYPES = [
+  'Walk',
+  'Run',
+  'Cycle',
+  'Swim',
+  'Row',
+  'Football',
+  'Racket sport',
+  'Dance or class',
+  'Gardening',
+  'Sport',
+  'Other',
+];
 
 /** Sunday first, matching Date.getDay(). */
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

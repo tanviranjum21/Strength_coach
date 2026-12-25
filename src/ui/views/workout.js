@@ -4,8 +4,11 @@ import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { SORE_JOINTS } from '../../domain/check-in.js';
 import { adaptExercise, getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import { platesPerSide, warmUpSets } from '../../domain/loads.js';
-import { getNextTarget, getPersonalBests } from '../../domain/progression.js';
+import { getBestScore, getHistory, getNextTarget, getPersonalBests } from '../../domain/progression.js';
 import { buildWeek, getNextWorkoutIndex, getSwapOptions } from '../../domain/schedule.js';
+import { getLiftedKilos } from '../../domain/milestones.js';
+import { getStyle } from '../../domain/splits.js';
+import { compareWeight } from '../../content/milestones.js';
 import {
   createId,
   getActiveSession,
@@ -17,8 +20,11 @@ import { clearCheckIn } from '../../services/check-in.js';
 import { isSugarStopping } from '../../services/readings.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { demoPlayer, playDemos } from '../components/demo.js';
 import { selectOptions } from '../components/fields.js';
+import { mistakeList } from '../components/guide.js';
 import { workoutSafety } from '../components/health.js';
+import { closeDialog, openDialog } from '../dialog.js';
 import { onActions, onChanges, onInputs } from '../events.js';
 import {
   formatDay,
@@ -26,6 +32,7 @@ import {
   formatNumber,
   formatSets,
   formatWeekday,
+  formatWhole,
   parseNumber,
   pluralize,
 } from '../../content/format.js';
@@ -46,6 +53,10 @@ let summaryId = null;
 let isFreshSummary = false;
 
 export const isEditingWorkout = () => editingId !== null;
+/** The exercise on screen, and the workout it belongs to. */
+let shown = { id: null, index: 0 };
+let celebrates = false;
+
 export const stopEditing = () => (editingId = null);
 
 const getSession = () => (editingId ? state.sessions[editingId] : getActiveSession());
@@ -174,62 +185,178 @@ function swapPicker(session, exercise, index) {
   `;
 }
 
+/** The last sets that beat everything logged before, or null. */
+function findNewBest(entry, session) {
+  const exercise = EXERCISE_BY_ID[entry.id];
+  const done = entry.sets.filter((set) => set.done && set.r > 0);
+  const earlier = getHistory(state.sessions, entry.id, session.unit).filter(
+    (past) => past.start < session.start,
+  );
+  if (!done.length || !earlier.length) return null;
+  const before = Math.max(...earlier.map((past) => getBestScore(past, exercise)));
+  const score = (set) => getBestScore({ sets: [set] }, exercise);
+  const best = done.reduce((a, b) => (score(b) > score(a) ? b : a));
+  return score(best) > before + 0.01 ? best : null;
+}
+
+function newBest(entry, exercise, session) {
+  const best = findNewBest(entry, session);
+  if (!best) return null;
+  const what = exercise.load
+    ? `${formatNumber(best.w)} ${session.unit} for ${best.r}`
+    : `${best.r} ${exercise.timed ? 'seconds' : 'reps'}`;
+  return html`<p class="new-best ${celebrates && 'new-best--fresh'}">New personal best: ${what}</p>`;
+}
+
+/** Where to go once every set is ticked. */
+function nextButton(session, index) {
+  if (!isFinished(session.ex[index])) return null;
+  const next = findUnfinished(session, index);
+  if (next === -1) {
+    return html`<p class="lead" role="status">Every set is done. Finish the workout below.</p>`;
+  }
+  return html`
+    <button
+      type="button"
+      class="button button--accent button--large button--wide"
+      data-action="workout:go"
+      data-index="${next}"
+    >
+      Next: ${EXERCISE_BY_ID[session.ex[next].id].name}
+    </button>
+  `;
+}
+
 function exerciseCard(session, index) {
   const entry = session.ex[index];
   const exercise = adaptExercise(EXERCISE_BY_ID[entry.id], getProfile());
   const [low, high] = exercise.reps;
-  const isDone = entry.sets.every((set) => set.done);
+  const canRemoveSet = entry.sets.length > 1 && !entry.sets.at(-1).done;
   return html`
-    <article class="exercise-card ${isDone ? 'is-done' : ''}" id="exercise-${index}">
-      <header class="cluster cluster--apart">
-        <h2>${exercise.name}</h2>
-        <span class="exercise-card__range">${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'}</span>
-      </header>
-      <p>${entry.why}</p>
-      <div id="loading-${index}">${loadingAdvice(entry, session, index)}</div>
-      <div class="set-row set-row--head ${exercise.load ? '' : 'set-row--unloaded'}" aria-hidden="true">
-        <span>Set</span>
-        ${exercise.load && html`<span>${session.unit}${exercise.equipment === 'd' ? ' each' : ''}</span>`}
-        <span>${exercise.timed ? 'Seconds' : 'Reps'}</span>
-        <span></span>
-      </div>
-      <ol class="set-list">
-        ${entry.sets.map((set, setIndex) => setRow({ set, index, setIndex, exercise }))}
-      </ol>
-      <div class="cluster">
-        <button type="button" class="button button--link" data-action="workout:add-set" data-index="${index}">
-          Add set
-        </button>
-        ${
-          entry.sets.length > 1 &&
-          html`
-            <button
-              type="button"
-              class="button button--link"
-              data-action="workout:remove-set"
-              data-index="${index}"
-            >
-              Remove last set
-            </button>
-          `
-        }
-      </div>
-      ${entry.sets.some((set) => set.done) && effortPicker(entry, index)}
-      <details>
-        <summary>Form and swaps</summary>
-        <p>${exercise.cue}</p>
+    <article class="exercise-card" id="exercise-${index}">
+      <div class="exercise-card__demo">${demoPlayer(exercise.id)}</div>
+      <div class="exercise-card__sets">
+        <header>
+          <h2>${exercise.name}</h2>
+          <p class="exercise-card__range">${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'}</p>
+        </header>
+        <p>${entry.why}</p>
+        <div id="loading-${index}">${loadingAdvice(entry, session, index)}</div>
+        <div class="set-row set-row--head ${exercise.load ? '' : 'set-row--unloaded'}" aria-hidden="true">
+          <span>Set</span>
+          ${exercise.load && html`<span>${session.unit}${exercise.equipment === 'd' ? ' each' : ''}</span>`}
+          <span>${exercise.timed ? 'Seconds' : 'Reps'}</span>
+          <span></span>
+        </div>
+        <ol class="set-list">
+          ${entry.sets.map((set, setIndex) => setRow({ set, index, setIndex, exercise }))}
+        </ol>
+        <div role="status">${newBest(entry, exercise, session)}</div>
+        <div class="cluster">
+          <button
+            type="button"
+            class="button button--link"
+            data-action="workout:add-set"
+            data-index="${index}"
+          >
+            Add set
+          </button>
+          ${
+            canRemoveSet &&
+            html`
+              <button
+                type="button"
+                class="button button--link"
+                data-action="workout:remove-set"
+                data-index="${index}"
+              >
+                Remove last set
+              </button>
+            `
+          }
+        </div>
+        ${entry.sets.some((set) => set.done) && effortPicker(entry, index)} ${nextButton(session, index)}
         ${swapPicker(session, exercise, index)}
-      </details>
+      </div>
+      <div class="exercise-card__form">
+        <h3>Do it well</h3>
+        <p>${exercise.cue}</p>
+        <h3>Three common mistakes</h3>
+        ${mistakeList(exercise.id)}
+      </div>
     </article>
   `;
 }
 
+const isFinished = (entry) => entry.sets.every((set) => set.done);
+
+/** The next exercise with sets left, looking forward first. -1 when there is none. */
+function findUnfinished(session, from = -1) {
+  const isOpen = (entry) => !isFinished(entry);
+  const ahead = session.ex.findIndex((entry, i) => i > from && isOpen(entry));
+  return ahead === -1 ? session.ex.findIndex(isOpen) : ahead;
+}
+
+function getCurrentIndex(session) {
+  if (shown.id !== session.id) shown = { id: session.id, index: Math.max(0, findUnfinished(session)) };
+  return Math.min(shown.index, session.ex.length - 1);
+}
+
+/** Every exercise of the workout, to see how far along it is and to jump about. */
+function exerciseRail(session) {
+  const current = getCurrentIndex(session);
+  return html`
+    <ol class="rail">
+      ${session.ex.map((entry, index) => {
+        const done = entry.sets.filter((set) => set.done).length;
+        return html`
+          <li>
+            <button
+              type="button"
+              class="rail__item ${isFinished(entry) ? 'is-done' : ''}"
+              id="rail-${index}"
+              data-action="workout:go"
+              data-index="${index}"
+              ${index === current && html`aria-current="step"`}
+            >
+              <b>${EXERCISE_BY_ID[entry.id].name}</b>
+              <span>
+                ${isFinished(entry) ? 'Done' : `${done} of ${pluralize(entry.sets.length, 'set')}`}
+              </span>
+            </button>
+          </li>
+        `;
+      })}
+    </ol>
+  `;
+}
+
+/** One plate for each finished exercise. */
+function loadedBar(session, { animate = null } = {}) {
+  return barbell(session.ex.filter(isFinished).length, session.ex.length, { animate });
+}
+
+function centreRail() {
+  const rail = $('.rail');
+  const item = $('[aria-current]', rail)?.parentElement;
+  if (item) rail.scrollLeft = item.offsetLeft - (rail.clientWidth - item.clientWidth) / 2;
+}
+
 /** Redraws one exercise, so the rest of the page and the keyboard stay put. */
-function redrawExercise(index) {
+function redrawExercise(index, { celebrate = false, animateBar = null } = {}) {
+  const session = getSession();
+  celebrates = celebrate;
   const card = $(`#exercise-${index}`);
-  const wasOpen = $('details', card).open;
-  card.outerHTML = exerciseCard(getSession(), index);
-  $(`#exercise-${index} details`).open = wasOpen;
+  // The demo carries on from where it was.
+  const demo = $('.demo', card);
+  card.outerHTML = exerciseCard(session, index);
+  celebrates = false;
+  const next = $(`#exercise-${index} .demo`);
+  if (next.dataset.id === demo.dataset.id) next.replaceWith(demo);
+  $('#workout-rail').innerHTML = exerciseRail(session);
+  $('#workout-bar').innerHTML = loadedBar(session, { animate: animateBar });
+  centreRail();
+  playDemos();
 }
 
 function describeToday({ checkIn }) {
@@ -245,14 +372,18 @@ export const workoutView = {
     const session = getSession();
     return html`
       <section class="hero">
-        <div class="container section">
-          <h1>${session.name}</h1>
-          <p class="lead">${editingId ? `Editing ${formatDay(session.date)}` : describeToday(session)}</p>
+        <div class="container workout-header">
+          <div>
+            <h1>${session.name}</h1>
+            <p class="lead">${editingId ? `Editing ${formatDay(session.date)}` : describeToday(session)}</p>
+          </div>
+          <div id="workout-bar">${loadedBar(session)}</div>
         </div>
       </section>
       <section class="container section">
         ${workoutSafety(getProfile())}
-        <div class="exercise-grid">${session.ex.map((_, index) => exerciseCard(session, index))}</div>
+        <nav id="workout-rail" aria-label="Exercises in this workout">${exerciseRail(session)}</nav>
+        ${exerciseCard(session, getCurrentIndex(session))}
         <label class="field">
           Notes
           <textarea
@@ -273,6 +404,7 @@ ${session.note}</textarea>
       </section>
     `;
   },
+  mount: centreRail,
 };
 
 /** A closing word that fits the day they had. */
@@ -307,6 +439,7 @@ export const summaryView = {
     const bests = getPersonalBests(state.sessions, session);
     const sets = session.ex.flatMap((entry) => entry.sets.filter((set) => set.done));
     const volume = Math.round(sets.reduce((total, set) => total + (set.w || 0) * set.r, 0));
+    const likeness = compareWeight(getLiftedKilos(session));
     const minutes = Math.max(1, Math.round((session.last - session.start) / 60_000));
     const thisWeek = getSessionsThisWeek();
     const next = buildWeek(profile)[getNextWorkoutIndex(profile, state.sessions)];
@@ -319,7 +452,8 @@ export const summaryView = {
             <h1>${session.name} done</h1>
             <p class="lead">
               ${pluralize(sets.length, 'set')} in
-              ${pluralize(minutes, 'minute')}${volume > 0 && `, ${volume.toLocaleString()} ${session.unit} lifted`}
+              ${pluralize(minutes, 'minute')}${volume > 0 && `, ${formatWhole(volume)} ${session.unit} lifted`}.
+              ${likeness && `That is ${likeness}.`}
             </p>
             <button type="button" class="button button--accent button--large" data-action="go:today">
               Back to today
@@ -379,6 +513,7 @@ export function startWorkout(index, plan, checkIn) {
     last: now,
     day: index,
     days: profile.days,
+    style: getStyle(profile),
     name: plan.name,
     unit: profile.unit,
     status: 'active',
@@ -417,22 +552,58 @@ function askForMissingValue(set, exercise, index, setIndex) {
   return true;
 }
 
+const focusTick = (index, setIndex) =>
+  $(`#exercise-${index} .set-row__tick[data-set="${setIndex}"]`).focus({ preventScroll: true });
+
+/** A finished set is never undone by a stray tap. */
+function askWhyUntick(entry, index, setIndex) {
+  const reason = (value, label, detail) => html`
+    <button
+      type="button"
+      class="dialog__choice"
+      data-action="workout:untick"
+      data-value="${value}"
+      data-index="${index}"
+      data-set="${setIndex}"
+    >
+      <b>${label}</b><span>${detail}</span>
+    </button>
+  `;
+  openDialog(html`
+    <h2 id="dialog-title">Set ${setIndex + 1} is already done</h2>
+    <p>${EXERCISE_BY_ID[entry.id].name}. Did something go wrong?</p>
+    <button
+      type="button"
+      class="button button--primary button--large button--wide"
+      data-action="dialog:close"
+    >
+      No, keep it done
+    </button>
+    ${reason('mistake', 'I ticked it by mistake', 'Takes the tick off.')}
+    ${reason('unfinished', 'I have not finished the reps', 'Takes you back to this set.')}
+  `);
+}
+
 function toggleSet(index, setIndex) {
   const session = getSession();
   const entry = session.ex[index];
   const set = entry.sets[setIndex];
-  if (!set.done && askForMissingValue(set, EXERCISE_BY_ID[entry.id], index, setIndex)) return;
-  set.done = !set.done;
-  if (set.done && !editingId) {
+  if (set.done) return askWhyUntick(entry, index, setIndex);
+  if (askForMissingValue(set, EXERCISE_BY_ID[entry.id], index, setIndex)) return;
+  const bestBefore = findNewBest(entry, session);
+  set.done = true;
+  if (!editingId) {
     session.last = Date.now();
     allowSound();
-    const isLastSet = session.ex.every((other) => other.sets.every(({ done }) => done));
-    if (isLastSet) stopRest();
+    if (findUnfinished(session) === -1) stopRest();
     else startRest(entry.rest || 90);
   }
   saveSession(session);
-  redrawExercise(index);
-  $(`#exercise-${index} .set-row__tick[data-set="${setIndex}"]`).focus({ preventScroll: true });
+  redrawExercise(index, {
+    celebrate: findNewBest(entry, session) !== bestBefore,
+    animateBar: isFinished(entry) ? 'last' : null,
+  });
+  focusTick(index, setIndex);
 }
 
 onActions({
@@ -467,15 +638,35 @@ onActions({
   'workout:remove-set'({ dataset }) {
     const session = getSession();
     const { sets } = session.ex[dataset.index];
-    const removed = sets.pop();
+    if (sets.length > 1 && !sets.at(-1).done) sets.pop();
     saveSession(session);
     redrawExercise(dataset.index);
-    if (!removed.done) return;
-    showToast('Set removed.', () => {
-      sets.push(removed);
-      saveSession(session);
-      render();
-    });
+  },
+  'workout:go'({ dataset }) {
+    shown = { id: getSession().id, index: Number(dataset.index) };
+    render();
+    $('#workout-rail').scrollIntoView({ block: 'start' });
+    $(`#rail-${dataset.index}`).focus({ preventScroll: true });
+  },
+  /** The only way to take back a tick, and only after saying why. */
+  'workout:untick'({ dataset }) {
+    const index = Number(dataset.index);
+    const setIndex = Number(dataset.set);
+    const session = getSession();
+    session.ex[index].sets[setIndex].done = false;
+    saveSession(session);
+    if (!editingId) stopRest();
+    closeDialog();
+    redrawExercise(index);
+    if (dataset.value === 'unfinished') {
+      const reps = $(`#r-${index}-${setIndex}`);
+      reps.focus();
+      reps.select();
+      showToast(`Back to set ${setIndex + 1}. Tick it once your reps are done.`);
+    } else {
+      focusTick(index, setIndex);
+      showToast(`Set ${setIndex + 1} is not ticked any more.`);
+    }
   },
   'workout:effort'({ id, dataset }) {
     const session = getSession();

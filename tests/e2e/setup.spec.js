@@ -53,7 +53,7 @@ test('workouts wait until each health concern is cleared', async ({ page }) => {
   await page.goto('/');
   const answers = { sym: 'no', heart: 'no', bp: 'high' };
   await completeSetup(page, { health: ['bp', 'heart'], answers, name: 'Mia', weight: '80' });
-  await expect(page.getByText('Ask your doctor or heart team first')).toBeVisible();
+  await expect(page.getByText('Ask your GP or heart team first')).toBeVisible();
   await expect(startButtons(page)).toHaveCount(0);
   expect((await getSaved(page)).profile.hold).toBe(true);
 

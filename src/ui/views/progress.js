@@ -4,14 +4,32 @@ import { convertWeight } from '../../domain/loads.js';
 import { getBestScore, getHistory } from '../../domain/progression.js';
 import { countPlannedSets, countRecentSets, getFinishedSessions } from '../../domain/schedule.js';
 import { getSetGoal } from '../../domain/targets.js';
-import { getProfile, getWeightsOldestFirst, today } from '../../services/selectors.js';
+import {
+  getBodyUnit,
+  getProfile,
+  getSessionsThisWeek,
+  getWeightsOldestFirst,
+  today,
+} from '../../services/selectors.js';
 import { remove, restore, state } from '../../services/store.js';
 import { toCsv } from '../../services/csv.js';
 import { barbell } from '../components/barbell.js';
 import { selectOptions } from '../components/fields.js';
 import { forgetCharts, mountLineChart } from '../components/line-chart.js';
 import { onActions, onChanges } from '../events.js';
-import { formatDay, formatNumber, formatSets, formatShortDate, pluralize } from '../../content/format.js';
+import { compareWeight } from '../../content/milestones.js';
+import { getLiftedKilos } from '../../domain/milestones.js';
+import { milestoneList } from '../components/milestones.js';
+import {
+  formatBodyWeight,
+  formatDay,
+  formatNumber,
+  formatSets,
+  formatShortDate,
+  formatWeekday,
+  formatWhole,
+  pluralize,
+} from '../../content/format.js';
 import { $, html } from '../html.js';
 import { render } from '../router.js';
 import { showToast } from '../toast.js';
@@ -54,10 +72,29 @@ const emptyState = ({ days }) => html`
   </section>
 `;
 
+function progressHero(sessions, { days }) {
+  const kilos = sessions.reduce((total, session) => total + getLiftedKilos(session), 0);
+  const likeness = compareWeight(kilos);
+  const thisWeek = getSessionsThisWeek();
+  return html`
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <h1>${likeness ? `You have lifted ${likeness}` : 'Your progress'}</h1>
+          <p class="lead">
+            ${kilos > 0 && `${formatWhole(kilos)} kg over `}${pluralize(sessions.length, 'workout')}${kilos > 0 ? ', one rep at a time.' : ' logged.'}
+          </p>
+        </div>
+        ${barbell(thisWeek.length, days, { labels: thisWeek.map(({ date }) => formatWeekday(date)) })}
+      </div>
+    </section>
+  `;
+}
+
 const strengthChart = (ids) => html`
   <div>
     <div class="cluster cluster--apart">
-      <h1>${ids.length ? 'Strength' : 'Progress'}</h1>
+      <h2>Strength</h2>
       ${
         ids.length > 0 &&
         html`
@@ -232,6 +269,11 @@ export const progressView = {
     const ids = getTrainedExercises(sessions);
     selectedLift = chooseLift(ids, profile.unit);
     return html`
+      ${progressHero(sessions, profile)}
+      <section class="container section">
+        <h2>Plates you have earned</h2>
+        ${milestoneList()}
+      </section>
       <section class="container section split">${strengthChart(ids)}${weeklyWorkouts(sessions)}</section>
       <section class="container section split">
         ${muscleBars(profile)}${weightChart(weights.length > 0)}
@@ -241,7 +283,7 @@ export const progressView = {
         <p>Log blood pressure or blood sugar, and see it beside your training.</p>
         <div class="cluster">
           <a class="button" href="#health">Open health readings</a>
-          <a class="button" href="#report">Report for my doctor</a>
+          <a class="button" href="#report">Report for my GP</a>
         </div>
       </section>
       <section class="container section split">
@@ -251,14 +293,13 @@ export const progressView = {
             title: 'Recent cardio',
             entries: cardio.slice(0, RECENT_CARDIO),
             collection: 'cardio',
-            describe: ({ type, min }) => `${type}, ${formatNumber(min)} min`,
+            describe: ({ type, min, hard }) => `${type}, ${formatNumber(min)} min${hard ? ', hard' : ''}`,
           })}
           ${recentList({
             title: 'Weigh-ins',
             entries: weights.slice(0, RECENT_WEIGHTS),
             collection: 'weights',
-            describe: ({ w, unit }) =>
-              `${formatNumber(convertWeight(w, unit, profile.unit))} ${profile.unit}`,
+            describe: ({ w, unit }) => formatBodyWeight({ w, unit }, getBodyUnit()),
           })}
         </div>
       </section>
@@ -282,15 +323,20 @@ export const progressView = {
         caption: exercise.load ? 'Estimated one-rep max, from your best set each time' : 'Best set each time',
       });
     }
+    const bodyUnit = getBodyUnit();
+    const chartUnit = bodyUnit === 'st' ? 'lb' : bodyUnit;
     const weightContainer = $('#weight-chart');
     if (weightContainer) {
       mountLineChart(weightContainer, {
         points: getWeightsOldestFirst().map((entry) => ({
           date: entry.date,
-          value: convertWeight(entry.w, entry.unit, unit),
+          // Stones are plotted in pounds, and written out in full.
+          value: convertWeight(entry.w, entry.unit, chartUnit),
         })),
-        unit,
-        caption: 'Morning weight is the steadiest',
+        unit: bodyUnit === 'st' ? '' : bodyUnit,
+        format: ([value]) =>
+          bodyUnit === 'st' ? formatBodyWeight({ w: value, unit: 'lb' }, 'st') : formatNumber(value),
+        caption: `Morning weight is the steadiest${bodyUnit === 'st' ? '. The chart is in pounds.' : ''}`,
       });
     }
   },

@@ -40,7 +40,7 @@ export const CONDITIONS = {
     tips: [
       'Breathe out as you push or pull. Never hold your breath during a rep.',
       'Get up slowly after floor exercises, more so if you take blood pressure tablets.',
-      'Most salt is already in bread, sauces and ready meals. Check the label before you add any.',
+      'Most salt is already in bread, sauces and ready meals. Adults should have no more than 6 g a day, about a teaspoon.',
     ],
   },
   chol: {
@@ -52,13 +52,13 @@ export const CONDITIONS = {
     tips: [
       'Aim for about 30 g of fibre a day. Oats, beans, lentils, fruit and wholegrains all add up.',
       'Swap some butter and fatty meat for olive oil, nuts and fish.',
-      'If you take a statin and get muscle pain you cannot explain, tell your doctor or pharmacist.',
+      'If you take a statin and get muscle pain you cannot explain, tell your GP or pharmacist.',
     ],
   },
   heart: {
     name: 'Heart disease',
     changes: [
-      'Your plan opens once your doctor or heart team says strength training is fine',
+      'Your plan opens once your GP or heart team says strength training is fine',
       'Lighter weights for 10 to 15 reps, in place of heavy sets',
       'Longer rests, and no long holds or head-down exercises',
       'Cardio at a pace where you can talk',

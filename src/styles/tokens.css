@@ -25,6 +25,18 @@
   --color-success: light-dark(#17703a, #62c987);
   --color-on-success: light-dark(#fff, #10180f);
 
+  /* Demos: the muscle that works most, and the weight that moves. */
+  --color-muscle: light-dark(#e8203f, #ff5468);
+  --color-kit: light-dark(#1d5fbf, #5b9bf0);
+
+  /* Plates, in competition colours. */
+  --plate-red: #d3203d;
+  --plate-blue: #1f5fbf;
+  --plate-yellow: #ffd21f;
+  --plate-green: #1f8a4c;
+  --plate-white: #f6efec;
+  --plate-black: #2a2220;
+
   /* Type: a condensed face for numbers and headings, a plain one for reading. Ratio 1.25. */
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-body: Barlow, system-ui, sans-serif;

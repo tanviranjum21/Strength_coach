@@ -114,16 +114,16 @@ const results = (chart) => html`
     }
     <div id="reading-chart"></div>
     ${comparison(chart)}
-    <a class="button" href="#report">Make a report for my doctor</a>
+    <a class="button" href="#report">Make a report for my GP</a>
     ${
       chart.type === 'bp' &&
       isWorthShowing(chart.days, getProfile()) &&
       html`
         <div class="panel">
-          <h3>Show these to your doctor</h3>
+          <h3>Show these to your GP</h3>
           <p>
-            Your latest days average 140 over 90 or higher. If your doctor says you have high blood pressure,
-            add it in
+            Your latest days average 135 over 85 or higher, which counts as high at home. If your GP says you
+            have high blood pressure, add it in
             <a href="#setup">Change my setup</a> and your plan will adapt.
           </p>
         </div>
@@ -193,7 +193,7 @@ export const healthView = {
       <section class="hero">
         <div class="container section">
           <h1>Health readings</h1>
-          <p class="lead">The numbers your doctor asks about, beside your training.</p>
+          <p class="lead">The numbers your GP asks about, beside your training.</p>
           ${segmented({
             id: 'reading-type',
             action: 'health:type',
@@ -216,7 +216,7 @@ export const healthView = {
               </details>
             `
           }
-          <p class="small muted">General guidance, not medical advice. Your doctor’s limits come first.</p>
+          <p class="small muted">General guidance, not medical advice. Your GP’s limits come first.</p>
         </div>
         ${chart ? results(chart) : emptyResults(type)}
       </section>

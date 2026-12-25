@@ -59,7 +59,7 @@ test('undo takes back a mistyped reading and its effect', async ({ page }) => {
   await goTo(page, 'health');
   await page.check('[name=agree]');
   await logPressure(page, 182, 95);
-  await expect(page.locator('.reading-advice')).toContainText('call your emergency number');
+  await expect(page.locator('.reading-advice')).toContainText('call 999');
   await page.locator('#toast button').click();
   await expect(page.locator('.reading-advice')).toHaveCount(0);
   const { profile, readings } = await getSaved(page);

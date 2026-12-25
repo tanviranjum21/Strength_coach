@@ -4,8 +4,13 @@
  */
 
 /** Long holds, head-down positions and all-out efforts raise blood pressure sharply. */
-const STRAINING_EXERCISES = ['pike', 'plank', 'splank', 'bpullup'];
+const STRAINING_EXERCISES = ['pike', 'plank', 'splank', 'bpullup', 'apull'];
 const GENTLE_REPS = [10, 15];
+/** Other rep ranges for exercises with a weight. */
+const REP_STYLES = {
+  heavy: { '5-8': [4, 6], '6-10': [5, 8], '8-12': [6, 10], '10-15': [8, 12], '12-20': [10, 15] },
+  light: { '5-8': [8, 12], '6-10': [10, 15], '8-12': [12, 15], '10-15': [15, 20], '12-20': [15, 25] },
+};
 
 export function hasCondition(profile, ...conditions) {
   return (profile.health || []).some((condition) => conditions.includes(condition));
@@ -19,9 +24,13 @@ export function isAllowed(exercise, profile) {
   return !exercise.advanced && !STRAINING_EXERCISES.includes(exercise.id);
 }
 
-/** The exercise as this person should do it. */
+/** The exercise as this person should do it: health first, then the rep style they like. */
 export function adaptExercise(exercise, profile) {
-  if (!needsGentlePlan(profile) || exercise.timed) return exercise;
+  if (exercise.timed) return exercise;
+  if (!needsGentlePlan(profile)) {
+    const reps = exercise.load && REP_STYLES[profile.reps]?.[exercise.reps.join('-')];
+    return reps ? { ...exercise, reps } : exercise;
+  }
   const [low, high] = exercise.reps;
   return { ...exercise, reps: [Math.max(GENTLE_REPS[0], low), Math.max(GENTLE_REPS[1], high)] };
 }

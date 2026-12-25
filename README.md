@@ -26,14 +26,19 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Asks how you are today.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
   around it, and every change comes with its reason. [How it adapts](#how-it-adapts-to-your-day)
 - **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.
+- **Shows you how.** Every exercise has a moving demo you can pause and drag, and the three mistakes most people make.
+- **Lets you shape the plan.** Choose how the week is split, how long a workout may take, how heavy you like to lift and
+  which muscles come first. Swap, add or remove any exercise.
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
-  each change the plan. If something needs a doctor first, the workouts wait.
+  each change the plan. If something needs a GP first, the workouts wait.
 - **Reads your numbers.** Log blood pressure or blood sugar and see them beside your workouts. A reading that is too
   high or too low closes or eases the workout. [The limits and sources](docs/health-rules.md#health-readings)
-- **Makes a report for your doctor.** One page with your training, weight and readings, ready to print or save as a
+- **Makes a report for your GP.** One page with your training, weight and readings, ready to print or save as a
   PDF. It is made on your device and sent to nobody.
-- **Keeps you going** with a streak that respects rest days, a daily quote and clear next steps.
+- **Keeps you going** with a streak that respects rest days, five daily habits that fill like plates, and milestones
+  measured in Minis, black cabs and Concordes.
+- **Follows UK guidance,** with stones and pounds, mmol/L, and NHS advice on who to call.
 - **Tracks what matters:** strength, body weight, protein, cardio and sets per muscle.
 - **Works without signal.** Entries are kept in your browser and sent to your account when you are back online.
 - **Needs no account to start.** Create one later and everything you logged moves with you.
@@ -70,7 +75,7 @@ are in [`src/domain/check-in.js`](src/domain/check-in.js).
 
 > [!IMPORTANT]
 > Strength Coach gives general guidance, not medical advice, and no clinician has reviewed its rules. They come
-> from published statements listed in [docs/health-rules.md](docs/health-rules.md). Your doctor's word comes first.
+> from published statements listed in [docs/health-rules.md](docs/health-rules.md). Your GP's word comes first.
 
 ## Run it yourself
 

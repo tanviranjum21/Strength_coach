@@ -26,7 +26,7 @@ Published limits for blood pressure differ. The app uses the stricter one.
 | High blood pressure, or heart disease | 10 to 15 reps or more, fewer sets, 30 s more rest, no long holds, no head-down or hardest exercises, three days at most | At least 150 min | 1.2 g per kg |
 
 Cardio starts at 60 minutes for people new to training and rises by 20 minutes a week. The protein goal is lower
-where kidney trouble is more common, and people with kidney disease are told to ask their doctor.
+where kidney trouble is more common, and people with kidney disease are told to ask their GP.
 
 The code is in [`src/domain/health.js`](../src/domain/health.js) and
 [`src/domain/targets.js`](../src/domain/targets.js), and the tests in
@@ -49,19 +49,20 @@ The check-in never opens a workout that is waiting for a doctor. The code is in
 
 People can log blood pressure and blood sugar. Published limits differ, and the app uses the stricter one.
 
-| Reading                                                                   | What happens                                                                                       |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 180 over 120 or higher                                                    | Closed. Wait a minute and measure again. Emergency number for chest pain, stroke signs and similar |
-| 160 over 100 or higher                                                    | Closed for everybody until a lower reading                                                         |
-| Below 90 over 60                                                          | Open. Skip today if dizzy or faint                                                                 |
-| Blood sugar under 70 mg/dL (3.9 mmol/L)                                   | Closed. 15 g of fast sugar, and check again after 15 minutes                                       |
-| Under 100 mg/dL (5.6), and the medicine can cause low blood sugar, or may | Open. 15 g of carbohydrate first                                                                   |
-| 250 mg/dL (13.9) or higher                                                | A lighter workout. No training with ketones or when unwell                                         |
-| 300 mg/dL (16.7) or higher                                                | Closed                                                                                             |
+| Reading                                                                  | What happens                                                                                                                |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 180 over 120 or higher                                                   | Closed. Wait a minute and measure again. 999 for chest pain, stroke signs and similar, otherwise the GP the same day or 111 |
+| 160 over 100 or higher                                                   | Closed for everybody until a lower reading                                                                                  |
+| Below 90 over 60                                                         | Open. Skip today if dizzy or faint                                                                                          |
+| Blood sugar under 4 mmol/L (72 mg/dL)                                    | Closed. 15 to 20 g of fast sugar, and check again after 15 minutes. 999 if it does not come up                              |
+| Under 7 mmol/L (126), and the medicine can cause low blood sugar, or may | Open. 15 g of carbohydrate first                                                                                            |
+| 13 mmol/L (234) or higher                                                | A lighter workout. No training with ketones or when unwell                                                                  |
+| 16.7 mmol/L (300) or higher                                              | Closed                                                                                                                      |
 
 A blood pressure reading counts until the next one, but one older than 30 days cannot open workouts. Blood sugar
 counts for three hours. A good reading never lifts another reason to wait. Somebody without high blood pressure whose
-latest days average 140 over 90 or higher is asked to show the numbers to a doctor.
+latest days average 135 over 85 or higher, the UK line for high blood pressure at home, is asked to show the numbers to a
+GP.
 
 The comparison shows the first days against the latest. It does not claim that training caused the change. The code
 is in [`src/domain/readings.js`](../src/domain/readings.js).
@@ -69,7 +70,21 @@ is in [`src/domain/readings.js`](../src/domain/readings.js).
 The limits were taken from search extracts of the pages below, not from reading each one in full. Check them against
 the originals before relying on them.
 
+## The UK
+
+The app follows UK guidance where it exists: mmol/L first, 999, 111, GPs and pharmacists, 150 minutes of moderate
+movement a week with hard minutes counted twice, five portions of fruit and veg, six to eight drinks, and seven to
+nine hours of sleep. Several UK diabetes services use 14 mmol/L where the app uses 13, the lower of the two. Someone with heart disease is told to follow
+their own fluid limit instead of the drinks goal.
+
 ## Sources
+
+- NICE, [high blood pressure in adults, NG136](https://www.nice.org.uk/guidance/ng136), and NHS,
+  [blood pressure test](https://www.nhs.uk/tests-and-treatments/blood-pressure-test/)
+- Diabetes UK, [blood sugar levels and exercise](https://www.diabetes.org.uk/living-with-diabetes/exercise/blood-sugar-levels)
+- UK Chief Medical Officers, [physical activity guidelines](https://www.gov.uk/government/publications/physical-activity-guidelines-uk-chief-medical-officers-report)
+- NHS, [the Eatwell Guide](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/)
+  and [Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/)
 
 - American Heart Association, resistance training and cardiovascular disease:
   [2023](https://www.ahajournals.org/doi/10.1161/CIR.0000000000001189),

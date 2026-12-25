@@ -45,3 +45,15 @@ export function getWeeksInARow(sessions, today = toDateKey()) {
   }
   return count;
 }
+
+/** The longest run ever, so a milestone is never taken back. */
+export function getLongestRunOfWeeks(sessions) {
+  const weeks = [...new Set(getFinishedSessions(sessions).map((session) => mondayOf(session.date)))].sort();
+  let longest = 0;
+  let run = 0;
+  weeks.forEach((monday, i) => {
+    run = weeks[i - 1] === addDays(monday, -7) ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  });
+  return longest;
+}

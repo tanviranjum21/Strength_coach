@@ -6,10 +6,10 @@ import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
 import { getName, getProfile, today } from '../../services/selectors.js';
 import { save, userId } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
 import { choices } from '../components/fields.js';
 import { icon } from '../components/icons.js';
 import { onActions, onForms, onInputs } from '../events.js';
-import { parseNumber } from '../../content/format.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render, renderInPlace } from '../router.js';
 import { NO_CONDITION } from './welcome.js';
@@ -32,7 +32,7 @@ const QUESTIONS = {
     ],
   },
   heart: {
-    text: 'Has your doctor or heart team said strength training is fine for you?',
+    text: 'Has your GP or heart team said strength training is fine for you?',
     options: [
       { value: 'yes', label: 'Yes' },
       { value: 'no', label: 'Not yet' },
@@ -111,8 +111,10 @@ function weekFields(answers) {
   `;
 }
 
-function personFields({ name, unit, weight = '' }) {
+function personFields({ name, unit, body, weight, pounds }) {
   const isNew = !getProfile();
+  const bodyUnit = body ?? unit;
+  const bodyUnits = { kg: 'kg', st: 'stones and pounds', ...(bodyUnit === 'lb' && { lb: 'lb' }) };
   return html`
     <label class="field field--short">
       First name
@@ -124,27 +126,20 @@ function personFields({ name, unit, weight = '' }) {
         value="${name ?? getName()}"
       />
     </label>
-    <p class="question"><b>Body weight</b></p>
-    <div class="cluster">
-      ${choices('unit', toOptions({ kg: 'kg', lb: 'lb' }), unit)}
-      ${
-        isNew &&
-        html`
-          <input
-            class="input--short"
-            id="setup-weight"
-            name="weight"
-            inputmode="decimal"
-            aria-label="Your body weight"
-            placeholder="Your weight"
-            value="${weight}"
-          />
-        `
-      }
-    </div>
-    <p class="small muted">
-      ${isNew ? 'Used for your protein target. You can leave it empty.' : 'Past lifts are converted if you switch units.'}
-    </p>
+    <p class="question"><b>Your body weight in</b></p>
+    ${choices('body', toOptions(bodyUnits), bodyUnit)}
+    ${
+      isNew &&
+      html`
+        <div class="cluster question">
+          ${bodyWeightFields('setup-weight', bodyUnit, { weight, pounds, hint: 'Your weight' })}
+        </div>
+        <p class="small muted">Used for your protein target. You can leave it empty.</p>
+      `
+    }
+    <p class="question"><b>Gym weights in</b></p>
+    ${choices('unit', toOptions({ kg: 'kg', lb: 'lb' }), unit)}
+    <p class="small muted">Most UK gyms use kg. ${!isNew && 'Past lifts are converted if you switch.'}</p>
   `;
 }
 
@@ -221,7 +216,9 @@ function readForm() {
     eq: form.get('eq'),
     focus: form.get('focus'),
     unit: form.get('unit'),
+    body: form.get('body'),
     weight: form.get('weight') ?? undefined,
+    pounds: form.get('pounds') ?? undefined,
     sore: form.getAll('sore'),
     health: health.filter((value) => value !== 'none'),
     none: health.includes('none'),
@@ -301,23 +298,23 @@ function showError(step, message) {
   error.scrollIntoView({ block: 'center' });
 }
 
-function saveProfile({ none: _none, agree: _agree, weight, ...answers }) {
+function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers }) {
   const previous = getProfile();
   const date = today();
   const check = answers.health.length ? answers.check : { sym: answers.check.sym };
   // A high reading still counts when setup did not ask about blood pressure.
   if (!check.bp && previous?.check?.bp === 'high') check.bp = 'high';
   const next = { ...answers, check };
-  // Swapped exercises only make sense while the week keeps its shape.
-  const keepsSwaps =
+  // Changes made by hand only make sense while the week keeps its shape.
+  const keepsChanges =
     previous &&
     previous.eq === next.eq &&
     previous.days === next.days &&
     String(previous.sore) === String(next.sore) &&
     needsGentlePlan(previous) === needsGentlePlan(next);
 
-  const bodyWeight = parseNumber(weight);
-  if (bodyWeight) save(`weights/${date}`, { date, w: bodyWeight, unit: next.unit });
+  const bodyWeight = readBodyWeight({ weight, pounds }, next.body);
+  if (bodyWeight) save(`weights/${date}`, { date, ...bodyWeight });
   clearDrafts('setup', 'step');
   save('profile', {
     ...previous,
@@ -325,7 +322,8 @@ function saveProfile({ none: _none, agree: _agree, weight, ...answers }) {
     // Read by supabase/reminders.sql, so no one on hold is told to train.
     hold: getHoldReason(next) !== null,
     agreed: next.health.length ? previous?.agreed || date : null,
-    swaps: keepsSwaps ? previous.swaps || {} : {},
+    swaps: keepsChanges ? previous.swaps || {} : {},
+    edits: keepsChanges ? previous.edits : undefined,
     since: previous?.since || date,
   });
   navigate(previous ? 'plan' : 'ready');
@@ -363,7 +361,7 @@ onInputs({
       }
     }
     setDraft('setup', readForm());
-    // Conditions change which questions and days are offered.
-    if (input.name === 'health') renderInPlace(input.id);
+    // Conditions change which questions and days are offered, and stones need a second box.
+    if (['health', 'body'].includes(input.name)) renderInPlace(input.id);
   },
 });

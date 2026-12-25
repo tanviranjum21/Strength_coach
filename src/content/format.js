@@ -1,17 +1,18 @@
 import { parseDateKey } from '../domain/dates.js';
+import { convertWeight } from '../domain/loads.js';
 
 /** At most one decimal: 62.5, 60. */
 export const formatNumber = (value) => String(Math.round(value * 10) / 10);
 
 export const pluralize = (count, noun) => `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`;
 
-const formatDate = (key, options) => parseDateKey(key).toLocaleDateString(undefined, options);
+const formatDate = (key, options) => parseDateKey(key).toLocaleDateString('en-GB', options);
 export const formatDay = (key) => formatDate(key, { weekday: 'short', day: 'numeric', month: 'short' });
 export const formatShortDate = (key) => formatDate(key, { day: 'numeric', month: 'short' });
 export const formatWeekday = (key) => formatDate(key, { weekday: 'short' });
 
 export const formatTime = (timestamp) =>
-  new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  new Date(timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export const formatReps = ([low, high], isTimed) => `${low} to ${high}${isTimed ? ' s' : ''}`;
 
@@ -24,6 +25,18 @@ export function formatSets(entry, exercise, unit) {
   const load = weight == null ? '' : `${formatNumber(weight)} ${unit} × `;
   return `${load}${done.map((set) => set.r).join(', ')}${exercise.timed ? ' s' : ''}`;
 }
+
+const LB_PER_STONE = 14;
+
+/** A body weight the way this person says it: "72.5 kg", or "11 st 6 lb". */
+export function formatBodyWeight({ w, unit }, bodyUnit) {
+  if (bodyUnit !== 'st') return `${formatNumber(convertWeight(w, unit, bodyUnit))} ${bodyUnit}`;
+  const pounds = Math.round(convertWeight(w, unit, 'lb'));
+  return `${Math.floor(pounds / LB_PER_STONE)} st ${pounds % LB_PER_STONE} lb`;
+}
+
+/** Whole numbers with commas: 12,650. */
+export const formatWhole = (value) => Math.round(value).toLocaleString('en-GB');
 
 /** Joins as "a", "a and b" or "a, b and c". */
 export function formatList(items) {

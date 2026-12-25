@@ -2,6 +2,7 @@
 import { account } from '../services/account.js';
 import { getActiveSession, getProfile } from '../services/selectors.js';
 import { countPending, isReady, userId } from '../services/store.js';
+import { playDemos } from './components/demo.js';
 import { $, $$ } from './html.js';
 
 /** @typedef {{ render: () => unknown, mount?: () => void, tab?: string }} View */
@@ -48,6 +49,7 @@ export function render() {
   $('#main').innerHTML = views[name].render();
   updateHeader(name);
   views[name].mount?.();
+  playDemos();
 }
 
 /** Redraws without losing the reader's place or keyboard focus. */
