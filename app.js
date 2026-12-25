@@ -34,23 +34,26 @@ function got(c, fromServer) {
   render();
 }
 async function connect() {
-  const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  const host = window.claude?.use ? window.claude : window.Cloud, use = n => host ? host.use(n).catch(() => null) : Promise.resolve(null);
   use('sample').then(s => { sample = s; sampleKnown = true; if (ready && view() === 'coach') render(); });
   let gave = false; const lastId = ls.get('last');
-  const fallback = m => { if (ready) return; gave = true; uid = null; const k = lastId || 'local'; S = { ...blank(), ...ls.get('data:' + k) }; dirty = ls.get('dirty:' + k) || {}; status(m); ready = true; render(); };
+  const fallback = m => { if (ready) return;
+    // Signed in but slow: stay on this account, so new entries are still sent to it. Never offer setup over a plan we could not read.
+    if (uid) { status(m); if (!S.profile) return; ready = true; render(); return; }
+    gave = true; const k = window.Cloud ? 'local' : lastId || 'local'; S = { ...blank(), ...ls.get('data:' + k) }; dirty = ls.get('dirty:' + k) || {}; status(m); ready = true; render(); };
   const timer = setTimeout(() => fallback('Your saved log cannot be reached yet. This is the copy in this browser.'), 10000);
   const [d, u] = await Promise.all([use('db'), use('user')]), id = u && await u.id().catch(() => null);
-  if (!d || !id) { clearTimeout(timer); fallback('Your log is being kept in this browser only.'); return; }
-  const before = gave ? { S, dirty, same: lastId === id } : null, localDirty = lastId === 'local' ? ls.get('dirty:local') || {} : {};
+  if (!d || !id) { clearTimeout(timer); fallback(window.Cloud ? 'Your log is kept in this browser only. Sign in to save it to an account.' : 'Your log is being kept in this browser only.'); return; }
+  const before = gave ? { S, dirty, same: lastId === id } : null, localDirty = ls.get('dirty:local') || {};
   if (!before || !before.same) {
     S = { ...blank(), ...ls.get('data:' + id) }; dirty = ls.get('dirty:' + id) || {};
     // Entries made before the account answered move over; a profile only if the account has none.
     for (const [k, q] of Object.entries({ ...localDirty, ...(before?.dirty || {}) })) if (k.includes('/')) { dirty[k] ??= q; lay(k, q.d ? undefined : q.v); }
   }
   const spare = before?.S.profile || (localDirty.profile && localDirty.profile.v);
-  uid = id; db = d; ls.set('dirty:local', {});
+  uid = id; db = d; persist();
   let wait = new Set(['profile', 'chat', ...COLS]);
-  const heard = (c, cached) => { if (!cached) wait.delete(c); if (!wait.size) { clearTimeout(timer); if (!failed) status(''); flush(); if (!ready) { ready = true; render(); } } };
+  const heard = (c, cached) => { if (!cached) wait.delete(c); if (!wait.size) { clearTimeout(timer); ls.set('dirty:local', {}); ls.set('data:local', null); if (!failed) status(''); flush(); if (!ready) { ready = true; render(); } } };
   const err = c => e => { wait.delete(c); if (!wait.size) clearTimeout(timer); failed = 'Your account stopped answering. Entries are kept in this browser. Reopen the page to reconnect.'; status(); if (!ready) { ready = true; render(); } };
   for (const c of ['profile', 'chat']) ref(c).onSnapshot(s => {
     const cached = s.metadata.fromCache; if (cached && !s.exists) return;
@@ -68,14 +71,14 @@ async function connect() {
 let editId = null, busy = false, summary = null, chosen = null, drafts = ls.get('drafts') || {}, rest = ls.get('rest'), audio = null, newPlate = false;
 const P = () => S.profile;
 const active = () => editId ? S.sessions[editId] : Object.values(S.sessions).filter(s => s.status === 'active').sort((a, b) => b.start - a.start)[0];
-const view = () => { const h = location.hash.slice(1); if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary'].includes(h) ? h : 'today'; };
+const view = () => { const h = location.hash.slice(1); if (h === 'account' && window.Cloud) return h; if (!P()) return 'setup'; if (h === 'workout' && !active()) return 'today'; return ['today', 'progress', 'plan', 'coach', 'workout', 'setup', 'summary'].includes(h) ? h : 'today'; };
 const go = v => { if (location.hash.slice(1) === v) render(); else location.hash = v; scrollTo(0, 0); };
 const VIEWS = {};
 function render() {
   if (!ready) return; const v = view();
   main.innerHTML = VIEWS[v]();
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash.slice(1) === ({ workout: 'today', summary: 'today', setup: 'plan' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  $('nav').hidden = !P();
+  $('nav').hidden = !P() && v !== 'account';
   main.querySelectorAll('[data-keep]').forEach(e => { if (drafts[e.id] != null) e.value = drafts[e.id]; });
   AFTER[v]?.();
 }
@@ -86,7 +89,7 @@ const aim = (e, t, u) => `${t.sets} × ${range(e, t.r)}${t.w != null ? ` at ${f1
 
 VIEWS.setup = () => {
   const p = { level: 'new', days: 3, eq: 'g', focus: 'both', unit: 'kg', sore: [], ...(P() || {}), ...(drafts.setup || {}) };
-  return `<div class="hero"><div class="wrap"><div><h1>${P() ? 'Change your setup' : 'Build muscle, get fitter'}</h1><p>${P() ? 'Your logged workouts stay as they are.' : 'Answer six questions. You get a weekly plan with a target for every set, and it adjusts to what you lift.'}</p></div>${bell(3, 4)}</div></div>
+  return `<div class="hero"><div class="wrap"><div><h1>${P() ? 'Change your setup' : 'Build muscle, get fitter'}</h1><p>${P() ? 'Your logged workouts stay as they are.' : 'Answer six questions. You get a weekly plan with a target for every set, and it adjusts to what you lift.'}</p>${!P() && window.Cloud && !uid ? '<p style="margin:0"><a href="#account" style="color:#fff">Already have an account? Sign in</a></p>' : ''}</div>${bell(3, 4)}</div></div>
   <section class="wrap"><form id="setup">
   <fieldset><legend>How long have you trained with weights?</legend><div class="ch">${opts('level', [['new', 'New to it', 'Under 6 months, or coming back'], ['some', 'Some experience', '6 months to 2 years'], ['exp', 'Experienced', 'Over 2 years, steadily']], p.level)}</div></fieldset>
   <fieldset><legend>How many days a week can you train?</legend><div class="ch">${opts('days', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], p.days)}</div></fieldset>
@@ -239,6 +242,21 @@ VIEWS.plan = () => {
   <section class="wrap"><h2>How your targets move</h2><div class="days"><div><h3>Add reps, then weight</h3><p>You add a rep at the same weight until every set reaches the top of the range. Then the weight goes up and the reps start again.</p></div><div><h3>Stop just short of failure</h3><p>End most sets with one to three good reps left. The last set of small exercises can go closer.</p></div><div><h3>Back off on purpose</h3><p>Two sessions below the range drop the weight by 10%.${p.level === 'new' ? '' : ' After five steady weeks you get a lighter one.'}</p></div></div></section>`;
 };
 
+/* Account, on the public website only */
+let accMsg = '';
+VIEWS.account = () => {
+  const C = window.Cloud, unsent = Object.keys(dirty).length, box = b => `<section class="wrap" style="max-width:640px"><h1>${b}<p id="amsg" role="status" style="margin-top:14px;font-weight:500">${esc(accMsg)}</p></section>`;
+  if (C.recovery) return box(`Choose a new password</h1><form id="newpass" class="f" style="margin-top:18px"><label class="f">New password, at least 8 characters<input id="np" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="pri">Save password</button></div></form>`);
+  if (!uid) return box(`Keep your progress</h1><p style="margin-top:10px">An account saves your training online, so you can sign in and see it on any device.${S.profile ? ' What you have logged in this browser moves into it.' : ''}</p>
+  <form id="auth" class="f" style="gap:14px"><label class="f">Email<input id="em" type="email" autocomplete="email" required></label><label class="f">Password, at least 8 characters<input id="pw" type="password" autocomplete="current-password" minlength="8" required></label><div class="row"><button class="pri" value="in">Sign in</button><button value="up">Create account</button><button type="button" class="txt" data-act="forgot">Forgot password</button></div></form><p class="sm mut" style="margin-top:12px">By creating an account you agree to your entries being stored as described in the <a href="privacy.html" style="color:inherit">privacy notice</a>.</p>`);
+  return box(`Your account</h1><p style="margin-top:10px">Signed in as <b style="overflow-wrap:anywhere">${esc(C.email())}</b>. ${unsent ? `${pl(unsent, 'change')} not sent yet.` : 'Everything is saved to your account.'}</p><p>${pl(E.done(S.sessions).length, 'workout')} logged. <a href="#progress" class="txt" style="padding:0">See your progress</a></p>
+  <div class="row"><button data-act="signout">Sign out</button><a class="txt" href="privacy.html">Privacy notice</a></div>
+  <details style="margin-top:26px"><summary>Delete account</summary><p>This erases your account and everything you have logged. It cannot be undone.</p><form id="delacc" class="row"><input id="delw" aria-label="Type DELETE to confirm" placeholder="Type DELETE" autocomplete="off" style="flex:1"><button>Delete for good</button></form></details>`);
+};
+const tell = m => { accMsg = m; if ($('#amsg')) $('#amsg').textContent = m; };
+async function acc(job) { if (acc.on) return; acc.on = true; Cloud.busy = true; tell('One moment.'); try { await job(); } catch (e) { tell(e.message); } acc.on = false; Cloud.busy = false; }
+const reopen = h => { history.replaceState(null, '', '#' + h); location.reload(); };
+
 /* Coach chat */
 VIEWS.coach = () => {
   const m = S.chat.msgs || [];
@@ -286,6 +304,8 @@ function toast(m, undo) { const t = $('#toast'); t.textContent = m; if (undo) { 
 
 /* ---------- Events ---------- */
 const ACT = {
+  forgot: () => acc(async () => { const e = $('#em'); if (!e.value || !e.checkValidity()) return tell('Enter your email first, then choose Forgot password.'); await Cloud.reset(e.value.trim()); tell('If that email has an account, a reset link is on its way.'); }),
+  signout: b => acc(async () => { await flush(); if (Object.keys(dirty).length && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sign out and lose them'; return tell('Some changes have not been sent yet. Connect to the internet first, or sign out and lose them.'); } clearTimeout(put.t); await Cloud.signOut(); reopen('account'); }),
   start, finish, resume: () => { editId = null; go('workout'); }, home: () => go('today'),
   discard() { const s = active(); put('sessions/' + s.id, undefined); setRest(null); go('today'); toast('Workout discarded.', () => { saveS(s); }); },
   prot(b) { const d = today(), n = Math.max(0, (S.days[d]?.protein || 0) + +b.dataset.v); put('days/' + d, { date: d, protein: n }); render(); },
@@ -336,7 +356,11 @@ document.addEventListener('submit', e => {
   if (id === 'cardio') { const m = num($('#cmin').value); if (!m || m > 1000) return toast('Enter the minutes, from 1 to 1000.'); const k = 'cardio/' + d + '-' + Math.random().toString(36).slice(2, 8); put(k, { date: d, type: $('#ctype').value, min: Math.round(m) }); clearDraft('cmin'); render(); toast('Cardio added.', () => put(k, undefined)); }
   if (id === 'weigh') { const w = num($('#bw').value); if (!w || w < 20 || w > 900) return toast(`Enter your weight in ${p.unit}.`); const old = S.weights[d]; put('weights/' + d, { date: d, w, unit: p.unit }); clearDraft('bw'); render(); toast('Weight saved.', () => put('weights/' + d, old)); }
   if (id === 'chat') ask($('#q').value);
+  if (id === 'auth') { const up = e.submitter?.value === 'up', em = $('#em').value.trim(), pw = $('#pw').value; acc(async () => { if (up && !await Cloud.signUp(em, pw)) return tell('Check your email for a link to confirm your account.'); if (!up) await Cloud.signIn(em, pw); reopen('today'); }); }
+  if (id === 'newpass') acc(async () => { await Cloud.setPassword($('#np').value); reopen('today'); });
+  if (id === 'delacc') { if ($('#delw').value.trim() !== 'DELETE') return tell('Type DELETE in capitals to confirm.'); acc(async () => { clearTimeout(put.t); clearTimeout(flush.t); await Cloud.deleteAccount(); reopen('account'); }); }
 });
 addEventListener('hashchange', () => { if (location.hash !== '#workout') editId = null; render(); });
+if (window.Cloud) $('#tabs').insertAdjacentHTML('beforeend', `<a href="#account">${Cloud.email() ? 'Account' : 'Sign in'}</a>`);
 connect();
 }

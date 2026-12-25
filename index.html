@@ -48,12 +48,12 @@ details summary{cursor:pointer;padding:10px 0;font-weight:500}
 .msg{max-width:70ch;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{background:var(--pan);border-radius:8px;padding:12px 16px;margin-left:auto;width:fit-content}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 48px}
-@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}nav a{padding:12px 10px}}
+@media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}nav a{padding:12px 7px}}
 @media(prefers-reduced-motion:no-preference){.plate.new{animation:slide .5s ease-out}@keyframes slide{from{transform:translateX(200px);opacity:0}}}
 </style></head><body>
 <nav aria-label="Main"><div class="wrap" id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div></nav>
 <div id="save" role="status" hidden><div class="wrap"></div></div>
 <main id="main"><div class="hero"><div class="wrap"><div><h1>Strength coach</h1><p>Opening your training log.</p></div></div></div></main>
 <div id="rest" hidden></div><div id="toast" role="status" hidden></div>
-<script src="engine.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="vendor/supabase-2.120.0.js"></script><script src="cloud.js"></script><script src="engine.js"></script><script src="app.js"></script>
 </body></html>
