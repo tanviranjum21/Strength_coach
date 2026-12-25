@@ -1,7 +1,7 @@
 /** Runs the built app on a server of its own, which is then switched off for real. */
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FakeSupabase } from './fake-supabase.js';
@@ -84,23 +84,22 @@ test.describe('without signal', () => {
 
     build(folder);
     appendFileSync(path.join(folder, 'src/styles/base.css'), 'body { --new: yes; }');
-    // As a real build would: other contents, other version.
+    // As a real build would: other contents, so another version.
     const worker = path.join(folder, 'service-worker.js');
-    appendFileSync(worker, '\nBUILD.changed = true;');
-    execFileSync('sed', ['-i.bak', 's/"version":"/"version":"new-/', worker]);
+    writeFileSync(worker, readFileSync(worker, 'utf8').replace('"version":"', '"version":"new-'));
 
-    const waits = page.evaluate(async () => {
+    await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready;
       await registration.update();
       while (!registration.waiting) await new Promise((resolve) => setTimeout(resolve, 50));
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await waits;
     await page.waitForTimeout(500);
     await expect(page.locator('.exercise-card').first()).toBeVisible();
     expect(await isNew()).toBe('');
 
     await goTo(page, 'today');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Hey');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     // The page reloads itself here, which can cut a question short.
     await expect.poll(() => isNew().catch(() => 'reloading')).toBe('yes');
