@@ -239,7 +239,10 @@ export const progressView = {
       <section class="container section">
         <h2>Health readings</h2>
         <p>Log blood pressure or blood sugar, and see it beside your training.</p>
-        <a class="button" href="#health">Open health readings</a>
+        <div class="cluster">
+          <a class="button" href="#health">Open health readings</a>
+          <a class="button" href="#report">Report for my doctor</a>
+        </div>
       </section>
       <section class="container section split">
         ${workoutHistory(sessions)}

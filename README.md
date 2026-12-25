@@ -31,6 +31,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
   each change the plan. If something needs a doctor first, the workouts wait.
 - **Reads your numbers.** Log blood pressure or blood sugar and see them beside your workouts. A reading that is too
   high or too low closes or eases the workout. [The limits and sources](docs/health-rules.md#health-readings)
+- **Makes a report for your doctor.** One page with your training, weight and readings, ready to print or save as a
+  PDF. It is made on your device and sent to nobody.
 - **Keeps you going** with a streak that respects rest days, a daily quote and clear next steps.
 - **Tracks what matters:** strength, body weight, protein, cardio and sets per muscle.
 - **Works without signal.** Entries are kept in your browser and sent to your account when you are back online.

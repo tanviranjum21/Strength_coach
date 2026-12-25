@@ -14,6 +14,7 @@ import { profileView } from './ui/views/profile.js';
 import { progressView } from './ui/views/progress.js';
 import { readyView } from './ui/views/ready.js';
 import { remindersView } from './ui/views/reminders.js';
+import { reportView } from './ui/views/report.js';
 import { setupView } from './ui/views/setup.js';
 import { todayView } from './ui/views/today.js';
 import { welcomeView } from './ui/views/welcome.js';
@@ -30,6 +31,7 @@ registerViews(
     summary: summaryView,
     progress: progressView,
     health: healthView,
+    report: reportView,
     plan: planView,
     profile: profileView,
     reminders: remindersView,

@@ -15,6 +15,7 @@ const menuContent = () => {
     <a href="#profile">Profile and next steps</a>
     <a href="#reminders">Workout days and streak</a>
     <a href="#health">Health readings</a>
+    <a href="#report">Report for my doctor</a>
     <a href="#setup">Change my setup</a>
     ${account && html`<a href="#account">${userId ? 'Account' : 'Sign in or create account'}</a>`}
     <a href="privacy.html">Privacy notice</a>

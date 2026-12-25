@@ -34,8 +34,8 @@ function getScale(points) {
   };
 }
 
-function drawChart(svg, { points, names = [], workouts = [] }) {
-  const width = svg.clientWidth;
+function drawChart(svg, { points, names = [], workouts = [], fixedWidth }) {
+  const width = fixedWidth ?? svg.clientWidth;
   if (!width) return [];
   const { step, min, max } = getScale(points);
   const start = parseDateKey(points[0].date).getTime();
@@ -189,6 +189,12 @@ export function mountLineChart(container, chart) {
   });
   svg.draw();
   observer.observe(svg);
+}
+
+/** Draws only the plot. Give paper a fixed width, because printing changes the size of the page. */
+export function drawStaticChart(svg, chart, fixedWidth = svg.clientWidth) {
+  svg.setAttribute('viewBox', `0 0 ${fixedWidth} ${HEIGHT}`);
+  drawChart(svg, { ...chart, fixedWidth });
 }
 
 /** Call before a screen with charts is redrawn. */

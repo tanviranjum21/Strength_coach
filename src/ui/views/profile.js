@@ -1,7 +1,6 @@
 import { GOALS, LEVELS } from '../../content/options.js';
-import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { convertWeight } from '../../domain/loads.js';
-import { getBestScore, getHistory } from '../../domain/progression.js';
+import { getTopGains } from '../../domain/progression.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { getWeeksInARow, getWorkoutStreak } from '../../domain/streak.js';
 import { account } from '../../services/account.js';
@@ -23,24 +22,6 @@ import { html } from '../html.js';
 import { EQUIPMENT_SUMMARY } from './plan.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000];
-const GAINS_SHOWN = 4;
-
-/** The exercises that improved most, from the first session to the latest. */
-function getTopGains(sessions, unit) {
-  const ids = new Set(sessions.flatMap((session) => session.ex.map((entry) => entry.id)));
-  return [...ids]
-    .flatMap((id) => {
-      const exercise = EXERCISE_BY_ID[id];
-      const history = exercise ? getHistory(state.sessions, id, unit) : [];
-      if (history.length < 2) return [];
-      const first = getBestScore(history.at(-1), exercise);
-      const latest = getBestScore(history[0], exercise);
-      return [{ exercise, first, latest, gain: (latest - first) / first }];
-    })
-    .filter(({ gain }) => gain > 0.005)
-    .sort((a, b) => b.gain - a.gain)
-    .slice(0, GAINS_SHOWN);
-}
 
 function getHeadline(sessions, profile) {
   if (!sessions.length)
@@ -107,7 +88,7 @@ function totals(sessions, profile) {
 }
 
 function gainsList(sessions, { unit }) {
-  const gains = getTopGains(sessions, unit);
+  const gains = getTopGains(state.sessions, unit);
   const largest = Math.max(0.01, ...gains.map(({ gain }) => gain));
   const unitOf = (exercise) => (exercise.load ? unit : exercise.timed ? 's' : 'reps');
   return html`

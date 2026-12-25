@@ -114,6 +114,7 @@ const results = (chart) => html`
     }
     <div id="reading-chart"></div>
     ${comparison(chart)}
+    <a class="button" href="#report">Make a report for my doctor</a>
     ${
       chart.type === 'bp' &&
       isWorthShowing(chart.days, getProfile()) &&

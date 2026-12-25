@@ -160,3 +160,20 @@ export function getPersonalBests(sessions, session) {
     return now > before + 0.01 ? [{ id: entry.id, now, before }] : [];
   });
 }
+
+/** The exercises that improved most, from the first session to the latest. */
+export function getTopGains(sessions, unit, limit = 4) {
+  const ids = new Set(getFinishedSessions(sessions).flatMap(({ ex }) => ex.map(({ id }) => id)));
+  return [...ids]
+    .flatMap((id) => {
+      const exercise = EXERCISE_BY_ID[id];
+      const history = exercise ? getHistory(sessions, id, unit) : [];
+      if (history.length < 2) return [];
+      const first = getBestScore(history.at(-1), exercise);
+      const latest = getBestScore(history[0], exercise);
+      return [{ exercise, first, latest, gain: (latest - first) / first }];
+    })
+    .filter(({ gain }) => gain > 0.005)
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, limit);
+}

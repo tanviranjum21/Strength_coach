@@ -471,3 +471,71 @@
 .reading-advice {
   margin-bottom: var(--space-4);
 }
+
+/* Report for a doctor */
+.report-options > * + * {
+  margin-top: var(--space-4);
+}
+
+.report {
+  max-width: 50rem;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-small);
+}
+
+.report section {
+  margin-top: var(--space-5);
+}
+
+.report__facts {
+  margin: var(--space-2) 0 0;
+}
+
+.report__facts > div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+
+.report__facts dt {
+  color: var(--color-muted);
+}
+
+.report__facts dd {
+  margin: 0;
+}
+
+.report__alert {
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-ink);
+}
+
+.report__chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--space-3);
+}
+
+.report__chart--paper {
+  display: none;
+}
+
+.report__questions {
+  white-space: pre-wrap;
+}
+
+.report__readings ul {
+  padding: 0;
+  columns: 16rem;
+  list-style: none;
+}
+
+@media (max-width: 640px) {
+  .report__facts > div {
+    grid-template-columns: 1fr;
+  }
+}
