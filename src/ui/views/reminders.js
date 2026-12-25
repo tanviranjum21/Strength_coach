@@ -1,6 +1,7 @@
 /** Choosing workout days, a time, and how to be reminded. */
 import { config } from '../../config.js';
 import { SUGGESTED_DAYS, WEEKDAYS, WEEKDAYS_FROM_MONDAY } from '../../content/options.js';
+import { PUSH_PROBLEMS, TEST_RESULTS } from '../../content/push.js';
 import { account } from '../../services/account.js';
 import { getPushState, sendTestPush, turnOffPush, turnOnPush } from '../../services/push.js';
 import { getProfile, today } from '../../services/selectors.js';
@@ -34,18 +35,6 @@ function emailField(reminder) {
     </fieldset>
   `;
 }
-
-const PUSH_PROBLEMS = {
-  refused: 'Notifications are not allowed, so nothing was turned on.',
-  'not-ready': 'Notifications are not set up on this site yet. Your days are saved.',
-  failed: 'This device could not turn on notifications. Check your connection and try again.',
-};
-const TEST_RESULTS = {
-  sent: 'Sent. It should arrive within a minute.',
-  wait: 'One was just sent. Wait a moment and try again.',
-  'no-device': 'This device is not registered yet. Try again in a moment.',
-  'signed-out': 'Sign in again first.',
-};
 
 const wantsPush = (reminder) => Boolean(reminder?.push || reminder?.pushStreak);
 
