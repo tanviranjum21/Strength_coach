@@ -37,6 +37,22 @@ Each saved item is one row in `public.entries`:
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
 > needs a migration, so give it a clear name in code and leave the stored one alone.
 
+## Working without signal
+
+The app installs from the browser (`manifest.webmanifest`) and opens with no connection.
+
+- `scripts/build.js` lists every file, makes a version from their contents, and writes `service-worker.js` from
+  `src/service-worker.js`. It keeps all of them on the device, fonts included. `npm start` serves the source without
+  it, so local changes show at once. To try the real thing: `npm run build`, then `node scripts/serve.js out`.
+- A new version is fetched in the background. `services/offline.js` moves to it when the app is opened or returned to,
+  and never during a workout or while somebody is typing.
+- What people log does not pass through the service worker. It is in browser storage, as described above.
+- An iPhone gives the home screen app its own storage. A log without an account does not follow it there, so
+  `ui/views/install.js` asks those people to sign in first.
+
+To withdraw offline use, publish a `service-worker.js` that deletes its caches and unregisters itself. Deleting the
+file alone leaves old copies on people's phones.
+
 ## Drawing screens
 
 A view is an object with `render()`, which returns markup, and an optional `mount()` for things that need the

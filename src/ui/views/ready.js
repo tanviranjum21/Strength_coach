@@ -59,7 +59,7 @@ export const readyView = {
         html`
           <section class="container section">
             <h2>Keep it on every device</h2>
-            <p>Right now your plan is only in this browser. A free account saves it.</p>
+            <p>Right now your plan is only on this device. A free account saves it.</p>
             <a class="button button--primary" href="#account">Create a free account</a>
           </section>
         `

@@ -21,6 +21,7 @@ const getRequestedView = () => location.hash.slice(1);
 export function getCurrentView() {
   const requested = getRequestedView();
   if (requested === 'account' && account) return 'account';
+  if (requested === 'install') return 'install';
   if (!getProfile()) return requested === 'setup' || userId ? 'setup' : 'welcome';
   if (requested === 'workout' && !getActiveSession() && !isEditingWorkout()) return 'today';
   return requested !== 'welcome' && requested !== 'account' && views[requested] ? requested : 'today';
@@ -30,7 +31,7 @@ function updateHeader(name) {
   const isVisitor = !getProfile();
   const { classList } = document.body;
   classList.toggle('is-visitor', isVisitor);
-  // A first-time visitor has nothing to lose yet, so the "only in this browser" bar can wait.
+  // A first-time visitor has nothing to lose yet, so the "only on this device" bar can wait.
   classList.toggle(
     'has-nothing-saved',
     isVisitor && !document.documentElement.dataset.moved && !countPending(),

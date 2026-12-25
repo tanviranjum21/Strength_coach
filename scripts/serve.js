@@ -4,7 +4,8 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-const ROOT = path.resolve(import.meta.dirname, '..');
+/** Pass a folder to serve that one, such as `node scripts/serve.js out` for the built app. */
+const ROOT = path.resolve(import.meta.dirname, '..', process.argv[2] ?? '');
 const PORT = Number(process.env.PORT) || 4173;
 const TYPES = {
   '.css': 'text/css',
@@ -12,6 +13,8 @@ const TYPES = {
   '.js': 'text/javascript',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2',
 };
 
 async function handle(request, response) {

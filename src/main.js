@@ -1,6 +1,7 @@
 /** Starts the app. */
 import { connect, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
+import { startOffline } from './services/offline.js';
 import { listenForEvents, onActions } from './ui/events.js';
 import { $, html } from './ui/html.js';
 import { closeMenu, setUpMenu } from './ui/menu.js';
@@ -10,6 +11,7 @@ import { accountView } from './ui/views/account.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
 import { healthView } from './ui/views/health.js';
+import { installView } from './ui/views/install.js';
 import { planView } from './ui/views/plan.js';
 import { profileView } from './ui/views/profile.js';
 import { progressView } from './ui/views/progress.js';
@@ -38,6 +40,7 @@ registerViews(
     profile: profileView,
     reminders: remindersView,
     account: accountView,
+    install: installView,
   },
   { isEditingWorkout },
 );
@@ -71,6 +74,8 @@ addEventListener('hashchange', () => {
   closeMenu();
   render();
 });
+
+startOffline({ isBusy: () => isMidTask() || Boolean(account?.isBusy || account?.isRecovering) });
 
 connect((change) => {
   if (change === 'notice') showNotice();

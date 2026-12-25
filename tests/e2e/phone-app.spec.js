@@ -1,0 +1,175 @@
+/** Runs the built app on a server of its own, which is then switched off for real. */
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { FakeSupabase } from './fake-supabase.js';
+import {
+  completeSetup,
+  expect,
+  expectNoSidewaysScroll,
+  getSaved,
+  goTo,
+  startWorkout,
+  test,
+} from './helpers.js';
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+const build = (folder) => execFileSync('node', ['scripts/build.js', folder]);
+
+async function serve(folder, port) {
+  const server = spawn('node', ['scripts/serve.js', folder], { env: { ...process.env, PORT: String(port) } });
+  await once(server.stdout, 'data');
+  return async () => {
+    server.kill();
+    await once(server, 'exit');
+  };
+}
+
+const isKept = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+
+test.describe('without signal', () => {
+  let folder;
+  let port;
+  let stop;
+
+  test.beforeEach(async ({ page: _page }, { parallelIndex }) => {
+    folder = mkdtempSync(path.join(tmpdir(), 'strength-coach-'));
+    port = 4300 + parallelIndex;
+    build(folder);
+    stop = await serve(folder, port);
+  });
+  test.afterEach(async () => {
+    await stop?.();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  test('opens and logs a whole workout with the server gone', async ({ page }) => {
+    const address = `http://localhost:${port}/`;
+    await page.goto(address);
+    await isKept(page);
+    await completeSetup(page, { weight: '75' });
+    await stop();
+    stop = null;
+
+    await page.goto(address);
+    await startWorkout(page);
+    await page.fill('#w-0-0', '40');
+    await page.locator('[data-action="workout:tick"]').first().click();
+    await page.reload();
+    await page.click('[data-action="workout:finish"]');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('done');
+    expect(Object.values((await getSaved(page)).sessions)[0].status).toBe('done');
+
+    // The app's own typeface has to be there too.
+    const fonts = await page.evaluate(() =>
+      document.fonts.load('700 20px "Barlow Condensed"').then((found) => found.length),
+    );
+    expect(fonts).toBeGreaterThan(0);
+    await page.goto(`${address}privacy.html`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('keeps about you');
+  });
+
+  test('takes a new version on the next visit, but not during a workout', async ({ page }) => {
+    const address = `http://localhost:${port}/`;
+    const isNew = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--new').trim());
+    await page.goto(address);
+    await isKept(page);
+    await completeSetup(page, { weight: '75' });
+    await page.reload();
+    await startWorkout(page);
+
+    build(folder);
+    appendFileSync(path.join(folder, 'src/styles/base.css'), 'body { --new: yes; }');
+    // As a real build would: other contents, other version.
+    const worker = path.join(folder, 'service-worker.js');
+    appendFileSync(worker, '\nBUILD.changed = true;');
+    execFileSync('sed', ['-i.bak', 's/"version":"/"version":"new-/', worker]);
+
+    const waits = page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.update();
+      while (!registration.waiting) await new Promise((resolve) => setTimeout(resolve, 50));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waits;
+    await page.waitForTimeout(500);
+    await expect(page.locator('.exercise-card').first()).toBeVisible();
+    expect(await isNew()).toBe('');
+
+    await goTo(page, 'today');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    // The page reloads itself here, which can cut a question short.
+    await expect.poll(() => isNew().catch(() => 'reloading')).toBe('yes');
+    const caches = await page.evaluate(() => window.caches.keys());
+    expect(caches).toHaveLength(1);
+  });
+});
+
+test('somebody signed in gets their log at once without signal', async ({ page, context }) => {
+  const supabase = new FakeSupabase();
+  await supabase.attach(context);
+  await page.goto('/');
+  await completeSetup(page, { name: 'Mia', weight: '75' });
+  await goTo(page, 'account');
+  await page.click('#mode-up');
+  await page.fill('#first-name', 'Mia');
+  await page.fill('#email', 'one@example.com');
+  await page.fill('#password', 'password1');
+  await page.click('#sign-in-button');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hey Mia');
+
+  supabase.isOffline = true;
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hey Mia', { timeout: 1500 });
+  await expect(page.locator('#notice')).toContainText('No signal. Keep going');
+});
+
+test('an iPhone is told how to add the app, and to sign in so the log comes too', async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: IPHONE, viewport: { width: 390, height: 844 } });
+  await new FakeSupabase().attach(context);
+  const page = await context.newPage();
+  await page.goto('/');
+  await completeSetup(page, { weight: '75' });
+  await goTo(page, 'today');
+  await expect(page.locator('.streak')).toBeVisible();
+  await expect(page.locator('#install-card')).toHaveCount(0);
+
+  await startWorkout(page);
+  await page.fill('#w-0-0', '40');
+  await page.locator('[data-action="workout:tick"]').first().click();
+  await page.click('[data-action="workout:finish"]');
+  await goTo(page, 'today');
+  await page.locator('#install-card a').click();
+  await expect(page.locator('.install-steps')).toContainText('Add to Home Screen');
+  await expect(page.locator('.install-steps')).toContainText('Sign in once inside the app');
+  await expect(page.locator('#install-sign-in')).toContainText('Sign in first');
+  await expectNoSidewaysScroll(page);
+
+  await goTo(page, 'today');
+  await page.click('[data-action="install:hide"]');
+  await expect(page.locator('#install-card')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.streak')).toBeVisible();
+  await expect(page.locator('#install-card')).toHaveCount(0);
+  await context.close();
+});
+
+test('offers one tap where the browser can install', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page);
+  await goTo(page, 'install');
+  await expect(page.locator('.install-steps')).toBeVisible();
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt');
+    event.prompt = async () => (window.wasAsked = true);
+    dispatchEvent(event);
+  });
+  await page.click('[data-action="install:ask"]');
+  expect(await page.evaluate(() => window.wasAsked)).toBe(true);
+  await expect(page.locator('.install-steps')).toBeVisible();
+});

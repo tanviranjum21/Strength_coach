@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Strength Coach",
+  "short_name": "Strength",
+  "description": "Tells you what to lift next, and why. Built around your goal and your health.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#c4122f",
+  "theme_color": "#c4122f",
+  "categories": ["health", "fitness"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Start workout", "url": "./#check-in" },
+    { "name": "Log a health reading", "url": "./#health" }
+  ]
+}

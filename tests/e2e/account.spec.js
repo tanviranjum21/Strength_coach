@@ -38,7 +38,7 @@ test('entries logged before signing up move into the account and reach other dev
   const supabase = new FakeSupabase();
   const phone = await openDevice(browser, supabase);
   await logOneSet(phone);
-  await expect(phone.locator('#notice')).toContainText('this browser only');
+  await expect(phone.locator('#notice')).toContainText('this device only');
   await submitAccount(phone, 'up', EMAIL, PASSWORD, 'Sam <b>');
   await expect(phone.getByRole('heading', { level: 1 })).toHaveText('Hey Sam <b>');
   await expect(phone.locator('#notice')).toBeHidden();

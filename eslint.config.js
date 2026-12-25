@@ -22,6 +22,10 @@ export default [
     },
   },
   { files: ['src/!(domain)/**/*.js', 'src/*.js'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['src/service-worker.js'],
+    languageOptions: { globals: { ...globals.serviceworker, BUILD: 'readonly' } },
+  },
   { files: ['scripts/**', 'tests/**', '*.config.js'], languageOptions: { globals: globals.node } },
   { files: ['tests/e2e/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   domainOnly,

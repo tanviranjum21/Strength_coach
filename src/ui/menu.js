@@ -1,4 +1,5 @@
 import { account } from '../services/account.js';
+import { isInstalled } from '../services/install.js';
 import { getName } from '../services/selectors.js';
 import { userId } from '../services/store.js';
 import { onActions } from './events.js';
@@ -19,6 +20,7 @@ const menuContent = () => {
     <a href="#report">Report for my GP</a>
     <a href="#setup">Change my setup</a>
     ${account && html`<a href="#account">${userId ? 'Account' : 'Sign in or create account'}</a>`}
+    ${!isInstalled() && html`<a href="#install">Get the phone app</a>`}
     <a href="privacy.html">Privacy notice</a>
     ${userId && html`<button type="button" data-action="account:sign-out-from-menu">Sign out</button>`}
   `;

@@ -26,6 +26,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Asks how you are today.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
   around it, and every change comes with its reason. [How it adapts](#how-it-adapts-to-your-day)
 - **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.
+- **Works in a basement gym.** Install it on your phone. It opens, plans and logs without signal, and syncs later.
 - **Shows you how.** Every exercise has a moving demo you can pause and drag, and the three mistakes most people make.
 - **Lets you shape the plan.** Choose how the week is split, how long a workout may take, how heavy you like to lift and
   which muscles come first. Swap, add or remove any exercise.

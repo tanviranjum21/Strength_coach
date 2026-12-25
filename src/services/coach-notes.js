@@ -168,7 +168,7 @@ export function getNextSteps() {
   if (account && !userId) {
     steps.push({
       title: 'Save your progress to an account',
-      detail: 'Right now it is only in this browser.',
+      detail: 'Right now it is only on this device.',
       action: 'go:account',
       label: 'Sign in',
     });

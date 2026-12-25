@@ -10,13 +10,14 @@ import { readLocal, writeLocal } from './storage.js';
 const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings'];
 const SAVE_DELAY_MS = 500;
 const RETRY_MS = 15_000;
-const SLOW_ACCOUNT_MS = 10_000;
+const SLOW_ACCOUNT_MS = 3000;
 const LOCAL_USER = 'local';
 
 const MESSAGES = {
-  localOnly: 'Your log is kept in this browser only.',
-  slow: 'Your saved log cannot be reached yet. This is the copy in this browser.',
-  notSent: 'Not saved to your account yet. Entries are kept in this browser and will be sent again.',
+  localOnly: 'Your log is kept on this device only.',
+  offline: 'No signal. Keep going: everything is kept on this device and saved to your account later.',
+  slow: 'Your saved log cannot be reached yet. This is the copy on this device.',
+  notSent: 'Not saved to your account yet. Entries are kept on this device and will be sent again.',
 };
 
 const createEmptyState = () => ({
@@ -106,7 +107,7 @@ export async function sendPending() {
   }
   isSending = false;
   persist();
-  setNotice(failed ? MESSAGES.notSent : '');
+  setNotice(failed ? (navigator.onLine ? MESSAGES.notSent : MESSAGES.offline) : '');
   if (!failed && countPending()) scheduleSend(300);
 }
 
@@ -152,7 +153,8 @@ function openWithAccount(id) {
   }
   persist();
 
-  // Slow connection: open this browser's copy. Never offer setup over a plan that could not be read.
+  // Slow or no connection: open this device's copy. Never offer setup over a plan that could not be read.
+  if (!navigator.onLine && state.profile) open(MESSAGES.offline);
   const slowTimer = setTimeout(() => {
     if (!isReady && state.profile) open(MESSAGES.slow);
     else if (!isReady) setNotice(MESSAGES.slow);
@@ -178,6 +180,7 @@ function openWithAccount(id) {
 export function connect(listener) {
   onChange = listener;
   addEventListener('online', sendPending);
+  addEventListener('offline', () => userId && isReady && setNotice(MESSAGES.offline));
   const id = account?.getUserId();
   if (id) openWithAccount(id);
   else openWithoutAccount();

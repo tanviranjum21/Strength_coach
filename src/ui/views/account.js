@@ -76,7 +76,7 @@ const COPY = {
     title: 'Take your training anywhere',
     lead: () =>
       state.profile
-        ? 'Everything you have logged in this browser moves into your account.'
+        ? 'Everything you have logged on this device moves into your account.'
         : 'One free account keeps your plan and progress together.',
     button: 'Create my account',
   },

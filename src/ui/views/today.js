@@ -27,6 +27,7 @@ import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
 import { progressBar, selectOptions } from '../components/fields.js';
 import { chooseHabit, habitPlates } from '../components/habits.js';
 import { getDailyTip, holdNotice } from '../components/health.js';
+import { installCard } from '../components/install-card.js';
 import { nameForm } from '../components/name-form.js';
 import { streakPanel } from '../components/streak.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
@@ -215,7 +216,7 @@ export const todayView = {
       </section>
       ${holdNotice(profile)} ${quoteOfTheDay()}
       ${!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`}
-      ${!active && streakPanel()} ${habitPlates()}
+      ${!active && streakPanel()} ${habitPlates()} ${!active && installCard()}
       <section class="container section split">
         ${workoutPreview({
           profile,
