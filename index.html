@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Strength coach</title>
-<meta name="claude:search" content="A personal strength and fitness coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan, sets a weight and rep target for every exercise from the last session, times rests, and tracks cardio, protein, body weight and personal bests. Greets you by name, shows a quote of the day, and has a profile with next steps. Bold red with a barbell that gains a plate for each workout.">
+<title>Strength Coach</title>
+<meta name="claude:search" content="A free personal strength coach: a workout planner, gym log and progress tracker in one. It builds a weekly plan from your goal, equipment and health conditions such as high blood pressure, prediabetes, high cholesterol or heart disease, sets a target for every exercise, and tracks workouts, streaks, cardio, protein and body weight. Bold red with a barbell that gains a plate for each workout.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A free weekly strength plan built around your goal, your equipment and your health, with a clear target for every set.">
 <script src="moved.js?v=6613031bee"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -58,12 +59,29 @@ details summary{cursor:pointer;padding:10px 0;font-weight:500}
 .msg{max-width:70ch;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.me{background:var(--pan);border-radius:8px;padding:12px 16px;margin-left:auto;width:fit-content}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px 48px}
+#brand{font-size:26px;padding:8px 0;border:0}#brand,#signin{display:none}.out #brand,.out #signin{display:block}.out #tabs,.out #burger{display:none}.out{padding-bottom:0}
+.xl{font-size:clamp(32px,4.6vw,46px)}.lg{font-size:19px;padding:12px 28px}.btn{display:inline-flex;align-items:center}
+.land .wrap{min-height:min(620px,calc(100svh - 60px));padding-block:36px}.rack .row{justify-content:center;margin-top:6px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{display:inline-flex;align-items:center;gap:8px;min-width:48px;justify-content:center}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hero .seg button{background:transparent;color:#fff;border-color:#ffffff90}.hero .seg [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#17110f}
+.opt{display:flex;flex-wrap:wrap;gap:16px 40px}.opt b{display:block;margin-bottom:8px}.ic{width:24px;height:24px;flex:none}
+.figs{display:flex;flex-wrap:wrap;gap:8px 44px;margin:22px 0;font-size:17px}.figs>div{display:flex;align-items:baseline;gap:8px}.figs .num{font-size:52px;color:var(--redt)}
+.week{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}.week>div{background:var(--pan);border-radius:8px;padding:18px}.week ul{list-style:none;margin:10px 0 0;padding:0}.week li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.week b{white-space:nowrap}
+.dark{background:#17110f;color:#f6efec}.dark .seg button{background:transparent;color:#fff;border-color:#ffffff70}.dark .seg [aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#17110f}.try{display:grid;gap:20px;margin-top:22px}.try>div:not(:last-child){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}.try label{grid-column:1/-1}.try output{font-weight:600;min-width:64px}.try b{display:block;margin-bottom:8px;font-weight:500}input[type=range]{padding:0;border:0;background:none;accent-color:var(--yel)}
+.next{background:var(--hero);color:#fff;border-radius:8px;padding:28px}.next p{margin:0}.next .num{font-size:clamp(64px,10vw,104px)}.next .sub{font-size:34px}
+.ticks{list-style:none;margin:0 0 16px;padding:0;font-size:18px}.ticks li{display:flex;gap:12px;padding:8px 0}.ticks .ic{color:var(--ok);margin-top:2px}
+footer{display:flex;flex-wrap:wrap;gap:8px 24px;padding-block:26px;color:var(--mut);align-items:center}footer span{flex:1}footer a{color:inherit;padding:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.tiles label{font-size:18px;font-weight:600;padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;align-content:start}.tiles label:not(:has(.ic)){grid-template-columns:minmax(0,1fr)}.tiles small{grid-column:1/-1;margin-top:6px}.ch label:hover{border-color:var(--red)}.days2 label{min-width:64px;text-align:center;font-weight:600;font-size:20px}
+.fresh #save{display:none}.hero h1+p{margin-top:12px}.wiz .hero .wrap{grid-template-columns:auto minmax(0,300px);justify-content:space-between;padding-block:12px}.wiz .hero svg{max-height:110px}.wiz fieldset{min-height:300px}.wiz legend,.wiz .xl{font-size:clamp(30px,5vw,42px);line-height:1.05}legend:focus{outline:0;box-shadow:none}.ask{margin-top:22px}.err{color:var(--redt);font-weight:600;margin:12px 0 0}.err:empty{display:none}
+.chk{display:flex;gap:12px;margin-top:18px;max-width:68ch}.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}.chk a{color:var(--redt)}
+.stopb{background:var(--yel);color:#17110f;border-radius:8px;padding:24px}.stopb p{font-size:18px}
+.acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100svh - 56px)}.acc .hero .wrap{display:block;padding-block:48px}.acc section{padding-block:48px;max-width:560px;margin:0}.pw{display:flex;gap:8px}.pw button{flex:none}
+@media(max-width:640px){.acc{grid-template-columns:minmax(0,1fr);min-height:0}.acc .hero .wrap,.acc section{padding-block:24px}.acc .hero svg{display:none}.land .wrap{min-height:0}.wiz .hero .wrap{grid-template-columns:auto minmax(0,150px)}.wiz .hero svg{order:0;max-height:80px}.wiz fieldset{min-height:0}.xl{font-size:32px}}
 @media(max-width:640px){.hero .wrap,.two{grid-template-columns:minmax(0,1fr)}.hero .wrap{padding-block:20px;gap:8px}.hero svg{order:-1;max-height:180px}.strk{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}nav a{padding:12px 7px}}
 @media(prefers-reduced-motion:no-preference){.plate.new{animation:slide .5s ease-out}@keyframes slide{from{transform:translateX(200px);opacity:0}}}
 </style></head><body>
-<nav aria-label="Main"><div class="wrap"><div id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div><button id="burger" data-act="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><div id="menu" hidden></div></div></nav>
+<nav aria-label="Main"><div class="wrap"><a id="brand" href="#welcome" class="num">Strength Coach</a><div id="tabs"><a href="#today">Today</a><a href="#progress">Progress</a><a href="#plan">Plan</a><a href="#coach">Coach</a></div><a id="signin" href="#account">Sign in</a><button id="burger" data-act="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><div id="menu" hidden></div></div></nav>
 <div id="save" role="status" hidden><div class="wrap"></div></div>
-<main id="main"><div class="hero"><div class="wrap"><div><h1>Strength coach</h1><p>Opening your training log.</p></div></div></div></main>
+<main id="main"><div class="hero"><div class="wrap"><div><h1>Strength Coach</h1><p>Opening your training log.</p></div></div></div></main>
 <div id="rest" hidden></div><div id="toast" role="status" hidden></div>
-<script src="config.js?v=eee49879cc"></script><script src="vendor/supabase-2.120.0.js?v=41d8bb734a"></script><script src="cloud.js?v=ee01aa458c"></script><script src="engine.js?v=5ff3a96403"></script><script src="quotes.js?v=724e7f910d"></script><script src="app.js?v=453ccdd081"></script>
+<script src="config.js?v=eee49879cc"></script><script src="vendor/supabase-2.120.0.js?v=41d8bb734a"></script><script src="cloud.js?v=ee01aa458c"></script><script src="care.js?v=ef395eccef"></script><script src="engine.js?v=3ee1601f1c"></script><script src="quotes.js?v=724e7f910d"></script><script src="app.js?v=4259677f9f"></script>
 </body></html>

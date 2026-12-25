@@ -76,9 +76,23 @@
     5: [['Upper', 'hpush hpull vpush vpull side'], ['Lower', 'squat hinge ham calf core'], ['Push', 'hpush vpush side tri'], ['Pull', 'vpull hpull rear bi'], ['Legs', 'squat hinge lunge ham core']],
   };
 
+  // Health. High blood pressure and heart disease get lighter loads, more reps, and no long holds, head-down or all-out moves.
+  const has = (p, ...c) => (p.health || []).some(h => c.includes(h)), gentle = p => has(p, 'bp', 'heart');
+  const STRAIN = ['pike', 'plank', 'splank', 'bpullup'];
+  const allowed = (e, p) => !gentle(p) || !(e.hard || STRAIN.includes(e.id));
+  const fit = (e, p) => gentle(p) && !e.sec ? { ...e, lo: Math.max(10, e.lo), hi: Math.max(15, e.hi) } : e;
+  // Why lifting must wait for a doctor, or null. The stricter published blood pressure limit is used: 160/100.
+  function hold(p) {
+    const c = p.check || {};
+    if (c.sym === 'yes') return 'sym';
+    if (has(p, 'heart') && c.heart !== 'yes') return 'heart';
+    if (has(p, 'bp') && c.bp !== 'ok') return c.bp === 'high' ? 'bphigh' : 'bp';
+    return null;
+  }
+
   function options(pat, p) {
     const own = { g: 'gdb', d: 'db', b: 'b' }[p.eq], sore = p.sore || [];
-    const all = LIB.filter(e => e.pat === pat && own.includes(e.eq));
+    const all = LIB.filter(e => e.pat === pat && own.includes(e.eq) && allowed(e, p));
     let l = all.filter(e => !sore.some(s => (e.x || '').includes(s)));
     if (!l.length) l = all;
     if (p.level === 'new') { const soft = l.filter(e => !e.hard); if (soft.length) l = soft; }
@@ -86,7 +100,7 @@
     return l.sort((a, b) => own.indexOf(a.eq) - own.indexOf(b.eq));
   }
   // Every exercise a slot may be swapped to, including harder ones.
-  const swapsFor = (pat, p) => LIB.filter(e => e.pat === pat && ({ g: 'gdb', d: 'db', b: 'b' })[p.eq].includes(e.eq));
+  const swapsFor = (pat, p) => LIB.filter(e => e.pat === pat && ({ g: 'gdb', d: 'db', b: 'b' })[p.eq].includes(e.eq) && allowed(e, p));
 
   function week(p) {
     const seen = {};
@@ -97,7 +111,7 @@
         const pool = o.filter(e => e.eq === o[0].eq).concat(o.filter(e => e.eq !== o[0].eq)).slice(0, 2);
         const big = BIG.includes(pat);
         const sw = EX[(p.swaps || {})[key]];
-        return { key, pat, ex: sw && sw.pat === pat ? sw.id : pool[n % pool.length].id, sets: big ? (p.level === 'exp' ? 4 : 3) : (p.level === 'new' || p.focus === 'fit' ? 2 : 3), rest: big ? 120 : 75 };
+        return { key, pat, ex: sw && sw.pat === pat && allowed(sw, p) ? sw.id : pool[n % pool.length].id, sets: gentle(p) ? (big && p.level === 'exp' ? 3 : 2) : big ? (p.level === 'exp' ? 4 : 3) : (p.level === 'new' || !['muscle', 'both'].includes(p.focus) ? 2 : 3), rest: (big ? 120 : 75) + (gentle(p) ? 30 : 0) };
       }),
     }));
   }
@@ -117,10 +131,10 @@
   const best = (h, e) => Math.max(...h.sets.map(t => e.inc && t.w ? e1rm(t.w, t.r) : t.r));
 
   function target(p, sessions, slot, deload, now = Date.now()) {
-    const e = EX[slot.ex], u = p.unit, h = past(sessions, e.id, u, { easy: false }), unitR = e.sec ? 'seconds' : 'reps';
+    const e = fit(EX[slot.ex], p), u = p.unit, h = past(sessions, e.id, u, { easy: false }), unitR = e.sec ? 'seconds' : 'reps';
     const out = { sets: slot.sets, r: e.lo, w: null, why: '' }, last = h[0];
     if (!last) {
-      out.why = e.inc ? `First time. Pick a weight you could lift ${e.lo + 3} times and stop at ${e.lo}.` : `First time. Do ${e.lo} to ${e.hi} ${unitR} and stop with a little left.`;
+      out.why = e.inc ? `First time. Pick a weight you could lift ${e.lo + (gentle(p) ? 5 : 3)} times and stop at ${e.lo}.` : `First time. Do ${e.lo} to ${e.hi} ${unitR} and stop with a little left.`;
       if (deload) out.sets = Math.max(1, out.sets - 1);
       return out;
     }
@@ -142,7 +156,7 @@
       const j = jump(e, u);
       if (min >= e.hi && work.length >= Math.min(slot.sets, 2)) {
         if (last.effort === 'hard') { out.r = e.hi; out.why = `${was} It felt very hard, so own this weight once more before adding.`; }
-        else { const k = last.effort === 'easy' && e.inc === 'L' ? 2 : 1; out.w = top + j * k; out.r = e.lo; out.why = `${was} You hit the top of the range, so add ${j * k} ${u}.`; }
+        else { const k = last.effort === 'easy' && e.inc === 'L' && !gentle(p) ? 2 : 1; out.w = top + j * k; out.r = e.lo; out.why = `${was} You hit the top of the range, so add ${j * k} ${u}.`; }
       } else if (min < e.lo) {
         const prev = h[1], pt = prev && Math.max(...prev.sets.map(t => t.w || 0));
         const failed = prev && pt === top && Math.min(...prev.sets.filter(t => (t.w || 0) === pt).map(t => t.r)) < e.lo;
@@ -214,9 +228,17 @@
     return { bar, out, off: left > .01 };
   }
   function warmup(w, e, u) { return [[.5, 8], [.7, 5], [.85, 2]].map(([k, r]) => [Math.max(e.bar ? (u === 'kg' ? 20 : 45) : 0, round(w * k, e, u)), r]).filter(([x], i, a) => x < w && (!i || x > a[i - 1][0])); }
-  const cardioGoal = p => ({ muscle: 75, both: 120, fit: 150 })[p.focus];
-  const setGoal = p => ({ new: 6, some: 8, exp: 10 })[p.level];
+  // Weekly minutes. Newcomers with a condition, or aiming for fat loss or health, start at 60 and add 20 a week.
+  function cardioGoal(p, today = ymd()) {
+    const full = Math.max({ muscle: 75, both: 120, fit: 150, fat: 200, health: 150 }[p.focus] || 120, (p.health || []).length ? 150 : 0);
+    if (p.level !== 'new' || !/^\d{4}-/.test(p.since || '') || !((p.health || []).length || p.focus === 'fat' || p.focus === 'health')) return full;
+    return Math.min(full, 60 + 20 * Math.max(0, Math.round((day(monday(today)) - day(monday(p.since))) / 6048e5)));
+  }
+  function cardioPlan(p, today) { const g = cardioGoal(p, today), n = g <= 80 ? 3 : g <= 120 ? 4 : 5; return { goal: g, n, each: Math.ceil(g / n / 5) * 5 }; }
+  // Grams of protein per kg. Lower where kidney trouble is more common.
+  const proteinPer = p => has(p, 't2', 'bp', 'heart') ? 1.2 : 1.6;
+  const setGoal = p => gentle(p) ? 4 : ({ new: 6, some: 8, exp: 10 })[p.level];
 
-  const api = { LIB, EX, MUSCLES, swapsFor, week, target, past, best, conv, jump, ymd, day, addDays, monday, done, isDeload, nextDay, streak, weekSets, plannedSets, records, plates, warmup, cardioGoal, setGoal, e1rm };
+  const api = { LIB, EX, MUSCLES, swapsFor, week, target, past, best, conv, jump, ymd, day, addDays, monday, done, isDeload, nextDay, streak, weekSets, plannedSets, records, plates, warmup, has, gentle, fit, hold, cardioPlan, proteinPer, cardioGoal, setGoal, e1rm };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

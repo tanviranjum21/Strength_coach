@@ -47,6 +47,8 @@ begin
   select data into p from public.entries where user_id = uid and path = 'data/users/' || uid || '/profile';
   r := p->'rem';
   if r is null or (r->>'email') is distinct from 'true' then return; end if;
+  -- Lifting is on hold until they see a doctor, so never urge them to train.
+  if (p->>'hold') = 'true' then return; end if;
   select * into l from private.reminder_log where user_id = uid;
   on_at := least(to_timestamp((r->>'at')::bigint / 1000.0), at);
   if l.stopped_at >= on_at then return; end if;
