@@ -240,3 +240,21 @@ test('never suggests hard effort to somebody on a gentle plan', async ({ page })
     await expect(page.locator('#habit-panel')).not.toContainText(/hard|parkrun|5K|five-a-side/i);
   }
 });
+
+test('a message stays on the screen it belongs to, and never covers the next one', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page, { weight: '75' });
+  await goTo(page, 'log');
+  await openRow(page, 'weight-log');
+  await page.fill('#body-weight', '74');
+  await page.click('#weight .button');
+  await expect(page.locator('#toast')).toContainText('Weight saved');
+  await goTo(page, 'today');
+  await expect(page.locator('#toast')).toBeHidden();
+
+  // A message about what just happened comes along to the screen that opens.
+  await startWorkout(page);
+  await page.click('[data-action="workout:discard"]');
+  await expect(page.locator('.hero--today')).toBeVisible();
+  await expect(page.locator('#toast')).toContainText('Workout discarded');
+});

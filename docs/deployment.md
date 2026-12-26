@@ -4,16 +4,13 @@ The app is static files, so any static host works. `npm run build` writes them t
 
 ## Vercel
 
-The live site is on Vercel. The project is not linked to this GitHub account, so its build command fetches the public
-repository itself:
+The live site is on Vercel, linked to this repository. Every push to `main` goes live by itself, usually within a
+minute. The build command is `npm run build` and the output directory is `out`.
 
-```bash
-git clone --depth 1 https://github.com/tanviranjum21/Strength_coach.git src && node src/scripts/build.js && mv src/out out && git -C src rev-parse HEAD
-```
+Vercel does not wait for the tests on GitHub, so run them before pushing: `npm run lint`, `npm test` and
+`npm run test:e2e`.
 
-The output directory is `out` and the install command is empty. A push does not deploy by itself: choose **Redeploy**
-in Vercel. Linking the repository in Vercel would make deploys automatic. Then the build command is just
-`npm run build`.
+Versions from before 26 December 2026 were built with another command, so redeploying one of those may fail.
 
 ## The old address
 
@@ -34,8 +31,8 @@ Never put a secret or `service_role` key in this repository.
 
 1. Make a pair of keys with `npx web-push generate-vapid-keys`. Put the public one in `src/config.js` and
    `api/push.mjs`, and save the private one in Vercel as the environment variable `VAPID_PRIVATE_KEY`.
-2. `api/push.mjs` must be part of the deployment itself, because Vercel looks for functions before the build runs. A
-   linked repository does this by itself. Without one, upload the file again whenever it changes.
+2. `api/push.mjs` must be part of the deployment itself, because Vercel looks for functions before the build runs. The
+   linked repository takes care of that.
 3. In the Supabase SQL Editor, run [`supabase/reminders.sql`](../supabase/reminders.sql). It contains the address
    of the live site, so change that first if yours is different.
 4. In the app, open **Days and reminders**, turn notifications on and choose **Send a test**.
