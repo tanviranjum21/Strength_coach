@@ -103,13 +103,15 @@ A round of Kegels has long holds, quick lifts, one more exercise that changes ev
 rules are in [`src/domain/kegels.js`](../src/domain/kegels.js). Age, what somebody notices about their erections, and
 when they leak choose that third exercise, the tips and the results shown. Which exercise suits which need is our own
 reasoning from what each one trains, not a tested protocol. Nobody pregnant or in the first six months after a birth or
-prostate surgery gets the bridge, and sore knees rule out sit to stand. Rare erections, or few in the morning, always
-come with advice to see a GP.
+prostate surgery gets the bridge or, after either, the squat. The pillow squeeze is left out in pregnancy, and sore
+knees rule out squats and sit to stand. Rare erections, or few in the morning, always come with advice to see a GP.
 
-Pelvic floor training starts at 3 seconds, 5 times, plus 5 quick squeezes, up to three rounds a day, and builds to 10
-seconds, 10 times, over 42 days of practice. The rest is never shorter than the squeeze. When a round fades early, the
-next one drops a level. The number of days for each level is our own choice, not taken from a source. Hospitals give
-slightly different numbers, and the app tells people to follow theirs.
+The 12-week plan, the inner thigh squeeze, the squat, the reverse Kegel and the ease-off rule follow a men's pelvic health
+guide that the owner supplied. It starts at 3 seconds, 5 times, plus 5 quick squeezes, three rounds a day. It moves from
+lying to sitting after 14 days of practice, to standing after 28 and to walking after 56, and reaches 10 seconds, 10
+times, after 42. After 84 days, two rounds a day keep the strength. Days without practice do not count. The rest is never
+shorter than the squeeze. When a round fades early, the next one drops a level. When a round aches, the next two days have
+reverse Kegels only. Hospitals give slightly different numbers, and the app tells people to follow theirs.
 
 The programmes for men and women differ because needs do: women are asked about periods, pregnancy, birth and menopause,
 and men about prostate surgery and erections. Average differences in flexibility are small next to the differences

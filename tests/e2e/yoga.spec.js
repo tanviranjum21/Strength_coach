@@ -231,7 +231,7 @@ test('Kegels have their own screen, with a moving picture that can be paused', a
   await page.waitForTimeout(400);
   expect(await shape()).toBe(paused);
   await openRow(page, 'levels');
-  await expect(page.locator('#fold-levels .pose-row')).toHaveCount(4);
+  await expect(page.locator('#fold-levels .pose-row')).toHaveCount(5);
   await expectNoSidewaysScroll(page);
 
   // The answers are shared, and yoga keeps its own questions.
@@ -273,7 +273,7 @@ test('erection answers shape the plan, and every exercise shows how and what to 
   await openRow(page, 'achieve');
   await expect(page.locator('#fold-achieve')).toContainText('40 in 100');
   await openRow(page, 'moves');
-  await expect(page.locator('#fold-moves li')).toHaveCount(8);
+  await expect(page.locator('#fold-moves li')).toHaveCount(11);
   await page.locator('#fold-moves [data-id="bridge"]').click();
   await expect(guide.locator('.pelvis__lens')).toBeVisible();
   await expect(guide).toContainText('Arching your lower back');
@@ -293,4 +293,17 @@ test('new numbness opens nothing and says where to go', async ({ page }) => {
   await open(page, { view: 'kegels', sex: 'm', aims: ['strong'], signs: ['numb'] });
   await expect(page.locator('#stage-note')).toContainText('999');
   await expect(page.locator('[data-action^="practice:"]')).toHaveCount(0);
+});
+
+test('an aching round swaps squeezes for letting go', async ({ page }) => {
+  await page.clock.install();
+  await open(page, { view: 'kegels', sex: 'm', aims: ['strong'] });
+  await page.click('[data-action="practice:pelvic"]');
+  await expect(page.locator('#player-words h1')).toBeVisible();
+  for (let second = 0; second < 80; second++) await page.clock.fastForward(1000);
+  await page.click('[data-action="practice:end"]');
+  await page.click('#feel-ache');
+  await page.click('[data-action="practice:close"]');
+  await expect(page.locator('#relax-note')).toContainText('Two days of letting go');
+  await expect(page.locator('#kegel-round li')).toHaveCount(1);
 });

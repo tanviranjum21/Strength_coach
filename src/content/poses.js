@@ -368,8 +368,41 @@ const SIT_TO_STAND = still(
   { props: [['bench', 64, 119, 46]] },
 );
 
+const WALKING = still(
+  {
+    h: [110, 77],
+    t: 88,
+    f: [
+      [92, 146],
+      [128, 146],
+    ],
+    j: [
+      [-72, -40],
+      [-112, -92],
+    ],
+  },
+  {
+    h: [110, 77],
+    t: 88,
+    f: [
+      [130, 146],
+      [90, 146],
+    ],
+    j: [
+      [-112, -92],
+      [-72, -40],
+    ],
+  },
+  { flows: true },
+);
+
 /** The pelvic floor exercises that move the whole body, by the names in domain/kegels.js. */
-export const KEGEL_MOVEMENTS = { bridge: POSE_TEXT.bridge.movement, stand: SIT_TO_STAND };
+export const KEGEL_MOVEMENTS = {
+  bridge: POSE_TEXT.bridge.movement,
+  stand: SIT_TO_STAND,
+  squat: still({ h: [78, 106], t: 62, f: [100, 146], j: [6, 6] }, { ...STAND, j: ARMS_DOWN }),
+  walk: WALKING,
+};
 
 /** Where a round of Kegels is done, by the names in domain/practice.js. */
 export const POSITION_MOVEMENTS = {
@@ -387,31 +420,5 @@ export const POSITION_MOVEMENTS = {
   ),
   chair: SIT_TO_STAND,
   standing: still({ ...STAND, j: ARMS_DOWN }, { ...STAND, j: ARMS_DOWN }),
-  moving: still(
-    {
-      h: [110, 77],
-      t: 88,
-      f: [
-        [92, 146],
-        [128, 146],
-      ],
-      j: [
-        [-72, -40],
-        [-112, -92],
-      ],
-    },
-    {
-      h: [110, 77],
-      t: 88,
-      f: [
-        [130, 146],
-        [90, 146],
-      ],
-      j: [
-        [-112, -92],
-        [-72, -40],
-      ],
-    },
-    { flows: true },
-  ),
+  moving: WALKING,
 };

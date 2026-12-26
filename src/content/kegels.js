@@ -2,7 +2,7 @@
 import { getKegelNeeds } from '../domain/kegels.js';
 
 /**
- * @typedef {{ name: string, short: string, how: string[], feel: string, helps: string,
+ * @typedef {{ name: string, short: string, how: string[], feel: string, helps: string, forMen?: string,
  *   avoid: [mistake: string, fix: string][] }} KegelText
  * @type {Record<string, KegelText>}
  */
@@ -16,7 +16,8 @@ export const KEGEL_TEXT = {
       'Let go slowly and rest for as long as you held.',
     ],
     feel: 'A lift inside, then a clear drop when you let go.',
-    helps: 'Staying power: firmness that lasts, and fewer leaks through the day.',
+    helps: 'Staying power, and fewer leaks through the day.',
+    forMen: 'It trains the slow fibres that help keep blood in, so an erection lasts.',
     avoid: [
       ['Holding your breath', 'Count out loud. If you can talk, you are breathing.'],
       ['Clenching your buttocks or thighs', 'Put a hand on each buttock. They should stay soft.'],
@@ -32,7 +33,8 @@ export const KEGEL_TEXT = {
       'Let go all the way before the next one.',
     ],
     feel: 'Separate pulses, each with its own drop.',
-    helps: 'Fast reactions: catching a leak, and stronger pulses.',
+    helps: 'Fast reactions, such as catching a leak.',
+    forMen: 'It trains the fast fibres that help you get firm and control when you finish.',
     avoid: [
       ['Letting them run together', 'Wait for the drop. Fewer clean ones beat many blurred ones.'],
       ['Sucking your stomach in', 'Rest a hand on your belly and keep it loose.'],
@@ -48,7 +50,8 @@ export const KEGEL_TEXT = {
       'Breathe slowly the whole time, then let go.',
     ],
     feel: 'A light, steady lift that you could keep while talking.',
-    helps: 'Endurance: the muscles that work all day, and hold firmness.',
+    helps: 'Endurance, for muscles that work all day.',
+    forMen: 'Holding on without going all out is what keeps an erection steady.',
     avoid: [
       ['Creeping up to full strength', 'If you start to shake, ease off.'],
       ['Letting it sink without noticing', 'Check in every few seconds and top it up gently.'],
@@ -119,16 +122,65 @@ export const KEGEL_TEXT = {
       ['Letting your knees fall in', 'Keep them in line with your toes.'],
     ],
   },
+  thigh: {
+    name: 'Inner thigh squeeze',
+    short: 'Press a pillow between your knees as you squeeze and lift.',
+    how: [
+      'Sit tall, or lie down, with a small pillow or rolled towel between your knees.',
+      'Squeeze and lift inside, and gently press the pillow. Hold for 5 seconds.',
+      'Let go of both fully before the next one.',
+    ],
+    feel: 'The inner lift first, with light work along your inner thighs.',
+    helps: 'Strength around the pelvis, with the thighs helping the pelvic floor.',
+    avoid: [
+      ['Crushing the pillow', 'Press at about half strength. The lift inside is the main job.'],
+      ['Squeezing only your thighs', 'Start inside, then add the knees.'],
+      ['Letting go of the pillow but not the lift', 'Check that both have gone soft before you go again.'],
+    ],
+  },
+  squat: {
+    name: 'Squat squeeze',
+    short: 'Lower loose, then squeeze as you push up to stand.',
+    how: [
+      'Stand with your feet shoulder-width apart and sit your hips back and down.',
+      'Push through your heels, and squeeze and lift inside as you rise.',
+      'Hold for 3 to 5 seconds at the top, let go, then lower again.',
+    ],
+    feel: 'Loose on the way down, and a lift that carries you up.',
+    helps: 'A pelvic floor that works under load, in lifting and in sport.',
+    avoid: [
+      ['Squeezing all the way through', 'Let go at the top, and lower with the muscles loose.'],
+      ['Holding your breath as you push', 'Breathe out on the way up.'],
+      ['Going too deep, too soon', 'A half squat is enough. Hold on to something if you wobble.'],
+    ],
+  },
+  walk: {
+    name: 'Walking squeezes',
+    short: 'Walk slowly and lift at half strength for a few steps.',
+    how: [
+      'Walk at an easy pace, or step on the spot.',
+      'Squeeze and lift to about half strength for 5 seconds.',
+      'Let go for 5 seconds, and keep walking.',
+    ],
+    feel: 'A light lift that does not change how you walk.',
+    helps: 'Using the muscles while you move, which is when most people need them.',
+    avoid: [
+      ['Squeezing as hard as you can', 'Half strength. You should be able to chat.'],
+      ['Stiff hips or tiny steps', 'Let your arms and hips swing.'],
+      ['Forgetting to let go', 'The loose steps count as much as the tight ones.'],
+    ],
+  },
   relax: {
-    name: 'Belly breathing',
-    short: 'No squeezing. Let the floor drop as you breathe in.',
+    name: 'Reverse Kegel',
+    short: 'No squeezing. Breathe into your belly and let the floor drop.',
     how: [
       'Rest a hand on your belly and breathe in through your nose.',
-      'Let your belly and pelvic floor widen and drop.',
+      'Let the pelvic floor drop, as if you were about to start peeing. Do not push.',
       'Breathe out slowly, without squeezing or pushing.',
     ],
     feel: 'A soft drop on every breath in.',
-    helps: 'Letting go. A muscle that never relaxes tires early.',
+    helps: 'Letting go. A pelvic floor that stays tight can cause pain.',
+    forMen: 'Muscles that are always tight can also mean weaker erections and finishing too soon.',
     avoid: [
       ['Breathing into your chest', 'The hand on your belly should move, and your shoulders not.'],
       ['Pushing down to relax', 'Let it drop by itself.'],
@@ -183,17 +235,45 @@ const MONTH_3 = {
   other: 'A stronger, quicker squeeze that you can find anywhere.',
 };
 
-/** The first steps follow the levels in domain/practice.js, for somebody who practises daily. */
+/** The levels in domain/practice.js, in the same order. The weeks are for somebody who practises daily. */
+export const PLAN_PHASES = [
+  {
+    name: 'Foundation',
+    weeks: 'Weeks 1 to 2',
+    goal: 'Find the muscles without your belly, buttocks or breath joining in.',
+  },
+  { name: 'Endurance', weeks: 'Weeks 3 to 4', goal: 'Hold for longer, sitting up. Bridges join in.' },
+  {
+    name: 'Strength',
+    weeks: 'Weeks 5 to 8',
+    goal: 'Work against gravity, standing. Squats and walking join in.',
+  },
+  {
+    name: 'Everyday strength',
+    weeks: 'Weeks 9 to 12',
+    goal: 'Full holds, and squeezing before you stand up or lift.',
+  },
+  {
+    name: 'Keep it',
+    weeks: 'After week 12',
+    goal: 'Two rounds a day. Like any muscle, it fades if you stop.',
+  },
+];
+
 export function getMilestones({ aims = [] }) {
   const goals = Object.keys(MONTH_3).filter((key) => aims.includes(key));
   return [
     { when: 'Week 1', what: 'You can find the right muscles, and let them go.' },
-    { when: 'Week 2', what: 'You hold for 5 seconds, sitting.' },
-    { when: 'Week 7', what: 'You hold for 10 seconds, standing or on a walk.' },
+    { when: 'Week 3', what: 'You hold for 5 seconds, sitting.' },
+    { when: 'Week 7', what: 'You hold for 10 seconds, standing.' },
     { when: 'Month 3', what: (goals.length ? goals : ['other']).map((key) => MONTH_3[key]).join(' ') },
-    { when: 'Month 6', what: 'The full benefit. Keep it with regular practice.' },
+    { when: 'Month 6', what: 'The full benefit. Two rounds a day keep it.' },
   ];
 }
+
+/** Why this can work for erections at all. */
+export const HOW_IT_WORKS =
+  'Two pelvic floor muscles wrap around the base of the penis. When they tighten they press on the veins, which helps to keep blood in.';
 
 /** What trials found. The sources are in docs/health-rules.md. */
 export const PROOF = {
@@ -211,7 +291,7 @@ export const getProof = ({ sex, aims = [] }) =>
     .map((key) => PROOF[key]);
 
 const NEED_TIPS = {
-  fade: 'When an erection starts to fade, try a few quick lifts. These muscles help keep blood in.',
+  fade: 'This is the pattern that training suits best. When an erection starts to fade, try a few quick lifts. These muscles help keep blood in.',
   soft: 'Give full strength on the quick lifts, as long as you let go fully between them.',
   varies: 'Tiredness, alcohol and worry change erections from day to day. So does expecting it to go wrong.',
   finish:

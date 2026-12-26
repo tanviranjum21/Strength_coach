@@ -38,15 +38,10 @@ import { getTreatToday, treatPanel } from '../components/treats.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { TREAT_OPTIONS } from '../../content/treats.js';
-import {
-  PELVIC_ROUNDS_A_DAY,
-  countPelvicRounds,
-  getFlowSeconds,
-  isWaitingForTeam,
-} from '../../domain/practice.js';
+import { countPelvicRounds, getFlowSeconds, isWaitingForTeam } from '../../domain/practice.js';
 import { doesLift, doesYoga, wantsKegels } from '../../domain/training.js';
 import { getTodays } from '../../services/training.js';
-import { getSuggestion } from '../../services/practice.js';
+import { getPelvic, getSuggestion } from '../../services/practice.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
 import { formatBodyWeight, formatDay, parseNumber } from '../../content/format.js';
@@ -182,11 +177,12 @@ function yogaRow(profile) {
 
 function kegelRow(profile) {
   if (!wantsKegels(profile, state.practice) || isWaitingForTeam(profile.care)) return null;
-  const rounds = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
+  const { rounds } = getPelvic();
+  const done = Math.min(countPelvicRounds(state.practice, today()), rounds);
   return foldLink({
     href: '#kegels',
     title: 'Kegels',
-    note: `${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds`,
+    note: `${done} of ${rounds} rounds`,
   });
 }
 

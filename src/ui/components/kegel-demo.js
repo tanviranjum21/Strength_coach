@@ -8,12 +8,44 @@ import { drawFigure } from './figure.js';
 import { createLoop } from './loop.js';
 import { drawPelvis, drawPelvisLens, getBodyShare, getPelvisMoment, pelvisKey } from './pelvis.js';
 
+const both = (draw) => [-1, 1].map(draw);
+
+/** Sitting on a chair, seen from the front, with a pillow between the knees. */
+function drawPillowSqueeze(share) {
+  const knee = 17 - 5 * share;
+  const x = (offset) => (100 + offset).toFixed(1);
+  return html`
+    <path class="stage__floor" d="M-30 150H270" />
+    <path class="pelvis__bone" d="M74 100H126V108H74Z M78 108H83V150H78Z M117 108H122V150H117Z" />
+    ${both((side) => html`<path class="body body--arm" d="M${x(13 * side)} 54L${x(23 * side)} 78L${x((knee + 2) * side)} 96" />`)}
+    <path class="body body--trunk" d="M87 54H113L108 97H92Z" />
+    <path class="body body--arm" d="M100 52V36" />
+    <circle class="body__head" cx="100" cy="33" r="8.5" />
+    ${both((side) => html`<path class="body" d="M${x(8 * side)} 98L${x(knee * side)} 112L${x((knee - 1) * side)} 146L${x((knee + 6) * side)} 147" />`)}
+    <rect
+      class="kegel-pillow"
+      x="${x(6 - knee)}"
+      y="103"
+      width="${(2 * knee - 12).toFixed(1)}"
+      height="20"
+      rx="4"
+    />
+  `;
+}
+
+/** The exercises where more than the pelvic floor moves, drawn some share of the way. */
+const BODIES = {
+  ...Object.fromEntries(
+    Object.entries(KEGEL_MOVEMENTS).map(([id, movement]) => [id, (share) => drawFigure(movement, [], share)]),
+  ),
+  thigh: drawPillowSqueeze,
+};
+
 /** The muscles up close, or the whole body with the muscles in a lens. */
 export function drawKegelMove(move, type, seconds, sex) {
   const moment = getPelvisMoment(type, seconds);
-  const movement = KEGEL_MOVEMENTS[move];
-  if (!movement) return drawPelvis(moment, sex);
-  return html`${drawFigure(movement, [], getBodyShare(type, seconds))} ${drawPelvisLens(moment, sex)}`;
+  if (!BODIES[move]) return drawPelvis(moment, sex);
+  return html`${BODIES[move](getBodyShare(type, seconds))} ${drawPelvisLens(moment, sex)}`;
 }
 
 const SHORT_DOSE = { hold: 3, rest: 3 };
@@ -90,13 +122,19 @@ export const kegelDemo = (move, sex, { isGuide = false } = {}) => html`
 `;
 
 /** The body where it moves, and the line of the squeeze where only the muscles do. */
-export const moveThumbnail = (move) =>
-  KEGEL_MOVEMENTS[move]
-    ? html`<svg class="stage" viewBox="0 0 240 160" aria-hidden="true">
-        ${drawFigure(KEGEL_MOVEMENTS[move], [], 1)}
-      </svg>`
-    : html`<svg class="stage" viewBox="0 0 240 160" aria-hidden="true">
-        <g transform="translate(18 ${move === 'relax' ? 8 : 24}) scale(0.85 2.6)">${drawEffort(move)}</g>
-      </svg>`;
+export const moveThumbnail = (move) => html`
+  <svg class="stage" viewBox="0 0 240 160" aria-hidden="true">
+    ${
+      BODIES[move]
+        ? BODIES[move](move === 'squat' ? 0 : 1)
+        : html`<g transform="translate(18 ${move === 'relax' ? 8 : 24}) scale(0.85 2.6)"
+            >${drawEffort(move)}</g
+          >`
+    }
+  </svg>
+`;
 
 onActions({ 'kegels:play': pageLoop.toggle, 'kegels:play-guide': guideLoop.toggle });
+
+/** Getting into place, before the first squeeze. */
+export const drawKegelStart = (move, share) => BODIES[move]?.(share);

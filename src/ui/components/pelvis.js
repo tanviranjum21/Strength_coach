@@ -29,6 +29,12 @@ const LIFTS = {
   'bridge-down': { from: 1, to: 0, takes: 1.4, after: 3 },
   rise: { from: 0, to: 1, takes: 0.9 },
   sit: { from: 1, to: 0, takes: 1.4, after: 3 },
+  press: { from: 0, to: 1, takes: 0.9 },
+  release: { from: 1, to: 0, takes: 1.4 },
+  'squat-up': { from: 0, to: 1, takes: 0.9 },
+  'squat-loose': { from: 1, to: 0, takes: 1.4 },
+  'walk-squeeze': { from: 0, to: 0.5, takes: 0.9 },
+  'walk-loose': { from: 0.5, to: 0, takes: 1.2 },
   in: { from: 0, to: SOFTENED, takes: 4 },
   out: { from: SOFTENED, to: 0, takes: 6 },
 };
@@ -43,11 +49,20 @@ export function getPelvisMoment(type, seconds) {
   return { lift, breath: wantsStillness.matches ? 0 : swing };
 }
 
+/** Two steps take this long, and a part of the walk is a whole number of them, so the legs never jump. */
+const STRIDE_SECONDS = 1.25;
+
 /** Where the body is between its two positions, for the exercises that move it. */
 export function getBodyShare(type, seconds) {
   const isStill = wantsStillness.matches;
-  if (['bridge-up', 'rise'].includes(type)) return isStill ? 1 : ease((seconds - 0.8) / 2);
-  if (['bridge-down', 'sit'].includes(type)) return isStill ? 0 : 1 - ease(seconds / 3);
+  if (type.startsWith('walk')) {
+    return isStill ? 1 : (1 - Math.cos((2 * Math.PI * seconds) / STRIDE_SECONDS)) / 2;
+  }
+  if (type === 'squat-loose') return 1;
+  if (type === 'press') return isStill ? 1 : ease((seconds - 0.4) / 0.9);
+  if (type === 'release') return isStill ? 0 : 1 - ease(seconds);
+  if (['bridge-up', 'rise', 'squat-up'].includes(type)) return isStill ? 1 : ease((seconds - 0.8) / 2);
+  if (['bridge-down', 'sit', 'squat-down'].includes(type)) return isStill ? 0 : 1 - ease(seconds / 3);
   return 0;
 }
 

@@ -188,16 +188,17 @@ describe('pelvic floor training', () => {
   it('starts easy and builds up to 10 seconds', () => {
     const at = (days) => getPelvicPlan(withCare(), rounds(days));
     assert.deepEqual(
-      [0, 7, 21, 42].map((days) => at(days).hold),
-      [3, 5, 8, 10],
+      [0, 7, 14, 28, 42, 56, 84].map((days) => at(days).hold),
+      [3, 5, 5, 7, 10, 10, 10],
     );
     assert.deepEqual(
-      [0, 7, 21, 42].map((days) => at(days).position),
-      ['lying', 'sitting', 'standing', 'moving'],
+      [0, 14, 28, 56, 84].map((days) => at(days).position),
+      ['lying', 'sitting', 'standing', 'moving', 'moving'],
     );
-    assert.equal(at(5).daysToNext, 2);
-    assert.equal(at(60).daysToNext, 0);
-    for (const days of [0, 7, 21, 42]) assert.ok(at(days).rest >= at(days).hold);
+    assert.equal(at(5).daysToNext, 9);
+    assert.equal(at(90).daysToNext, 0);
+    assert.deepEqual([at(60).rounds, at(84).rounds], [3, 2]);
+    for (const days of [0, 7, 14, 28, 42, 56, 84]) assert.ok(at(days).rest >= at(days).hold);
   });
 
   it('counts days, not rounds, and steps back after a hard one', () => {
@@ -206,7 +207,7 @@ describe('pelvic floor training', () => {
     );
     assert.equal(getPelvicPlan(withCare(), sameDay).level, 1);
     assert.equal(countPelvicRounds(sameDay, TODAY), 9);
-    const hard = rounds(8);
+    const hard = rounds(15);
     hard.p0.feel = 'hard';
     assert.equal(getPelvicPlan(withCare(), hard).level, 1);
     hard.p1.feel = 'hard';
@@ -229,12 +230,12 @@ describe('pelvic floor training', () => {
   });
 
   it('has words for every part', () => {
-    for (const days of [0, 7, 21, 42]) {
+    for (const days of [0, 14, 28, 56, 84]) {
       const plan = getPelvicPlan(withCare(), rounds(days));
       assert.ok(POSITIONS[plan.position]);
       for (const { type, seconds } of getKegelSteps(plan)) assert.ok(PHASES[type] && seconds > 0);
       assert.ok(getStepsSeconds(getKegelSteps(plan)) < 7 * 60);
     }
-    for (const sex of ['m', 'f', 'x']) assert.equal(HOW_TO_FIND[sex].length, 3);
+    for (const sex of ['m', 'f', 'x']) assert.equal(HOW_TO_FIND[sex].length, 4);
   });
 });

@@ -7,6 +7,7 @@ import {
   LEAK_OPTIONS,
   MORNING_OPTIONS,
   NOW_OPTIONS,
+  PLAN_PHASES,
   getKegelTips,
   getMilestones,
   getProof,
@@ -20,7 +21,12 @@ import {
   getKegelsFor,
   getRoundMoves,
 } from '../../src/domain/kegels.js';
-import { getPelvicPlan, getStepsSeconds, isWaitingForTeam } from '../../src/domain/practice.js';
+import {
+  getPelvicLevels,
+  getPelvicPlan,
+  getStepsSeconds,
+  isWaitingForTeam,
+} from '../../src/domain/practice.js';
 import { createProfile, daysAgo } from './helpers.js';
 
 const care = (changes = {}) => ({ sex: 'm', stage: 'none', signs: [], aims: [], ...changes });
@@ -55,7 +61,9 @@ it('builds a safe, short and complete round for every answer', () => {
   for (const need of needs)
     for (const stage of ['none', 'preg', 'baby6', 'pros'])
       for (const sore of [[], ['knee']])
-        for (const days of [0, 1, 2, 7, 8, 9, 21, 22, 42, 43, 44]) {
+        for (const days of [
+          0, 1, 7, 14, 15, 16, 17, 28, 29, 30, 31, 42, 43, 56, 57, 58, 59, 84, 85, 86, 87,
+        ]) {
           const profile = withCare({ ...need, stage }, { sore });
           const plan = getPelvicPlan(profile, practised(days));
           assert.deepEqual([plan.moves[0], plan.moves[1], plan.moves[3]], ['long', 'quick', 'relax']);
@@ -65,7 +73,9 @@ it('builds a safe, short and complete round for every answer', () => {
             assert.ok(KEGELS[id].fromLevel <= plan.level);
           }
           if (stage !== 'none') assert.ok(!plan.moves.includes('bridge'));
-          if (sore.length) assert.ok(!plan.moves.includes('stand'));
+          if (stage === 'preg') assert.ok(!plan.moves.includes('thigh'));
+          if (['baby6', 'pros'].includes(stage)) assert.ok(!plan.moves.includes('squat'));
+          if (sore.length) assert.ok(!plan.moves.some((id) => ['stand', 'squat'].includes(id)));
           const steps = getKegelSteps(plan);
           assert.ok(getStepsSeconds(steps) < 7 * 60, `${getStepsSeconds(steps)}`);
           for (const { type, move } of steps) {
@@ -77,11 +87,26 @@ it('builds a safe, short and complete round for every answer', () => {
 
 it('changes the third exercise every round, and fits it to the need', () => {
   const extras = (answers, level) =>
-    [0, 1, 2].map((roundsDone) => getRoundMoves(withCare(answers), { level, roundsDone })[2]);
-  assert.deepEqual(extras({ aims: ['erect'], now: 'fade' }, 2), ['half', 'bridge', 'stand']);
-  assert.deepEqual(extras({ aims: ['erect'], now: 'soft' }, 2), ['bridge', 'steps', 'stand']);
-  assert.deepEqual(extras({ aims: ['leaks'], leak: ['cough'] }, 1), ['knack', 'half', 'knack']);
+    [0, 1, 2, 3].map((roundsDone) => getRoundMoves(withCare(answers), { level, roundsDone })[2]);
+  assert.deepEqual(extras({ aims: ['erect'], now: 'fade' }, 3), ['half', 'squat', 'walk', 'bridge']);
+  assert.deepEqual(extras({ aims: ['erect'], now: 'soft' }, 2), ['thigh', 'bridge', 'steps', 'half']);
+  assert.deepEqual(extras({ aims: ['leaks'], leak: ['cough'] }, 1), ['knack', 'half', 'knack', 'half']);
   assert.equal(extras({ aims: ['finish'] }, 2)[0], 'steps');
+  assert.equal(extras({ aims: ['strong'] }, 4)[1], 'stand');
+});
+
+it('swaps squeezing for letting go for two days after an ache', () => {
+  const rounds = practised(20);
+  rounds[19].feel = 'ache';
+  assert.equal(rounds[19].date, daysAgo(1));
+  const plan = (today) => getPelvicPlan(withCare({ aims: ['strong'] }), rounds, today);
+  assert.deepEqual(plan(daysAgo(1)).moves, ['relax']);
+  assert.equal(plan(daysAgo(-1)).isResting, true);
+  assert.equal(plan(daysAgo(-2)).mode, 'squeeze');
+});
+
+it('names every part of the plan', () => {
+  assert.equal(PLAN_PHASES.length, getPelvicLevels(withCare()).length);
 });
 
 it('uses an answer only while its reason is chosen', () => {

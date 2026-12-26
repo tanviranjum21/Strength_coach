@@ -102,16 +102,19 @@ export const YOGA_STOP_NOTE =
 const FIND_MEN = [
   'Tighten as if you were holding in wind.',
   'At the same time, tighten as if you were stopping yourself peeing.',
-  'You should feel the base of your penis draw in and your testicles lift a little.',
+  'You should feel the base of your penis draw in and your testicles lift a little. A mirror helps.',
+  'You can stop your pee once to check you have the right muscles. Never train that way.',
 ];
 const FIND_WOMEN = [
   'Tighten as if you were holding in wind.',
   'At the same time, tighten as if you were stopping yourself peeing.',
   'You should feel a squeeze and lift inside, around your vagina.',
+  'You can stop your pee once to check you have the right muscles. Never train that way.',
 ];
 const FIND_BOTH = [
   ...FIND_MEN.slice(0, 2),
   'You should feel a squeeze and lift inside. Men may see the base of the penis draw in.',
+  'You can stop your pee once to check you have the right muscles. Never train that way.',
 ];
 export const HOW_TO_FIND = { m: FIND_MEN, f: FIND_WOMEN, x: FIND_BOTH };
 
@@ -120,12 +123,15 @@ export const PELVIC_RULES = [
   'Let go completely after every squeeze. That is half of the exercise.',
   'Never push down, and do not practise while you pee.',
   'If your grip fades early, hold for less time and build up.',
+  'Do a round in the morning, at midday and in the evening. Tie it to a meal or brushing your teeth.',
+  'If it aches, stop squeezing for two days and do only Reverse Kegels.',
 ];
 
 export const POSITIONS = {
   lying: 'Lying down with your knees bent',
   side: 'Lying on your side with a pillow between your knees',
   chair: 'Sitting near the front of a firm chair',
+  pillow: 'Sitting with a pillow between your knees',
   sitting: 'Sitting tall with your feet flat',
   standing: 'Standing with your feet apart',
   moving: 'Standing, or on a slow walk',
@@ -148,6 +154,11 @@ export const RELAX_NOTE = {
   body: 'You told us about pain or trouble starting to pee. That can mean the muscles are too tight, and squeezing can make it worse. Do this breathing instead, and ask your GP about a pelvic health physiotherapist.',
 };
 
+export const ACHE_NOTE = {
+  title: 'Two days of letting go',
+  body: 'Aching can mean the muscles are working too hard or staying tight. Do only this breathing until they settle. If the ache lasts, or you have trouble peeing, see your GP.',
+};
+
 /** What the player says in each part: the instruction, then a reminder. */
 export const PHASES = {
   ready: ['Get ready', ''],
@@ -167,6 +178,13 @@ export const PHASES = {
   down: ['Lower slowly', 'Stay in control.'],
   'bridge-up': ['Squeeze, then hips up', 'Breathe out as you lift.'],
   'bridge-down': ['Hips down, then let go', 'Slowly.'],
+  press: ['Squeeze, lift and press', 'Gently on the pillow. Keep breathing.'],
+  release: ['Let go of both', 'Inside, and the pillow.'],
+  'squat-down': ['Sit back and down', 'Stay loose inside.'],
+  'squat-up': ['Squeeze and push up', 'Breathe out, and hold at the top.'],
+  'squat-loose': ['Let go', 'All the way.'],
+  'walk-squeeze': ['Lift at half strength', 'Keep walking and breathing.'],
+  'walk-loose': ['Let go', 'Keep walking.'],
   rise: ['Squeeze and stand up', 'Breathe out as you rise.'],
   sit: ['Sit down, then let go', 'Slowly.'],
   in: ['Breathe in', 'Let your belly and pelvic floor widen.'],

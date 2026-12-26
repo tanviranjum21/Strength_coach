@@ -11,7 +11,7 @@ import { getProfile } from '../../services/selectors.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
-import { drawKegelMove } from '../components/kegel-demo.js';
+import { drawKegelMove, drawKegelStart } from '../components/kegel-demo.js';
 import { pelvisKey } from '../components/pelvis.js';
 import { rounds } from '../components/rounds.js';
 import { icon } from '../components/icons.js';
@@ -33,7 +33,21 @@ const ENOUGH = 0.5;
 
 const wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
 /** The parts that ask for something. Letting go stays silent. */
-const BUZZES = new Set(['squeeze', 'quick', 'half', 'brace', 'up1', 'up2', 'up3', 'bridge-up', 'rise', 'in']);
+const BUZZES = new Set([
+  'squeeze',
+  'quick',
+  'half',
+  'brace',
+  'up1',
+  'up2',
+  'up3',
+  'bridge-up',
+  'rise',
+  'press',
+  'squat-up',
+  'walk-squeeze',
+  'in',
+]);
 const ease = (share) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, share)))) / 2;
 
 /**
@@ -173,9 +187,10 @@ const getPosition = (move) => KEGELS[move].position ?? run.position;
 function drawKegel() {
   const { type, move } = run.steps[run.index];
   const movement = POSITION_MOVEMENTS[getPosition(move)];
-  const isGettingReady = type === 'ready' && movement;
+  const share = wantsStillness.matches ? 0 : ease(1 - Math.abs((run.time % 2) - 1));
+  const isGettingReady = type === 'ready' && (movement || drawKegelStart(move, 0));
   $('#player-figure').innerHTML = isGettingReady
-    ? drawFigure(movement, [], wantsStillness.matches ? 0 : ease(1 - Math.abs((run.time % 2) - 1)))
+    ? (drawKegelStart(move, share) ?? drawFigure(movement, [], share))
     : drawKegelMove(move, type, run.time, run.sex);
   // Hidden, but its space stays, so nothing jumps.
   $('#player-key').style.visibility = isGettingReady ? 'hidden' : '';
@@ -329,9 +344,11 @@ const done = (goal = getWeekGoal(getProfile()), dates = getYogaDatesThisWeek()) 
       html`
         <p><b>How did the last few squeezes feel?</b></p>
         <div class="segmented">
-          ${feelButton('ok', 'I could hold them')} ${feelButton('hard', 'They faded early')}
+          ${feelButton('ok', 'I held them')} ${feelButton('hard', 'They faded')}
+          ${feelButton('ache', 'It aches')}
         </div>
         ${run.feel === 'hard' && html`<p>That is normal. The next round is a little easier.</p>`}
+        ${run.feel === 'ache' && html`<p><b>Rest from squeezing for two days.</b> Your next rounds are only Reverse Kegels.</p>`}
       `
     }
     <div class="cluster player__after">

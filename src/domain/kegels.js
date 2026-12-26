@@ -55,9 +55,10 @@ export const KEGELS = {
   bridge: {
     fromLevel: 2,
     position: 'lying',
-    reps: () => 6,
+    reps: () => 8,
     rep: () => [
-      ['bridge-up', 5],
+      // Two seconds to rise, and five at the top.
+      ['bridge-up', 7],
       ['bridge-down', 5],
     ],
   },
@@ -68,6 +69,34 @@ export const KEGELS = {
     rep: () => [
       ['rise', 4],
       ['sit', 5],
+    ],
+  },
+  thigh: {
+    fromLevel: 2,
+    position: 'pillow',
+    reps: () => 8,
+    rep: () => [
+      ['press', 5],
+      ['release', 5],
+    ],
+  },
+  squat: {
+    fromLevel: 3,
+    position: 'standing',
+    reps: () => 8,
+    rep: () => [
+      ['squat-down', 4],
+      ['squat-up', 6],
+      ['squat-loose', 2],
+    ],
+  },
+  walk: {
+    fromLevel: 3,
+    position: 'moving',
+    reps: () => 8,
+    rep: () => [
+      ['walk-squeeze', 5],
+      ['walk-loose', 5],
     ],
   },
   relax: {
@@ -82,16 +111,19 @@ export const KEGELS = {
 
 /** What each need asks of the muscles, most useful first. Every round has long holds and quick lifts as well. */
 const EXTRAS = {
-  fade: ['half', 'bridge', 'stand'],
-  soft: ['bridge', 'steps', 'stand'],
+  fade: ['half', 'walk', 'bridge', 'thigh'],
+  soft: ['thigh', 'bridge', 'squat', 'steps'],
   rare: ['half', 'bridge', 'steps'],
-  varies: ['steps', 'half', 'bridge'],
-  finish: ['steps', 'half'],
-  cough: ['knack', 'stand', 'half'],
+  varies: ['steps', 'half', 'walk'],
+  finish: ['steps', 'half', 'walk'],
+  cough: ['knack', 'stand', 'squat'],
   urge: ['half', 'steps'],
   drip: ['steps', 'half'],
 };
-const GENERAL = ['half', 'steps', 'bridge', 'stand'];
+const GENERAL = ['half', 'steps', 'bridge', 'thigh', 'stand', 'squat', 'walk'];
+/** The exercise that each level is known for comes round as well, whatever the need. */
+const NEW_AT_LEVEL = { 2: 'bridge', 3: 'squat', 4: 'stand', 5: 'stand' };
+const EXTRAS_IN_TURN = 4;
 
 /** @returns {string[]} Such as ['fade', 'cough'], by the names above. */
 export const getKegelNeeds = ({ aims = [], now, leak = [] }) => [
@@ -100,10 +132,12 @@ export const getKegelNeeds = ({ aims = [], now, leak = [] }) => [
   ...(aims.includes('leaks') ? leak : []),
 ];
 
-/** Nobody pregnant lies on their back, and nobody recovering lifts their hips. */
+/** Pregnancy rules out lying on the back and pressing the knees together. Recent surgery or birth rules out loads. */
 function canDo(id, { care, sore = [] }) {
+  if (['stand', 'squat'].includes(id) && sore.includes('knee')) return false;
+  if (id === 'thigh') return care.stage !== 'preg';
   if (id === 'bridge') return !['preg', 'baby6', 'pros'].includes(care.stage);
-  if (id === 'stand') return !sore.includes('knee');
+  if (id === 'squat') return !['baby6', 'pros'].includes(care.stage);
   return true;
 }
 
@@ -112,13 +146,14 @@ export const getKegelsFor = (profile) => Object.keys(KEGELS).filter((id) => canD
 
 /**
  * Long holds, quick lifts, one more that changes every round, and letting go.
- * Three different rounds make a varied day without making any of them long.
+ * That makes a varied day without making any round long.
  */
 export function getRoundMoves(profile, { level, roundsDone }) {
-  const wanted = [...getKegelNeeds(profile.care).flatMap((need) => EXTRAS[need]), ...GENERAL];
+  const [first, ...others] = [...getKegelNeeds(profile.care).flatMap((need) => EXTRAS[need]), ...GENERAL];
+  const wanted = [first, NEW_AT_LEVEL[level], ...others].filter(Boolean);
   const extras = [...new Set(wanted)]
     .filter((id) => canDo(id, profile) && KEGELS[id].fromLevel <= level)
-    .slice(0, 3);
+    .slice(0, EXTRAS_IN_TURN);
   return ['long', 'quick', extras[roundsDone % extras.length], 'relax'];
 }
 

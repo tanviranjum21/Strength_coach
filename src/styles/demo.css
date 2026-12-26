@@ -228,6 +228,11 @@
   stroke-width: 2;
 }
 
+/* Pressed between the knees */
+.kegel-pillow {
+  fill: var(--color-line-strong);
+}
+
 /* How strong the squeeze is over time */
 .effort {
   display: block;

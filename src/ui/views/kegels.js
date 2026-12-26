@@ -2,6 +2,7 @@
 import { pluralize } from '../../content/format.js';
 import { POSITION_MOVEMENTS } from '../../content/poses.js';
 import {
+  ACHE_NOTE,
   HOW_TO_FIND,
   PELVIC_HELP_NOTE,
   PELVIC_RULES,
@@ -13,13 +14,13 @@ import {
   ERECTION_CHECK,
   FOCUS_TEXT,
   KEGEL_TEXT,
+  PLAN_PHASES,
   getKegelTips,
   needsErectionCheck,
 } from '../../content/kegels.js';
 import { KEGELS, getKegelNeeds, getKegelSteps, getKegelsFor } from '../../domain/kegels.js';
 import { getHoldReason } from '../../domain/health.js';
 import {
-  PELVIC_ROUNDS_A_DAY,
   countPelvicRounds,
   getPelvicLevels,
   getStepsSeconds,
@@ -40,19 +41,19 @@ import { html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
 
-function roundsToday() {
-  const done = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
+function roundsToday(plan) {
+  const done = Math.min(countPelvicRounds(state.practice, today()), plan.rounds);
   return html`
-    ${rounds(done, PELVIC_ROUNDS_A_DAY, 'today')}
+    ${rounds(done, plan.rounds, 'today')}
     ${
-      done >= PELVIC_ROUNDS_A_DAY &&
-      html`<p><b>Three rounds is enough for today.</b> The muscles need rest to get stronger.</p>`
+      done >= plan.rounds &&
+      html`<p><b>That is enough for today.</b> The muscles need rest to get stronger.</p>`
     }
   `;
 }
 
 function startButton(plan) {
-  if (countPelvicRounds(state.practice, today()) >= PELVIC_ROUNDS_A_DAY) return null;
+  if (countPelvicRounds(state.practice, today()) >= plan.rounds) return null;
   const minutes = Math.max(1, Math.round(getStepsSeconds(getKegelSteps(plan)) / 60));
   return html`
     <button
@@ -71,13 +72,16 @@ const levelRow = (level, i, current) => html`
       ${drawFigure(POSITION_MOVEMENTS[level.position], [], 1)}
     </svg>
     <div>
-      <h3>Level ${i + 1}${i + 1 === current && ', you are here'}</h3>
-      <p class="small muted">
-        Hold ${level.hold} s, ${level.reps} times, and ${level.quick} quick.
-        ${level.fromDays > 0 && `From day ${level.fromDays + 1}.`}
-      </p>
+      <h3>${PLAN_PHASES[i].name}</h3>
+      <p class="small muted">${PLAN_PHASES[i].weeks}${i + 1 === current && html`, <b>you are here</b>`}</p>
     </div>
-    <p>${POSITIONS[level.position]}</p>
+    <p>
+      ${PLAN_PHASES[i].goal}
+      <span class="small muted">
+        ${POSITIONS[level.position]}. Hold ${level.hold}${level.grows && ` to ${level.grows.hold}`} s,
+        ${level.reps} times, and ${level.quick} quick.
+      </span>
+    </p>
   </li>
 `;
 
@@ -118,11 +122,13 @@ function allMoves(profile, { level }) {
       ${getKegelsFor(profile).map((id) =>
         moveRow(
           id,
-          KEGELS[id].fromLevel > level ? `From level ${KEGELS[id].fromLevel}` : KEGEL_TEXT[id].helps,
+          KEGELS[id].fromLevel > level
+            ? `Joins in: ${PLAN_PHASES[KEGELS[id].fromLevel - 1].weeks.toLowerCase()}`
+            : KEGEL_TEXT[id].helps,
         ),
       )}
     </ul>
-    <p class="small muted">The third exercise changes every round, so you meet them all.</p>
+    <p class="small muted">The third exercise changes every round.</p>
   `;
 }
 
@@ -130,6 +136,7 @@ function kegelRound(profile) {
   const { care } = profile;
   const plan = getPelvic();
   const isRelax = plan.mode === 'relax';
+  const note = plan.isResting ? ACHE_NOTE : RELAX_NOTE;
   const focus = getKegelNeeds(care).map((need) => FOCUS_TEXT[need])[0];
   const tips = [
     ...(isRelax ? [] : getKegelTips(care)),
@@ -142,14 +149,15 @@ function kegelRound(profile) {
         <h1 class="heading-large">${isRelax ? 'Pelvic floor breathing' : 'Kegels'}</h1>
         ${
           isRelax
-            ? html`<p><b>${RELAX_NOTE.title}.</b> ${RELAX_NOTE.body}</p>`
+            ? html`<p id="relax-note"><b>${note.title}.</b> ${note.body}</p>`
             : html`
                 <p class="lead" id="kegel-plan">
-                  Level ${plan.level} of 4${focus && html`. Your focus is ${focus}`}.
+                  ${PLAN_PHASES[plan.level - 1].name}, ${PLAN_PHASES[plan.level - 1].weeks.toLowerCase()}.
+                  ${focus && `Your focus is ${focus}.`}
                 </p>
               `
         }
-        ${roundsToday()}
+        ${roundsToday(plan)}
         <ul class="kegel-list" id="kegel-round">
           ${plan.moves.map((id) => moveRow(id, dose(id, plan)))}
         </ul>
@@ -192,15 +200,15 @@ function kegelRound(profile) {
           })}
           ${fold({
             id: 'levels',
-            title: 'How it builds up',
-            note: `Level ${plan.level} of 4`,
+            title: 'Your 12-week plan',
+            note: PLAN_PHASES[plan.level - 1].name,
             body: html`
               <ul>
                 ${getPelvicLevels(profile).map((level, i) => levelRow(level, i, plan.level))}
               </ul>
               ${
                 plan.daysToNext > 0 &&
-                html`<p>The next level opens after ${pluralize(plan.daysToNext, 'more day')} of practice.</p>`
+                html`<p>The next part opens after ${pluralize(plan.daysToNext, 'more day')} of practice.</p>`
               }
             `,
           })}

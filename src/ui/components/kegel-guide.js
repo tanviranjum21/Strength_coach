@@ -1,12 +1,12 @@
 /** How to do one pelvic floor exercise, what to avoid, and what training can achieve. */
-import { KEGEL_TEXT, getMilestones, getProof } from '../../content/kegels.js';
+import { HOW_IT_WORKS, KEGEL_TEXT, getMilestones, getProof } from '../../content/kegels.js';
 import { openDialog } from '../dialog.js';
 import { html } from '../html.js';
 import { mistakes } from './guide.js';
 import { kegelDemo, playGuideDemo } from './kegel-demo.js';
 
 export function openKegelGuide(id, sex) {
-  const { name, how, feel, helps, avoid } = KEGEL_TEXT[id];
+  const { name, how, feel, helps, forMen, avoid } = KEGEL_TEXT[id];
   openDialog(
     html`
       <header class="dialog__header">
@@ -21,7 +21,7 @@ export function openKegelGuide(id, sex) {
             ${how.map((line) => html`<li>${line}</li>`)}
           </ol>
           <p><b>You should feel:</b> ${feel}</p>
-          <p><b>Good for:</b> ${helps}</p>
+          <p><b>Good for:</b> ${helps} ${sex !== 'f' && forMen}</p>
           <h3>What to avoid</h3>
           ${mistakes(avoid)}
         </div>
@@ -33,6 +33,7 @@ export function openKegelGuide(id, sex) {
 }
 
 export const milestones = (care) => html`
+  ${care.aims?.includes('erect') && html`<p>${HOW_IT_WORKS}</p>`}
   <ol class="milestones">
     ${getMilestones(care).map(({ when, what }) => html`<li><b>${when}</b><span>${what}</span></li>`)}
   </ol>

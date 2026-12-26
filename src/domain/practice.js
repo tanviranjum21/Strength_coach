@@ -4,7 +4,7 @@
  * The reasons and sources are in docs/health-rules.md. Keep the two in step.
  */
 import { getRoundMoves } from './kegels.js';
-import { addDays } from './dates.js';
+import { addDays, toDateKey } from './dates.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { hasCondition, needsGentlePlan } from './health.js';
 import { POSES } from './poses.js';
@@ -12,7 +12,7 @@ import { POSES } from './poses.js';
 /** Time to read the next pose and get into it. */
 export const SETTLE_SECONDS = 8;
 export const YOGA_MINUTES = [5, 10, 15, 20];
-export const PELVIC_ROUNDS_A_DAY = 3;
+const PELVIC_ROUNDS_A_DAY = 3;
 
 /**
  * `flow` is the order of the poses, and `first` the ones that matter most when time is short.
@@ -268,11 +268,22 @@ export function suggestProgramme(profile, { sessions, practice }, today) {
 
 /** Each level is held a little longer, and done in a harder position. */
 const PELVIC_LEVELS = [
-  { fromDays: 0, hold: 3, reps: 5, quick: 5, position: 'lying' },
-  { fromDays: 7, hold: 5, reps: 8, quick: 8, position: 'sitting' },
-  { fromDays: 21, hold: 8, reps: 8, quick: 10, position: 'standing' },
-  { fromDays: 42, hold: 10, reps: 10, quick: 10, position: 'moving' },
+  { fromDays: 0, hold: 3, rest: 5, reps: 5, quick: 5, position: 'lying', grows: { fromDays: 7, hold: 5 } },
+  { fromDays: 14, hold: 5, rest: 5, reps: 8, quick: 8, position: 'sitting' },
+  {
+    fromDays: 28,
+    hold: 7,
+    rest: 10,
+    reps: 10,
+    quick: 10,
+    position: 'standing',
+    grows: { fromDays: 42, hold: 10 },
+  },
+  { fromDays: 56, hold: 10, rest: 10, reps: 10, quick: 10, position: 'moving' },
+  { fromDays: 84, hold: 10, rest: 10, reps: 10, quick: 10, position: 'moving', rounds: 2 },
 ];
+/** After an aching round, the muscles only let go for this many days. */
+const ACHE_REST_DAYS = 2;
 
 /** Nobody pregnant is asked to lie flat on their back. */
 export const getPelvicLevels = ({ care }) =>
@@ -284,34 +295,42 @@ export const isPelvic = ({ kind }) => kind === 'pelvic';
 export const countPelvicRounds = (practice, today) =>
   Object.values(practice).filter((entry) => isPelvic(entry) && entry.date === today).length;
 
+const RELAX_ONLY = { mode: 'relax', moves: ['relax'], rounds: PELVIC_ROUNDS_A_DAY };
+
 /**
  * Squeezing makes a tight or painful pelvic floor worse, so those people get letting go instead.
- * @returns {{ mode: 'wait'|'relax'|'squeeze', moves?: string[], level?: number, hold?: number, rest?: number, reps?: number,
+ * @returns {{ mode: 'wait'|'relax'|'squeeze', moves?: string[], rounds?: number, isResting?: boolean, level?: number, hold?: number, rest?: number, reps?: number,
  *   quick?: number, position?: string, daysToNext?: number }}
  */
-export function getPelvicPlan(profile, practice) {
+export function getPelvicPlan(profile, practice, today = toDateKey()) {
   const { care } = profile;
   if (isWaitingForTeam(care)) return { mode: 'wait' };
-  if (care.signs?.includes('pain')) return { mode: 'relax', moves: ['relax'] };
+  if (care.signs?.includes('pain')) return RELAX_ONLY;
   const done = Object.values(practice)
     .filter((entry) => isPelvic(entry) && entry.program === 'squeeze')
     .sort((a, b) => a.at - b.at);
+  const last = done.at(-1);
+  if (last?.feel === 'ache' && addDays(last.date, ACHE_REST_DAYS) >= today) {
+    return { ...RELAX_ONLY, isResting: true };
+  }
   const days = new Set(done.map(({ date }) => date)).size;
   const earned = PELVIC_LEVELS.findLastIndex(({ fromDays }) => days >= fromDays);
-  const isTooHard = done.at(-1)?.feel === 'hard';
+  const isTooHard = last?.feel === 'hard';
   const level = Math.max(0, earned - (isTooHard ? 1 : 0));
-  const { hold, reps, quick, position } = getPelvicLevels(profile)[level];
+  const { hold, rest, reps, quick, position, grows, rounds } = getPelvicLevels(profile)[level];
+  const hasGrown = grows && days >= grows.fromDays && !(isTooHard && level === earned);
   const next = PELVIC_LEVELS[earned + 1];
   return {
     mode: 'squeeze',
     moves: getRoundMoves(profile, { level: level + 1, roundsDone: done.length }),
     level: level + 1,
-    hold,
+    hold: hasGrown ? grows.hold : hold,
     // Letting go fully matters as much as the squeeze.
-    rest: Math.max(4, hold),
+    rest,
     reps,
     quick,
     position,
+    rounds: rounds ?? PELVIC_ROUNDS_A_DAY,
     daysToNext: next ? next.fromDays - days : 0,
   };
 }
