@@ -195,8 +195,7 @@ describe('pelvic floor training', () => {
       [0, 14, 28, 56, 84].map((days) => at(days).position),
       ['lying', 'sitting', 'standing', 'moving', 'moving'],
     );
-    assert.equal(at(5).daysToNext, 9);
-    assert.equal(at(90).daysToNext, 0);
+    assert.equal(at(5).days, 5);
     assert.deepEqual([at(60).rounds, at(84).rounds], [3, 2]);
     for (const days of [0, 7, 14, 28, 42, 56, 84]) assert.ok(at(days).rest >= at(days).hold);
   });

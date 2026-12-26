@@ -1,5 +1,5 @@
 /** A row that opens to show more. Closed rows keep each screen short, and stay as the reader left them. */
-import { html } from '../html.js';
+import { $$, html } from '../html.js';
 
 const openFolds = new Set();
 export const openFold = (id) => openFolds.add(id);
@@ -16,6 +16,11 @@ document.addEventListener(
   },
   true,
 );
+
+/** Call before a redraw: the browser can announce an opened row too late for it. */
+export function rememberOpenFolds() {
+  for (const { dataset } of $$('details[open][data-fold]')) openFolds.add(dataset.fold);
+}
 
 /** @param {{ id: string, title: string, note?: unknown, body: unknown }} row The note says what is inside. */
 export const fold = ({ id, title, note, body }) => html`

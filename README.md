@@ -36,7 +36,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Train your way.** Choose strength, only yoga, or a mix with yoga on the days between lifting. You see only what you chose.
 - **Yoga made for you.** Different programmes for men and women, shaped by what you trained, what hurts, and
   pregnancy, menopause or prostate surgery. A guided player shows each pose.
-- **Kegels for men and women who need them.** Eleven pelvic floor exercises in a 12-week plan, each with a moving picture, how to do it and what to avoid. A few questions about age, erections or leaks choose the round, and show what to expect week by week.
+- **Kegels for men and women who need them.** Seventeen pelvic floor exercises, a guided ten-minute routine and six milestones, each with a moving picture, how to do it and what to avoid. A few questions about age, erections or leaks choose the round, and show what to expect week by week.
 - **Reads your numbers.** Log blood pressure or blood sugar and see them beside your workouts. A reading that is too
   high or too low closes or eases the workout. [The limits and sources](docs/health-rules.md#health-readings)
 - **Makes a report for your GP.** One page with your training, weight and readings, ready to print or save as a

@@ -132,6 +132,7 @@ export const POSITIONS = {
   side: 'Lying on your side with a pillow between your knees',
   chair: 'Sitting near the front of a firm chair',
   pillow: 'Sitting with a pillow between your knees',
+  kneeling: 'Kneeling on a mat or cushion',
   sitting: 'Sitting tall with your feet flat',
   standing: 'Standing with your feet apart',
   moving: 'Standing, or on a slow walk',
@@ -178,6 +179,16 @@ export const PHASES = {
   down: ['Lower slowly', 'Stay in control.'],
   'bridge-up': ['Squeeze, then hips up', 'Breathe out as you lift.'],
   'bridge-down': ['Hips down, then let go', 'Slowly.'],
+  'breath-in': ['Breathe in', 'Let your belly widen and the floor drop.'],
+  'breath-lift': ['Breathe out and lift', 'Gently, about half strength.'],
+  'knee-out': ['Knee out', 'Slowly. Keep your hips level.'],
+  'knee-in': ['Lift inside, knee in', 'Breathe out.'],
+  'knees-out': ['Knees apart', 'Slowly, and let the floor drop.'],
+  'knees-in': ['Lift inside, knees in', 'Breathe out.'],
+  'drive-back': ['Sit your hips back', 'Breathe in and let go.'],
+  'drive-up': ['Squeeze and come up tall', 'Breathe out.'],
+  'baby-hold': ['Breathe and let go', 'Let the floor drop with every breath in.'],
+  'lunge-hold': ['Ease forward and breathe', 'Let go inside. No squeezing.'],
   press: ['Squeeze, lift and press', 'Gently on the pillow. Keep breathing.'],
   release: ['Let go of both', 'Inside, and the pillow.'],
   'squat-down': ['Sit back and down', 'Stay loose inside.'],
@@ -191,7 +202,11 @@ export const PHASES = {
   out: ['Breathe out', 'No pushing and no squeezing.'],
 };
 
-export const PELVIC_NAMES = { squeeze: 'Kegels', relax: 'Pelvic floor breathing' };
+export const PELVIC_NAMES = {
+  squeeze: 'Kegels',
+  relax: 'Pelvic floor breathing',
+  routine: 'Full Kegel routine',
+};
 export const describePractice = ({ kind, program }) =>
   kind === 'pelvic'
     ? (PELVIC_NAMES[program] ?? PELVIC_NAMES.squeeze)

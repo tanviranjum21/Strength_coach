@@ -233,6 +233,13 @@
   fill: var(--color-line-strong);
 }
 
+/* Seen from above */
+.kegel-mat {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 2;
+}
+
 /* How strong the squeeze is over time */
 .effort {
   display: block;

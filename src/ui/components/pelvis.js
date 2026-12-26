@@ -8,6 +8,7 @@ const ease = (share) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, share)))
 /** How far below its resting place the floor drops on a deep breath in. */
 const SOFTENED = -0.7;
 const NATURAL_BREATH_SECONDS = 7;
+const SLOW_BREATH_SECONDS = 10;
 
 /** Where each part of a round starts and ends, and how many seconds it takes to get there. */
 const LIFTS = {
@@ -29,6 +30,14 @@ const LIFTS = {
   'bridge-down': { from: 1, to: 0, takes: 1.4, after: 3 },
   rise: { from: 0, to: 1, takes: 0.9 },
   sit: { from: 1, to: 0, takes: 1.4, after: 3 },
+  'breath-in': { from: 0.5, to: SOFTENED, takes: 3.5 },
+  'breath-lift': { from: SOFTENED, to: 0.5, takes: 3 },
+  'knee-out': { from: 0.7, to: 0, takes: 1.2 },
+  'knee-in': { from: 0, to: 0.7, takes: 0.9 },
+  'knees-out': { from: 0.7, to: 0, takes: 1.2 },
+  'knees-in': { from: 0, to: 0.7, takes: 0.9 },
+  'drive-back': { from: 1, to: 0, takes: 1.4 },
+  'drive-up': { from: 0, to: 1, takes: 0.9 },
   press: { from: 0, to: 1, takes: 0.9 },
   release: { from: 1, to: 0, takes: 1.4 },
   'squat-up': { from: 0, to: 1, takes: 0.9 },
@@ -40,8 +49,17 @@ const LIFTS = {
 };
 
 /** @returns {{ lift: number, breath: number }} Lift is 0 at rest and 1 squeezed. Breath is 1 when full. */
-export function getPelvisMoment(type, seconds) {
-  const { from, to, takes, after = 0 } = LIFTS[type] ?? { from: 0, to: 0, takes: 1 };
+export function getPelvisMoment(type, seconds, isFromRest = false) {
+  // Stretches only follow the breath.
+  if (type.endsWith('-hold')) {
+    const breath = wantsStillness.matches
+      ? 1
+      : (1 - Math.cos((2 * Math.PI * seconds) / SLOW_BREATH_SECONDS)) / 2;
+    return { lift: SOFTENED * breath, breath };
+  }
+  const { from: start, to, takes, after = 0 } = LIFTS[type] ?? { from: 0, to: 0, takes: 1 };
+  // The first repetition begins with nothing to let go of.
+  const from = isFromRest ? 0 : start;
   const share = wantsStillness.matches ? 1 : ease((seconds - after) / takes);
   const lift = mix(from, to, share);
   if (type === 'in' || type === 'out') return { lift, breath: lift / SOFTENED };
@@ -58,6 +76,13 @@ export function getBodyShare(type, seconds) {
   if (type.startsWith('walk')) {
     return isStill ? 1 : (1 - Math.cos((2 * Math.PI * seconds) / STRIDE_SECONDS)) / 2;
   }
+  if (type === 'baby-hold')
+    return isStill ? 1 : (1 - Math.cos((2 * Math.PI * seconds) / SLOW_BREATH_SECONDS)) / 2;
+  if (type === 'lunge-hold') return isStill ? 1 : ease(seconds / 2);
+  if (['knee-out', 'knees-out'].includes(type)) return isStill ? 1 : ease(seconds / 2.7);
+  if (['knee-in', 'knees-in'].includes(type)) return isStill ? 0 : 1 - ease((seconds - 0.7) / 2.5);
+  if (type === 'drive-up') return isStill ? 1 : ease((seconds - 0.4) / 1.6);
+  if (type === 'drive-back') return isStill ? 0 : 1 - ease(seconds / 2.4);
   if (type === 'squat-loose') return 1;
   if (type === 'press') return isStill ? 1 : ease((seconds - 0.4) / 0.9);
   if (type === 'release') return isStill ? 0 : 1 - ease(seconds);

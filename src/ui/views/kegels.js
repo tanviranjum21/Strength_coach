@@ -1,13 +1,11 @@
 /** Kegels: see the movement, do a round, and find out how it builds up. */
 import { pluralize } from '../../content/format.js';
-import { POSITION_MOVEMENTS } from '../../content/poses.js';
 import {
   ACHE_NOTE,
   HOW_TO_FIND,
   PELVIC_HELP_NOTE,
   PELVIC_RULES,
   PELVIC_TIPS,
-  POSITIONS,
   RELAX_NOTE,
 } from '../../content/practice.js';
 import {
@@ -16,25 +14,29 @@ import {
   KEGEL_TEXT,
   PLAN_PHASES,
   getKegelTips,
+  getMilestones,
   needsErectionCheck,
 } from '../../content/kegels.js';
-import { KEGELS, getKegelNeeds, getKegelSteps, getKegelsFor } from '../../domain/kegels.js';
-import { getHoldReason } from '../../domain/health.js';
 import {
-  countPelvicRounds,
-  getPelvicLevels,
-  getStepsSeconds,
-  isWaitingForTeam,
-} from '../../domain/practice.js';
+  KEGELS,
+  getKegelNeeds,
+  getKegelSteps,
+  getKegelsFor,
+  getNextMilestone,
+  getRoutine,
+  getRoutineSteps,
+} from '../../domain/kegels.js';
+import { getHoldReason } from '../../domain/health.js';
+import { countPelvicRounds, getStepsSeconds, isWaitingForTeam } from '../../domain/practice.js';
 import { getCare, getPelvic, saveCare } from '../../services/practice.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
 import { careForm, careSummary, isAskingCare, stageNotice } from '../components/care.js';
-import { drawFigure } from '../components/figure.js';
+import { progressBar } from '../components/fields.js';
 import { fold } from '../components/fold.js';
 import { checkList, holdNotice } from '../components/health.js';
 import { kegelDemo, moveThumbnail, playKegelDemo } from '../components/kegel-demo.js';
-import { milestones, openKegelGuide } from '../components/kegel-guide.js';
+import { milestoneCard, milestones, openKegelGuide } from '../components/kegel-guide.js';
 import { rounds } from '../components/rounds.js';
 import { onActions } from '../events.js';
 import { html } from '../html.js';
@@ -65,25 +67,6 @@ function startButton(plan) {
     </button>
   `;
 }
-
-const levelRow = (level, i, current) => html`
-  <li class="pose-row">
-    <svg class="stage" viewBox="0 0 240 160" aria-hidden="true">
-      ${drawFigure(POSITION_MOVEMENTS[level.position], [], 1)}
-    </svg>
-    <div>
-      <h3>${PLAN_PHASES[i].name}</h3>
-      <p class="small muted">${PLAN_PHASES[i].weeks}${i + 1 === current && html`, <b>you are here</b>`}</p>
-    </div>
-    <p>
-      ${PLAN_PHASES[i].goal}
-      <span class="small muted">
-        ${POSITIONS[level.position]}. Hold ${level.hold}${level.grows && ` to ${level.grows.hold}`} s,
-        ${level.reps} times, and ${level.quick} quick.
-      </span>
-    </p>
-  </li>
-`;
 
 const moveRow = (id, note) => html`
   <li>
@@ -128,7 +111,53 @@ function allMoves(profile, { level }) {
         ),
       )}
     </ul>
-    <p class="small muted">The third exercise changes every round.</p>
+    <p class="small muted">One exercise in the middle changes every round.</p>
+  `;
+}
+
+const nextMilestone = (care, next) =>
+  next &&
+  html`
+    <section class="container section">
+      <div class="panel" id="next-milestone">
+        <p class="cluster cluster--apart small">
+          <b>Next milestone</b><span>${next.days} of ${pluralize(next.to, 'day')}</span>
+        </p>
+        ${progressBar(next.share)}
+        <div class="kegel-path">${milestoneCard(getMilestones(care)[next.index])}</div>
+      </div>
+    </section>
+  `;
+
+/** The longer session, with a release after every strong part. */
+function routinePanel(profile, plan) {
+  const routine = getRoutine(profile);
+  if (!routine.length) return null;
+  const minutes = Math.round(getStepsSeconds(getRoutineSteps(profile)) / 60);
+  const isEnough = countPelvicRounds(state.practice, today()) >= plan.rounds;
+  const ids = [...new Set(routine.map(({ move }) => move))];
+  return html`
+    <section class="container section" id="kegel-routine">
+      <h2>Full routine</h2>
+      <p>
+        Breathwork, then strength and release in turns. About ${minutes} minutes, and it counts as a round.
+        Start it only if you can let go fully in the Reverse Kegel.
+      </p>
+      ${
+        !isEnough &&
+        html`<button type="button" class="button button--large" data-action="practice:routine">
+          Start the routine
+        </button>`
+      }
+      ${fold({
+        id: 'routine',
+        title: 'What is in it',
+        note: pluralize(ids.length, 'exercise'),
+        body: html`<ul class="kegel-list">
+          ${ids.map((id) => moveRow(id, KEGEL_TEXT[id].short))}
+        </ul>`,
+      })}
+    </section>
   `;
 }
 
@@ -136,6 +165,7 @@ function kegelRound(profile) {
   const { care } = profile;
   const plan = getPelvic();
   const isRelax = plan.mode === 'relax';
+  const next = isRelax ? null : getNextMilestone(plan.days);
   const note = plan.isResting ? ACHE_NOTE : RELAX_NOTE;
   const focus = getKegelNeeds(care).map((need) => FOCUS_TEXT[need])[0];
   const tips = [
@@ -152,8 +182,7 @@ function kegelRound(profile) {
             ? html`<p id="relax-note"><b>${note.title}.</b> ${note.body}</p>`
             : html`
                 <p class="lead" id="kegel-plan">
-                  ${PLAN_PHASES[plan.level - 1].name}, ${PLAN_PHASES[plan.level - 1].weeks.toLowerCase()}.
-                  ${focus && `Your focus is ${focus}.`}
+                  Milestone ${Math.min((next?.index ?? 5) + 1, 6)} of 6. ${focus && `Your focus is ${focus}.`}
                 </p>
               `
         }
@@ -163,8 +192,9 @@ function kegelRound(profile) {
         </ul>
         ${startButton(plan)}
       </div>
-      <div>${kegelDemo(plan.moves[0], care.sex)}</div>
+      <div>${kegelDemo(isRelax ? 'relax' : 'long', care.sex)}</div>
     </section>
+    ${!isRelax && html`${nextMilestone(care, next)} ${routinePanel(profile, plan)}`}
     ${
       needsErectionCheck(care) &&
       html`
@@ -193,24 +223,10 @@ function kegelRound(profile) {
             body: allMoves(profile, plan),
           })}
           ${fold({
-            id: 'achieve',
-            title: 'What you can achieve',
-            note: 'Week by week',
-            body: milestones(care),
-          })}
-          ${fold({
-            id: 'levels',
-            title: 'Your 12-week plan',
-            note: PLAN_PHASES[plan.level - 1].name,
-            body: html`
-              <ul>
-                ${getPelvicLevels(profile).map((level, i) => levelRow(level, i, plan.level))}
-              </ul>
-              ${
-                plan.daysToNext > 0 &&
-                html`<p>The next part opens after ${pluralize(plan.daysToNext, 'more day')} of practice.</p>`
-              }
-            `,
+            id: 'path',
+            title: 'All milestones',
+            note: `${pluralize(plan.days, 'day')} done`,
+            body: milestones(care, plan.days),
           })}
           ${fold({
             id: 'rules',

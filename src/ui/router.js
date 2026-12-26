@@ -4,6 +4,7 @@ import { account } from '../services/account.js';
 import { getActiveSession, getProfile } from '../services/selectors.js';
 import { countPending, isReady, state, userId } from '../services/store.js';
 import { playDemos } from './components/demo.js';
+import { rememberOpenFolds } from './components/fold.js';
 import { $, $$ } from './html.js';
 
 /** @typedef {{ render: () => unknown, mount?: () => void, tab?: string }} View */
@@ -63,6 +64,7 @@ function updateHeader(name) {
 export function render() {
   if (!isReady) return;
   const name = getCurrentView();
+  rememberOpenFolds();
   $('#main').innerHTML = views[name].render();
   updateHeader(name);
   views[name].mount?.();

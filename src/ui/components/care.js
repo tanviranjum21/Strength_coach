@@ -149,11 +149,8 @@ const KEGEL_STEPS = [
   },
   {
     title: 'What you can achieve',
-    hint: 'With a few minutes a day.',
-    fields: (care) => html`
-      ${kegelDemo('long', care.sex)} ${milestones(care)}
-      <p>Results differ, and nobody can promise them. Starting early and practising daily helps most.</p>
-    `,
+    hint: 'Six milestones. Do this, and that is the result to expect.',
+    fields: (care) => html` ${kegelDemo('long', care.sex)} ${milestones(care)} `,
     read: () => ({}),
   },
   {

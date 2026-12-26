@@ -7,6 +7,22 @@ import { getKegelNeeds } from '../domain/kegels.js';
  * @type {Record<string, KegelText>}
  */
 export const KEGEL_TEXT = {
+  breath: {
+    name: 'Breathwork',
+    short: 'Drop as you breathe in, lift gently as you breathe out.',
+    how: [
+      'Rest one hand on your belly. Breathe in through your nose for 4 and let the pelvic floor drop.',
+      'Breathe out through your mouth for 5 and lift gently.',
+      'Let the next breath in open everything again.',
+    ],
+    feel: 'The floor moving with your breath, down and then up.',
+    helps: 'Linking the squeeze to your breath, so you never hold it.',
+    avoid: [
+      ['Lifting as you breathe in', 'Drop on the way in, lift on the way out.'],
+      ['Going for full strength', 'This is the warm-up. Half is plenty.'],
+      ['Rushing', 'If you feel dizzy, breathe normally for a moment.'],
+    ],
+  },
   long: {
     name: 'Long hold',
     short: 'Squeeze, lift and hold. Keep breathing.',
@@ -170,6 +186,86 @@ export const KEGEL_TEXT = {
       ['Forgetting to let go', 'The loose steps count as much as the tight ones.'],
     ],
   },
+  fallout: {
+    name: 'Single knee fallout',
+    short: 'Let one knee open to the side, then lift inside and bring it back.',
+    how: [
+      'Lie on your back with your knees bent and feet flat.',
+      'Breathe in and let one knee open slowly to the side.',
+      'Breathe out, lift inside and bring the knee back.',
+    ],
+    feel: 'Your inner thigh opening, then the lift leading the knee home.',
+    helps: 'Hips that move freely while the pelvic floor stays in charge.',
+    avoid: [
+      ['Your hips rolling with the knee', 'Open only as far as both hips stay level.'],
+      ['Dropping the knee', 'Take three slow counts on the way out.'],
+      ['Pulling with your thigh alone', 'Lift inside first, then move the knee.'],
+    ],
+  },
+  fallouts: {
+    name: 'Double knee fallout',
+    short: 'Let both knees open, then lift inside and bring them together.',
+    how: [
+      'Lie on your back with your knees bent and feet together.',
+      'Breathe in and let both knees open to the sides.',
+      'Breathe out, lift inside and draw the knees together.',
+    ],
+    feel: 'The floor widening as the knees open, and lifting as they close.',
+    helps: 'Practising the full range: all the way open, then a clean lift.',
+    avoid: [
+      ['Arching your lower back', 'Keep it heavy on the floor.'],
+      ['Forcing your knees down', 'Let them hang. Put cushions under them if it pulls.'],
+      ['Squeezing on the way out', 'Open with the muscles loose.'],
+    ],
+  },
+  drive: {
+    name: 'Kneeling hip drive',
+    short: 'Sit back loose, then squeeze and come up tall.',
+    how: [
+      'Kneel tall on something soft, with your knees under your hips.',
+      'Breathe in and sit your hips back towards your heels.',
+      'Breathe out, squeeze and lift inside, and drive your hips up until you are tall.',
+    ],
+    feel: 'The inner lift and your buttocks finishing the move together.',
+    helps: 'Hip power with the pelvic floor joining in at the top.',
+    avoid: [
+      ['Pushing your hips past straight', 'Stop when shoulders, hips and knees line up.'],
+      ['Rounding your back', 'Fold at the hips and keep your chest long.'],
+      ['Kneeling on a hard floor', 'Use a mat or a folded towel. Stop if your knees hurt.'],
+    ],
+  },
+  baby: {
+    name: 'Mini happy baby',
+    short: 'Hold behind your thighs, let your knees open, and breathe.',
+    how: [
+      'Lie on your back and bring both knees towards your chest.',
+      'Hold behind your thighs and let your knees open a little wider than your ribs.',
+      'Breathe into your belly and let the pelvic floor drop.',
+    ],
+    feel: 'A soft opening between your sitting bones.',
+    helps: 'Letting go between strong moves, so the muscles can work again.',
+    avoid: [
+      ['Pulling hard on your legs', 'Let the weight of your legs do it.'],
+      ['Lifting your head and shoulders', 'Rest them. Put a pillow under your head if you like.'],
+      ['Squeezing out of habit', 'This one is only for letting go.'],
+    ],
+  },
+  lunge: {
+    name: 'Low lunge',
+    short: 'One knee down, one foot forward. Ease your hips forward.',
+    how: [
+      'Kneel and bring one foot forward, with the knee above the ankle.',
+      'Ease your hips forward until the front of your back hip stretches.',
+      'Breathe slowly and let the pelvic floor drop.',
+    ],
+    feel: 'A gentle pull at the front of the hip of your back leg.',
+    helps: 'Loosening hips that sitting has tightened, and releasing after the hip drives.',
+    avoid: [
+      ['Arching your lower back', 'Tuck your tail under a little.'],
+      ['Bouncing', 'Settle in and stay still.'],
+      ['Pushing into pain', 'A gentle stretch is enough. Hold on to a chair if you wobble.'],
+    ],
+  },
   relax: {
     name: 'Reverse Kegel',
     short: 'No squeezing. Breathe into your belly and let the floor drop.',
@@ -240,36 +336,66 @@ export const PLAN_PHASES = [
   {
     name: 'Foundation',
     weeks: 'Weeks 1 to 2',
-    goal: 'Find the muscles without your belly, buttocks or breath joining in.',
   },
-  { name: 'Endurance', weeks: 'Weeks 3 to 4', goal: 'Hold for longer, sitting up. Bridges join in.' },
+  { name: 'Endurance', weeks: 'Weeks 3 to 4' },
   {
     name: 'Strength',
     weeks: 'Weeks 5 to 8',
-    goal: 'Work against gravity, standing. Squats and walking join in.',
   },
   {
     name: 'Everyday strength',
     weeks: 'Weeks 9 to 12',
-    goal: 'Full holds, and squeezing before you stand up or lift.',
   },
   {
     name: 'Keep it',
     weeks: 'After week 12',
-    goal: 'Two rounds a day. Like any muscle, it fades if you stop.',
   },
 ];
 
-export function getMilestones({ aims = [] }) {
-  const goals = Object.keys(MONTH_3).filter((key) => aims.includes(key));
-  return [
-    { when: 'Week 1', what: 'You can find the right muscles, and let them go.' },
-    { when: 'Week 3', what: 'You hold for 5 seconds, sitting.' },
-    { when: 'Week 7', what: 'You hold for 10 seconds, standing.' },
-    { when: 'Month 3', what: (goals.length ? goals : ['other']).map((key) => MONTH_3[key]).join(' ') },
-    { when: 'Month 6', what: 'The full benefit. Two rounds a day keep it.' },
-  ];
-}
+const WEEK_8 = {
+  erect: 'Some men start to notice firmer erections around now.',
+  finish: 'You can tell tight from loose, which is where control starts.',
+  leaks: 'Some people start to notice fewer leaks around now.',
+  other: 'You can find the squeeze in any position.',
+};
+const forAims = (texts, aims) => {
+  const goals = Object.keys(texts).filter((key) => aims.includes(key));
+  return (goals.length ? goals : ['other']).map((key) => texts[key]).join(' ');
+};
+
+/** What to do for each milestone, and what it gives. The days are MILESTONE_DAYS in domain/kegels.js. */
+export const getMilestones = ({ aims = [] }) => [
+  {
+    name: 'Breathe and let go',
+    todo: 'Start each round with the breathwork, and feel the floor drop before you squeeze.',
+    result: 'You can relax these muscles on purpose. Everything after this needs it.',
+  },
+  {
+    name: 'Find and hold',
+    todo: 'Rounds lying down, with holds of 3 to 5 seconds. Try the full routine once.',
+    result: 'A clear lift without your belly, buttocks or breath joining in.',
+  },
+  {
+    name: 'Endurance',
+    todo: 'Rounds sitting, 8 holds of 5 seconds. The full routine twice a week.',
+    result: 'Eight steady holds in a row without fading.',
+  },
+  {
+    name: 'Strength',
+    todo: 'Rounds standing, 10 holds of 7 to 10 seconds. The full routine twice a week.',
+    result: `You hold for 10 seconds. ${forAims(WEEK_8, aims)}`,
+  },
+  {
+    name: 'Everyday strength',
+    todo: 'Full holds standing or walking, and a squeeze before you stand up or lift. The full routine twice a week.',
+    result: forAims(MONTH_3, aims),
+  },
+  {
+    name: 'Keep it',
+    todo: 'Two rounds a day, and the full routine once a week.',
+    result: 'The full benefit. Like any muscle, it fades if you stop.',
+  },
+];
 
 /** Why this can work for erections at all. */
 export const HOW_IT_WORKS =

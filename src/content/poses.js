@@ -402,6 +402,12 @@ export const KEGEL_MOVEMENTS = {
   stand: SIT_TO_STAND,
   squat: still({ h: [78, 106], t: 62, f: [100, 146], j: [6, 6] }, { ...STAND, j: ARMS_DOWN }),
   walk: WALKING,
+  lunge: POSE_TEXT.lunge.movement,
+  // Kneeling: the thigh swings over the knee, and the shin stays on the floor.
+  drive: still(
+    { h: [76, 120], t: 52, l: [-38, 180, 180], j: [-40, 0] },
+    { h: [104, 106], t: 90, l: [-90, 180, 180], j: ARMS_DOWN },
+  ),
 };
 
 /** Where a round of Kegels is done, by the names in domain/practice.js. */

@@ -65,7 +65,11 @@ export function getSkeleton(movement, share) {
       ? swing(legRoot, between('l'), LEG)
       : reach(legRoot, mirror(between('f')), LEG, isFlat ? flip : 1);
     const toe = mix(toePair(from.toe)[side], toePair(to.toe)[side], share);
-    const footAngle = isFlat ? mirrorAngle(from.toe ?? -35) : from.l ? between('l')[1] + 80 : toe;
+    const footAngle = isFlat
+      ? mirrorAngle(from.toe ?? -35)
+      : from.l
+        ? (between('l')[2] ?? between('l')[1] + 80)
+        : toe;
     return {
       arm: { root: armRoot, ...arm },
       leg: { root: legRoot, ...leg, toe: add(leg.end, polar(FOOT, footAngle)) },

@@ -111,7 +111,7 @@ guide that the owner supplied. It starts at 3 seconds, 5 times, plus 5 quick squ
 lying to sitting after 14 days of practice, to standing after 28 and to walking after 56, and reaches 10 seconds, 10
 times, after 42. After 84 days, two rounds a day keep the strength. Days without practice do not count. The rest is never
 shorter than the squeeze. When a round fades early, the next one drops a level. When a round aches, the next two days have
-reverse Kegels only. Hospitals give slightly different numbers, and the app tells people to follow theirs.
+reverse Kegels only. The breathwork, knee fallouts, happy baby, hip drives and low lunge follow a men's routine from the Vibrant Pelvic Health video channel that the owner supplied. It alternates strength and release, counts as one round, and is not offered in pregnancy, soon after birth or prostate surgery, or when only relaxing is advised. Sore knees leave out the kneeling parts. Milestones come after 3, 14, 28, 56, 84 and 168 days with a round; how often to do the full routine is our own choice, and their results are what to expect, not a promise. Hospitals give slightly different numbers, and the app tells people to follow theirs.
 
 The programmes for men and women differ because needs do: women are asked about periods, pregnancy, birth and menopause,
 and men about prostate surgery and erections. Average differences in flexibility are small next to the differences

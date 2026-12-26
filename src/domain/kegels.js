@@ -7,6 +7,14 @@
  *   rep: (dose: Dose) => [string, number][] }>}
  */
 export const KEGELS = {
+  breath: {
+    fromLevel: 1,
+    reps: () => 3,
+    rep: () => [
+      ['breath-in', 4],
+      ['breath-lift', 5],
+    ],
+  },
   long: {
     fromLevel: 1,
     reps: ({ reps }) => reps,
@@ -99,6 +107,45 @@ export const KEGELS = {
       ['walk-loose', 5],
     ],
   },
+  fallout: {
+    fromLevel: 1,
+    position: 'lying',
+    reps: () => 5,
+    rep: () => [
+      ['knee-out', 3],
+      ['knee-in', 4],
+    ],
+  },
+  fallouts: {
+    fromLevel: 1,
+    position: 'lying',
+    reps: () => 10,
+    rep: () => [
+      ['knees-out', 3],
+      ['knees-in', 4],
+    ],
+  },
+  drive: {
+    fromLevel: 1,
+    position: 'kneeling',
+    reps: () => 10,
+    rep: () => [
+      ['drive-back', 3],
+      ['drive-up', 3],
+    ],
+  },
+  baby: {
+    fromLevel: 1,
+    position: 'lying',
+    reps: () => 1,
+    rep: () => [['baby-hold', 20]],
+  },
+  lunge: {
+    fromLevel: 1,
+    position: 'kneeling',
+    reps: () => 1,
+    rep: () => [['lunge-hold', 15]],
+  },
   relax: {
     fromLevel: 1,
     reps: () => 3,
@@ -135,7 +182,8 @@ export const getKegelNeeds = ({ aims = [], now, leak = [] }) => [
 /** Pregnancy rules out lying on the back and pressing the knees together. Recent surgery or birth rules out loads. */
 function canDo(id, { care, sore = [] }) {
   if (['stand', 'squat'].includes(id) && sore.includes('knee')) return false;
-  if (id === 'thigh') return care.stage !== 'preg';
+  if (['drive', 'lunge'].includes(id) && sore.includes('knee')) return false;
+  if (['thigh', 'fallout', 'fallouts', 'baby'].includes(id)) return care.stage !== 'preg';
   if (id === 'bridge') return !['preg', 'baby6', 'pros'].includes(care.stage);
   if (id === 'squat') return !['baby6', 'pros'].includes(care.stage);
   return true;
@@ -145,7 +193,7 @@ function canDo(id, { care, sore = [] }) {
 export const getKegelsFor = (profile) => Object.keys(KEGELS).filter((id) => canDo(id, profile));
 
 /**
- * Long holds, quick lifts, one more that changes every round, and letting go.
+ * Breathwork, long holds, quick lifts, one more that changes every round, and letting go.
  * That makes a varied day without making any round long.
  */
 export function getRoundMoves(profile, { level, roundsDone }) {
@@ -154,22 +202,73 @@ export function getRoundMoves(profile, { level, roundsDone }) {
   const extras = [...new Set(wanted)]
     .filter((id) => canDo(id, profile) && KEGELS[id].fromLevel <= level)
     .slice(0, EXTRAS_IN_TURN);
-  return ['long', 'quick', extras[roundsDone % extras.length], 'relax'];
+  return ['breath', 'long', 'quick', extras[roundsDone % extras.length], 'relax'];
 }
+
+/** Strength and release in turns, for about ten minutes. */
+const ROUTINE = [
+  { move: 'breath' },
+  { move: 'fallout', side: 1 },
+  { move: 'fallout', side: 2 },
+  { move: 'baby' },
+  { move: 'fallouts' },
+  { move: 'baby' },
+  { move: 'bridge', reps: 5 },
+  { move: 'baby' },
+  { move: 'bridge', reps: 5 },
+  { move: 'baby' },
+  { move: 'drive' },
+  { move: 'lunge', side: 1 },
+  { move: 'lunge', side: 2 },
+  { move: 'drive' },
+  { move: 'lunge', side: 1 },
+  { move: 'lunge', side: 2 },
+];
+
+/** @returns {typeof ROUTINE} Empty for people who should not do loaded work, or work on their back, yet. */
+export const getRoutine = (profile) =>
+  ['preg', 'baby6', 'pros'].includes(profile.care.stage)
+    ? []
+    : ROUTINE.filter(({ move }) => canDo(move, profile));
 
 const FIRST_READY_SECONDS = 10;
 const READY_SECONDS = 7;
 const RELAX_ONLY_BREATHS = 12;
 
-/** @returns {{ type: string, move: string, seconds: number, count?: number, of?: number }[]} */
-export function getKegelSteps({ mode, moves, ...dose }) {
-  const isRelaxOnly = mode === 'relax';
-  return moves.flatMap((move, i) => {
-    const of = isRelaxOnly ? RELAX_ONLY_BREATHS : KEGELS[move].reps(dose);
-    const reps = Array.from({ length: of }, (_, rep) =>
-      KEGELS[move].rep(dose).map(([type, seconds]) => ({ type, move, seconds, count: rep + 1, of })),
-    ).flat();
+const getReps = ({ move, side = 0, of }, dose) =>
+  Array.from({ length: of }, (_, rep) =>
+    KEGELS[move].rep(dose).map(([type, seconds]) => ({ type, move, side, seconds, count: rep + 1, of })),
+  ).flat();
+
+/** Each exercise starts with a moment to get into place. */
+const withReady = (items, dose) =>
+  items.flatMap((item, i) => {
+    const { move, side = 0, reps } = item;
     const seconds = i ? READY_SECONDS : FIRST_READY_SECONDS;
-    return isRelaxOnly ? reps : [{ type: 'ready', move, seconds, count: i + 1, of: moves.length }, ...reps];
+    return [
+      { type: 'ready', move, side, seconds, count: i + 1, of: items.length },
+      ...getReps({ move, side, of: reps ?? KEGELS[move].reps(dose) }, dose),
+    ];
   });
+
+/** @returns {{ type: string, move: string, side: number, seconds: number, count: number, of: number }[]} */
+export const getKegelSteps = ({ mode, moves, ...dose }) =>
+  mode === 'relax'
+    ? getReps({ move: 'relax', of: RELAX_ONLY_BREATHS }, dose)
+    : withReady(
+        moves.map((move) => ({ move })),
+        dose,
+      );
+export const getRoutineSteps = (profile) => withReady(getRoutine(profile), {});
+
+/** Days of practice for each milestone. The words are in content/kegels.js, in the same order. */
+export const MILESTONE_DAYS = [3, 14, 28, 56, 84, 168];
+
+/** @returns {{ index: number, from: number, to: number, days: number, share: number } | null} Null once all are reached. */
+export function getNextMilestone(days) {
+  const index = MILESTONE_DAYS.findIndex((target) => days < target);
+  if (index < 0) return null;
+  const to = MILESTONE_DAYS[index];
+  const from = MILESTONE_DAYS[index - 1] ?? 0;
+  return { index, from, to, days, share: (days - from) / (to - from) };
 }

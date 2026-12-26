@@ -1,13 +1,20 @@
 /** The player: one pose or one squeeze at a time, with nothing else on the screen. */
 import { formatClock, pluralize } from '../../content/format.js';
-import { KEGEL_TEXT } from '../../content/kegels.js';
+import { KEGEL_TEXT, getMilestones } from '../../content/kegels.js';
 import { POSE_TEXT, POSITION_MOVEMENTS } from '../../content/poses.js';
 import { PELVIC_NAMES, PHASES, POSITIONS, PROGRAMME_TEXT, describePractice } from '../../content/practice.js';
-import { KEGELS, getKegelSteps } from '../../domain/kegels.js';
-import { getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
+import {
+  KEGELS,
+  MILESTONE_DAYS,
+  getKegelSteps,
+  getNextMilestone,
+  getRoutineSteps,
+} from '../../domain/kegels.js';
+import { countPelvicRounds, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
 import { getWeekGoal } from '../../domain/training.js';
 import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
-import { getProfile } from '../../services/selectors.js';
+import { state } from '../../services/store.js';
+import { getProfile, today } from '../../services/selectors.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
@@ -44,6 +51,10 @@ const BUZZES = new Set([
   'bridge-up',
   'rise',
   'press',
+  'breath-lift',
+  'knee-in',
+  'knees-in',
+  'drive-up',
   'squat-up',
   'walk-squeeze',
   'in',
@@ -185,13 +196,14 @@ const getPosition = (move) => KEGELS[move].position ?? run.position;
 
 /** The position first, then the muscles themselves. */
 function drawKegel() {
-  const { type, move } = run.steps[run.index];
+  const step = run.steps[run.index];
+  const { type, move, side } = step;
   const movement = POSITION_MOVEMENTS[getPosition(move)];
   const share = wantsStillness.matches ? 0 : ease(1 - Math.abs((run.time % 2) - 1));
   const isGettingReady = type === 'ready' && (movement || drawKegelStart(move, 0));
   $('#player-figure').innerHTML = isGettingReady
-    ? (drawKegelStart(move, share) ?? drawFigure(movement, [], share))
-    : drawKegelMove(move, type, run.time, run.sex);
+    ? (drawKegelStart(move, share, side) ?? drawFigure(movement, [], share))
+    : drawKegelMove(step, run.time, run.sex, run.steps[run.index - 1]?.type === 'ready');
   // Hidden, but its space stays, so nothing jumps.
   $('#player-key').style.visibility = isGettingReady ? 'hidden' : '';
 }
@@ -218,7 +230,7 @@ function getWords(step) {
     const { name, short } = KEGEL_TEXT[step.move];
     if (step.type === 'ready') {
       return {
-        title: name,
+        title: name + (step.side ? (step.side === 1 ? ', first side' : ', other side') : ''),
         detail: `${POSITIONS[getPosition(step.move)]}. ${short}`,
         count: `Exercise ${step.count} of ${step.of}`,
       };
@@ -331,6 +343,27 @@ const feelButton = (value, label) => html`
   </button>
 `;
 
+/** Tells people when today's practice reached a milestone, or how far the next one is. */
+function milestoneNews() {
+  const { days } = getPelvic();
+  if (days === undefined) return null;
+  const all = getMilestones(getProfile().care);
+  const reached = MILESTONE_DAYS.indexOf(days);
+  if (reached >= 0 && countPelvicRounds(state.practice, today()) === 1) {
+    return html`
+      <div class="panel" id="milestone-reached">
+        <h2>Milestone reached: ${all[reached].name}</h2>
+        <p>${all[reached].result}</p>
+      </div>
+    `;
+  }
+  const next = getNextMilestone(days);
+  return (
+    next &&
+    html`<p>${pluralize(next.to - days, 'more day')} to your next milestone, ${all[next.index].name}.</p>`
+  );
+}
+
 const done = (goal = getWeekGoal(getProfile()), dates = getYogaDatesThisWeek()) => html`
   <section class="container container--narrow section">
     <h1 class="heading-large">Done. Nicely held.</h1>
@@ -340,8 +373,9 @@ const done = (goal = getWeekGoal(getProfile()), dates = getYogaDatesThisWeek()) 
     </p>
     ${run.kind === 'yoga' && goal.yoga > 0 && rounds(Math.min(dates.length, goal.yoga), goal.yoga, 'this week')}
     ${
-      run.program === 'squeeze' &&
+      ['squeeze', 'routine'].includes(run.program) &&
       html`
+        ${milestoneNews()}
         <p><b>How did the last few squeezes feel?</b></p>
         <div class="segmented">
           ${feelButton('ok', 'I held them')} ${feelButton('hard', 'They faded')}
@@ -400,6 +434,16 @@ onActions({
       name: PELVIC_NAMES[plan.mode],
       position: plan.position,
       steps: getKegelSteps(plan),
+    });
+  },
+  'practice:routine'() {
+    start({
+      kind: 'pelvic',
+      home: 'kegels',
+      sex: getProfile().care.sex,
+      program: 'routine',
+      name: PELVIC_NAMES.routine,
+      steps: getRoutineSteps(getProfile()),
     });
   },
   'practice:voice'(button) {

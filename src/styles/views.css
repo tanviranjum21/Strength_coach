@@ -1184,10 +1184,6 @@ body.is-practising {
   display: block;
 }
 
-.milestones {
-  margin-top: var(--space-4);
-}
-
 .kegel-row__how {
   font-size: var(--text-small);
   text-decoration: underline;
@@ -1201,8 +1197,16 @@ body.is-practising {
   list-style: decimal;
 }
 
-/* What to expect, week by week */
-.milestones li {
+#kegel-routine .fold {
+  margin-top: var(--space-4);
+}
+
+/* What to do, and what it gives */
+.kegel-path {
+  margin-block: var(--space-4);
+}
+
+.kegel-path li {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);
   gap: var(--space-3);
@@ -1210,8 +1214,28 @@ body.is-practising {
   border-top: 1px solid var(--color-line);
 }
 
-.milestones b {
+.kegel-path p {
+  margin: var(--space-1) 0 0;
+}
+
+.kegel-path__name {
+  font: 700 var(--text-title) / 1.1 var(--font-display);
+}
+
+.kegel-path__when {
+  font-weight: 700;
   color: var(--color-primary-text);
+}
+
+.kegel-path .is-reached .kegel-path__when {
+  color: var(--color-success);
+}
+
+.kegel-path__when .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.25rem;
+  vertical-align: -0.15em;
 }
 
 /* Yoga and Kegels: the picture beside the plan for today */

@@ -300,26 +300,25 @@ const RELAX_ONLY = { mode: 'relax', moves: ['relax'], rounds: PELVIC_ROUNDS_A_DA
 /**
  * Squeezing makes a tight or painful pelvic floor worse, so those people get letting go instead.
  * @returns {{ mode: 'wait'|'relax'|'squeeze', moves?: string[], rounds?: number, isResting?: boolean, level?: number, hold?: number, rest?: number, reps?: number,
- *   quick?: number, position?: string, daysToNext?: number }}
+ *   quick?: number, position?: string, days?: number }}
  */
 export function getPelvicPlan(profile, practice, today = toDateKey()) {
   const { care } = profile;
   if (isWaitingForTeam(care)) return { mode: 'wait' };
   if (care.signs?.includes('pain')) return RELAX_ONLY;
   const done = Object.values(practice)
-    .filter((entry) => isPelvic(entry) && entry.program === 'squeeze')
+    .filter((entry) => isPelvic(entry) && ['squeeze', 'routine'].includes(entry.program))
     .sort((a, b) => a.at - b.at);
+  const days = new Set(done.map(({ date }) => date)).size;
   const last = done.at(-1);
   if (last?.feel === 'ache' && addDays(last.date, ACHE_REST_DAYS) >= today) {
-    return { ...RELAX_ONLY, isResting: true };
+    return { ...RELAX_ONLY, isResting: true, days };
   }
-  const days = new Set(done.map(({ date }) => date)).size;
   const earned = PELVIC_LEVELS.findLastIndex(({ fromDays }) => days >= fromDays);
   const isTooHard = last?.feel === 'hard';
   const level = Math.max(0, earned - (isTooHard ? 1 : 0));
   const { hold, rest, reps, quick, position, grows, rounds } = getPelvicLevels(profile)[level];
   const hasGrown = grows && days >= grows.fromDays && !(isTooHard && level === earned);
-  const next = PELVIC_LEVELS[earned + 1];
   return {
     mode: 'squeeze',
     moves: getRoundMoves(profile, { level: level + 1, roundsDone: done.length }),
@@ -331,7 +330,7 @@ export function getPelvicPlan(profile, practice, today = toDateKey()) {
     quick,
     position,
     rounds: rounds ?? PELVIC_ROUNDS_A_DAY,
-    daysToNext: next ? next.fromDays - days : 0,
+    days,
   };
 }
 

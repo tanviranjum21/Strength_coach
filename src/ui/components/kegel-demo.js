@@ -33,19 +33,63 @@ function drawPillowSqueeze(share) {
   `;
 }
 
+/** Lying on a mat, seen from above. */
+const drawLying = (legs) => html`
+  <rect class="kegel-mat" x="48" y="6" width="104" height="148" rx="6" />
+  ${legs}
+  <path class="body body--trunk" d="M87 48H113L108 92H92Z" />
+  <path class="body body--arm" d="M100 46V32" />
+  <circle class="body__head" cx="100" cy="26" r="8.5" />
+`;
+/** `near` and `far` say how far each knee has opened. */
+const drawFallout = (near, far) =>
+  drawLying(html`
+    ${both((side) => html`<path class="body body--arm" d="M${100 + 13 * side} 50L${100 + 22 * side} 72L${100 + 24 * side} 92" />`)}
+    ${both((side) => {
+      const open = side < 0 ? near : far;
+      const knee = (100 + side * (9 + 27 * open)).toFixed(1);
+      const height = (112 - 2 * open).toFixed(1);
+      return html`<path
+        class="body"
+        d="M${100 + 8 * side} 92L${knee} ${height}L${100 + side * (9 + 2 * open)} 134"
+      />`;
+    })}
+  `);
+/** Knees towards the armpits, with the hands behind the thighs. */
+const drawHappyBaby = (share) =>
+  drawLying(
+    both((side) => {
+      const knee = (100 + side * (27 + 6 * share)).toFixed(1);
+      return html`
+        <path
+          class="body"
+          d="M${100 + 8 * side} 94L${knee} 76L${(100 + side * (24 + 6 * share)).toFixed(1)} 102"
+        />
+        <path class="body body--arm" d="M${100 + 13 * side} 50L${100 + 25 * side} 62L${100 + side * 21} 82" />
+      `;
+    }),
+  );
+
 /** The exercises where more than the pelvic floor moves, drawn some share of the way. */
 const BODIES = {
   ...Object.fromEntries(
     Object.entries(KEGEL_MOVEMENTS).map(([id, movement]) => [id, (share) => drawFigure(movement, [], share)]),
   ),
   thigh: drawPillowSqueeze,
+  fallout: (share) => drawFallout(share, 0),
+  fallouts: (share) => drawFallout(share, share),
+  baby: drawHappyBaby,
 };
 
+/** The other side is the same picture, turned over. The lens stays where it is. */
+const drawSide = (body, side) =>
+  side === 2 ? html`<g transform="translate(198 0) scale(-1 1)">${body}</g>` : body;
+
 /** The muscles up close, or the whole body with the muscles in a lens. */
-export function drawKegelMove(move, type, seconds, sex) {
-  const moment = getPelvisMoment(type, seconds);
+export function drawKegelMove({ move, type, side = 0 }, seconds, sex, isFromRest = false) {
+  const moment = getPelvisMoment(type, seconds, isFromRest);
   if (!BODIES[move]) return drawPelvis(moment, sex);
-  return html`${BODIES[move](getBodyShare(type, seconds))} ${drawPelvisLens(moment, sex)}`;
+  return html`${drawSide(BODIES[move](getBodyShare(type, seconds)), side)} ${drawPelvisLens(moment, sex)}`;
 }
 
 const SHORT_DOSE = { hold: 3, rest: 3 };
@@ -62,6 +106,8 @@ function getMoment(steps, time) {
   return { type, seconds: left, lift: getPelvisMoment(type, left).lift };
 }
 
+/** Their line goes below rest. */
+const DROPS = new Set(['relax', 'breath', 'baby', 'lunge']);
 const GRAPH = { width: 240, rest: 34, height: 26, margin: 8 };
 const getY = (lift) => GRAPH.rest - GRAPH.height * lift;
 const getX = (share) => GRAPH.margin + (GRAPH.width - 2 * GRAPH.margin) * share;
@@ -86,7 +132,7 @@ function showDemo(demo, time) {
   const { move, sex } = demo.dataset;
   const steps = getDemoSteps(move);
   const { type, seconds, lift } = getMoment(steps, time);
-  $('svg.stage', demo).innerHTML = drawKegelMove(move, type, seconds, sex);
+  $('svg.stage', demo).innerHTML = drawKegelMove({ move, type }, seconds, sex);
   const dot = $('.effort__dot', demo);
   dot.setAttribute('cx', getX((time % getSeconds(steps)) / getSeconds(steps)).toFixed(1));
   dot.setAttribute('cy', getY(lift).toFixed(1));
@@ -109,7 +155,7 @@ export const kegelDemo = (move, sex, { isGuide = false } = {}) => html`
         move === 'relax' ? 'softening with each breath' : 'lifting and letting go'
       }"
     ></svg>
-    <svg class="effort" viewBox="0 0 240 ${move === 'relax' ? 58 : 42}" aria-hidden="true">
+    <svg class="effort" viewBox="0 0 240 ${DROPS.has(move) ? 58 : 42}" aria-hidden="true">
       ${drawEffort(move)}
       <circle class="effort__dot" r="5.5" />
     </svg>
@@ -127,7 +173,7 @@ export const moveThumbnail = (move) => html`
     ${
       BODIES[move]
         ? BODIES[move](move === 'squat' ? 0 : 1)
-        : html`<g transform="translate(18 ${move === 'relax' ? 8 : 24}) scale(0.85 2.6)"
+        : html`<g transform="translate(18 ${DROPS.has(move) ? 8 : 24}) scale(0.85 2.6)"
             >${drawEffort(move)}</g
           >`
     }
@@ -137,4 +183,4 @@ export const moveThumbnail = (move) => html`
 onActions({ 'kegels:play': pageLoop.toggle, 'kegels:play-guide': guideLoop.toggle });
 
 /** Getting into place, before the first squeeze. */
-export const drawKegelStart = (move, share) => BODIES[move]?.(share);
+export const drawKegelStart = (move, share, side = 0) => BODIES[move] && drawSide(BODIES[move](share), side);
