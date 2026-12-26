@@ -18,8 +18,14 @@ const next = (page) => page.locator('[data-form=setup] .button--primary').click(
 export const choose = (page, name, value) => page.locator(`label:has(#${name}-${value})`).click();
 
 /** Walks a new visitor through setup. */
-export async function completeSetup(page, { health = [], answers = { sym: 'no' }, name, weight, days } = {}) {
+export async function completeSetup(
+  page,
+  { health = [], answers = { sym: 'no' }, name, weight, days, train } = {},
+) {
   await goTo(page, 'setup');
+  await expect(page.locator('#step-train')).toBeVisible();
+  if (train) await choose(page, 'train', train);
+  await next(page);
   await expect(page.locator('#step-goal')).toBeVisible();
   await next(page);
   for (const condition of health.length ? health : ['none']) await choose(page, 'health', condition);

@@ -3,6 +3,8 @@ import { convertWeight } from '../../domain/loads.js';
 import { getTopGains } from '../../domain/progression.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { getWeeksInARow, getWorkoutStreak } from '../../domain/streak.js';
+import { TRAINING_TEXT, describeWeek } from '../../content/training.js';
+import { doesLift, getTrainedDays, getYogaDates, wantsKegels } from '../../domain/training.js';
 import { account } from '../../services/account.js';
 import { getNextSteps } from '../../services/coach-notes.js';
 import {
@@ -10,13 +12,14 @@ import {
   getCardioMinutesThisWeek,
   getName,
   getProfile,
-  getSessionsThisWeek,
   getWeightsOldestFirst,
 } from '../../services/selectors.js';
 import { state, userId } from '../../services/store.js';
+import { getWeekLog } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { fold } from '../components/fold.js';
 import { describeConditions } from '../components/health.js';
+import { trainingChoice } from '../components/training-choice.js';
 import { nameForm } from '../components/name-form.js';
 import { figures } from '../components/plan-summary.js';
 import { formatBodyWeight, formatDay, formatNumber, pluralize } from '../../content/format.js';
@@ -24,13 +27,15 @@ import { html } from '../html.js';
 
 const MILESTONES = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000];
 
-function getHeadline(sessions, profile) {
-  if (!sessions.length)
-    return 'Your first workout is the hardest one to start. Everything after builds on it.';
-  if (getSessionsThisWeek().length >= profile.days) return 'You hit your plan this week. Well done.';
-  const weeks = getWeeksInARow(state.sessions);
+function getHeadline(profile) {
+  const { goal, dates } = getWeekLog();
+  const trained = getTrainedDays(state);
+  if (!trained.size)
+    return `Your first ${doesLift(profile) ? 'workout' : 'session'} is the hardest one to start. Everything after builds on it.`;
+  if (dates.length >= goal.total) return 'You hit your plan this week. Well done.';
+  const weeks = getWeeksInARow(trained);
   if (weeks > 1) return `You have trained ${weeks} weeks in a row. Keep it going.`;
-  return `${pluralize(sessions.length, 'workout')} in since ${formatDay(sessions.at(-1).date)}.`;
+  return `${pluralize(trained.size, 'training day')} since ${formatDay([...trained].sort()[0])}.`;
 }
 
 const nextSteps = () => html`
@@ -66,20 +71,22 @@ const nextSteps = () => html`
 `;
 
 function totals(sessions, profile) {
-  const count = sessions.length;
+  const { goal, dates } = getWeekLog();
+  const kind = doesLift(profile) ? 'workout' : 'yoga session';
+  const count = doesLift(profile) ? sessions.length : getYogaDates(state.practice).length;
   const next = MILESTONES.find((milestone) => milestone > count) || count + 100;
   return html`
     <section class="container section">
       <h2>Your progress so far</h2>
       ${figures([
-        [count, count === 1 ? 'workout' : 'workouts'],
-        [`${getSessionsThisWeek().length} of ${profile.days}`, 'done this week'],
-        [getWorkoutStreak(state.sessions, profile.rem), 'workout streak'],
+        [count, `${kind}${count === 1 ? '' : 's'}`],
+        [`${dates.length} of ${goal.total}`, 'done this week'],
+        [getWorkoutStreak(getTrainedDays(state), profile.rem), 'training streak'],
         [getCardioMinutesThisWeek(), 'cardio minutes this week'],
       ])}
       <div class="milestone">
         <div class="cluster cluster--apart">
-          <b>Next milestone: ${pluralize(next, 'workout')}</b>
+          <b>Next milestone: ${pluralize(next, kind)}</b>
           <span class="muted">${next - count} to go</span>
         </div>
         ${progressBar(count / next)}
@@ -141,6 +148,21 @@ function weightSummary() {
   return fold({ id: 'body', title, note: formatBodyWeight(last, unit), body: html`<p>${summary}</p>` });
 }
 
+const trainingFold = (profile) =>
+  fold({
+    id: 'training',
+    title: 'What you train',
+    note: TRAINING_TEXT[profile.train]?.name ?? 'Choose',
+    body: html`
+      ${trainingChoice()}
+      <p>${describeWeek(profile)}. <a href="#setup">Change the days</a></p>
+      <p class="small muted">
+        ${wantsKegels(profile, state.practice) ? 'You also do Kegels.' : 'Kegels are for a specific need.'}
+        <a href="#kegels">${wantsKegels(profile, state.practice) ? 'Open Kegels' : 'Do I need them?'}</a>
+      </p>
+    `,
+  });
+
 function details(profile) {
   const conditions = describeConditions(profile);
   return fold({
@@ -150,8 +172,9 @@ function details(profile) {
     body: html`
       ${nameForm('Name')}
       <p>
-        ${LEVELS[profile.level].summary}, ${profile.days} days a week, ${EQUIPMENT_SUMMARY[profile.eq]}. Focus
-        on ${GOALS[profile.focus].summary}. ${conditions && `Adjusted for ${conditions}.`}
+        ${describeWeek(profile)}.
+        ${doesLift(profile) && `${LEVELS[profile.level].summary}, ${EQUIPMENT_SUMMARY[profile.eq]}. Focus on ${GOALS[profile.focus].summary}. `}
+        ${conditions && `Adjusted for ${conditions}.`}
       </p>
       <div class="cluster">
         <a class="button button--link" href="#setup">Change setup</a>
@@ -172,13 +195,14 @@ export const profileView = {
           <span class="avatar avatar--large" aria-hidden="true">${(name || 'Y')[0].toUpperCase()}</span>
           <div>
             <h1>${name || 'Your profile'}</h1>
-            <p class="lead">${getHeadline(sessions, profile)}</p>
+            <p class="lead">${getHeadline(profile)}</p>
           </div>
         </div>
       </section>
       ${nextSteps()} ${totals(sessions, profile)}
       <div class="container folds">
-        ${gainsList(sessions, profile)} ${weightSummary()} ${details(profile)}
+        ${trainingFold(profile)} ${doesLift(profile) && gainsList(sessions, profile)} ${weightSummary()}
+        ${details(profile)}
       </div>
     `;
   },

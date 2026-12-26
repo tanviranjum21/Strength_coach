@@ -4,16 +4,10 @@ import { convertWeight } from '../../domain/loads.js';
 import { getBestScore, getHistory } from '../../domain/progression.js';
 import { countPlannedSets, countRecentSets, getFinishedSessions } from '../../domain/schedule.js';
 import { getSetGoal } from '../../domain/targets.js';
-import {
-  getBodyUnit,
-  getProfile,
-  getSessionsThisWeek,
-  getWeightsOldestFirst,
-  today,
-} from '../../services/selectors.js';
+import { getBodyUnit, getProfile, getWeightsOldestFirst, today } from '../../services/selectors.js';
 import { remove, restore, state } from '../../services/store.js';
 import { toCsv } from '../../services/csv.js';
-import { barbell } from '../components/barbell.js';
+import { weekPicture } from '../components/week-picture.js';
 import { segmented, selectOptions } from '../components/fields.js';
 import { fold, foldLink } from '../components/fold.js';
 import { describePractice } from '../../content/practice.js';
@@ -21,7 +15,11 @@ import { forgetCharts, mountLineChart } from '../components/line-chart.js';
 import { onActions, onChanges } from '../events.js';
 import { compareWeight } from '../../content/milestones.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
-import { isPelvic } from '../../domain/practice.js';
+import { countYogaMinutes, isPelvic } from '../../domain/practice.js';
+import { doesLift, doesYoga, getWeekGoal, getYogaDates, wantsKegels } from '../../domain/training.js';
+import { getYogaMinutesThisWeek } from '../../services/practice.js';
+import { getYogaDatesThisWeek } from '../../services/training.js';
+import { figures } from '../components/plan-summary.js';
 import { milestoneList } from '../components/milestones.js';
 import {
   formatBodyWeight,
@@ -29,7 +27,6 @@ import {
   formatNumber,
   formatSets,
   formatShortDate,
-  formatWeekday,
   formatWhole,
   pluralize,
 } from '../../content/format.js';
@@ -43,9 +40,15 @@ const RECENT_CARDIO = 10;
 const RECENT_WEIGHTS = 6;
 const PAGE_SIZE = 20;
 
-const TABS = { strength: 'Strength', body: 'Body', log: 'Log', plates: 'Plates' };
+const TABS = { strength: 'Strength', yoga: 'Yoga', body: 'Body', log: 'Log', plates: 'Plates' };
+const LIFTING_TABS = ['strength', 'plates'];
+const getTabs = (profile) =>
+  Object.keys(TABS).filter((name) =>
+    name === 'yoga' ? doesYoga(profile) : doesLift(profile) || !LIFTING_TABS.includes(name),
+  );
 
-let tab = 'strength';
+let tab = null;
+const getTab = (profile) => (getTabs(profile).includes(tab) ? tab : getTabs(profile)[0]);
 let selectedLift = null;
 let historyLimit = 10;
 
@@ -63,25 +66,44 @@ function chooseLift(ids, unit) {
   return ids.toSorted((a, b) => count(b) - count(a))[0] ?? null;
 }
 
-const emptyState = ({ days }) => html`
+const emptyState = (profile) => html`
   <section class="hero">
     <div class="container hero__grid">
       <div class="hero__copy">
-        <h1>Your progress starts with one workout</h1>
-        <p class="lead">Strength, body weight and weekly volume appear here as you log.</p>
+        <h1>Your progress starts with one ${doesLift(profile) ? 'workout' : 'session'}</h1>
+        <p class="lead">
+          ${doesLift(profile) ? 'Strength, body weight and weekly volume' : 'Yoga and body weight'} appear
+          here as you log.
+        </p>
         <button type="button" class="button button--accent button--large" data-action="go:today">
           Go to today
         </button>
       </div>
-      ${barbell(0, days)}
+      ${weekPicture()}
     </div>
   </section>
 `;
 
-function progressHero(sessions, { days }) {
+function yogaProgressHero() {
+  const minutes = countYogaMinutes(state.practice, '');
+  return html`
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <h1>${minutes ? `${pluralize(minutes, 'minute')} of yoga` : 'Your progress'}</h1>
+          <p class="lead">
+            Over ${pluralize(getYogaDates(state.practice).length, 'day')}, one breath at a time.
+          </p>
+        </div>
+        ${weekPicture()}
+      </div>
+    </section>
+  `;
+}
+
+function progressHero(sessions) {
   const kilos = sessions.reduce((total, session) => total + getLiftedKilos(session), 0);
   const likeness = compareWeight(kilos);
-  const thisWeek = getSessionsThisWeek();
   return html`
     <section class="hero">
       <div class="container hero__grid">
@@ -91,7 +113,7 @@ function progressHero(sessions, { days }) {
             ${kilos > 0 && `${formatWhole(kilos)} kg over `}${pluralize(sessions.length, 'workout')}${kilos > 0 ? ', one rep at a time.' : ' logged.'}
           </p>
         </div>
-        ${barbell(thisWeek.length, days, { labels: thisWeek.map(({ date }) => formatWeekday(date)) })}
+        ${weekPicture()}
       </div>
     </section>
   `;
@@ -117,17 +139,18 @@ const strengthChart = (ids) => html`
   </div>
 `;
 
-function weeklyWorkouts(sessions) {
+/** @param {string[]} dates One for each workout or session. */
+function weeklyBars(title, noun, dates) {
   const thisMonday = mondayOf(today());
   const weeks = Array.from({ length: WEEKS_SHOWN }, (_, i) => {
     const monday = addDays(thisMonday, -7 * (WEEKS_SHOWN - 1 - i));
     const nextMonday = addDays(monday, 7);
-    const count = sessions.filter(({ date }) => date >= monday && date < nextMonday).length;
+    const count = dates.filter((date) => date >= monday && date < nextMonday).length;
     return { monday, count };
   });
   return html`
     <div>
-      <h2>Workouts a week</h2>
+      <h2>${title}</h2>
       <ol class="week-bars">
         ${weeks.map(
           ({ monday, count }) => html`
@@ -139,9 +162,7 @@ function weeklyWorkouts(sessions) {
           `,
         )}
       </ol>
-      <p class="small muted">
-        Weeks start on Monday. ${pluralize(sessions.length, 'workout')} logged in total.
-      </p>
+      <p class="small muted">Weeks start on Monday. ${pluralize(dates.length, noun)} in total.</p>
     </div>
   `;
 }
@@ -282,9 +303,29 @@ function practiceList(title, id, isIncluded) {
 /** What each tab shows. One tab at a time keeps the screen short. */
 const PANELS = {
   strength: ({ profile, sessions, ids }) => html`
-    <section class="container section split">${strengthChart(ids)}${weeklyWorkouts(sessions)}</section>
+    <section class="container section split">
+      ${strengthChart(ids)}${weeklyBars(
+        'Workouts a week',
+        'workout',
+        sessions.map(({ date }) => date),
+      )}
+    </section>
     <div class="container folds">${muscleBars(profile)}</div>
   `,
+  yoga: ({ profile }) => {
+    const goal = getWeekGoal(profile).yoga;
+    const week = getYogaDatesThisWeek().length;
+    return html`
+      <section class="container section">
+        ${figures([
+          [goal ? `${week} of ${goal}` : week, 'days with yoga this week'],
+          [getYogaMinutesThisWeek(), 'minutes this week'],
+        ])}
+        ${weeklyBars('Days with yoga', 'day', getYogaDates(state.practice))}
+      </section>
+      <div class="container folds">${practiceList('Yoga sessions', 'yoga', (entry) => !isPelvic(entry))}</div>
+    `;
+  },
   body: () => {
     const weights = newestFirst(state.weights);
     return html`
@@ -295,14 +336,14 @@ const PANELS = {
       </div>
     `;
   },
-  log: ({ sessions }) => {
+  log: ({ profile, sessions }) => {
     const cardio = newestFirst(state.cardio);
     const weights = newestFirst(state.weights);
     return html`
-      <section class="container section">${workoutHistory(sessions)}</section>
+      ${(doesLift(profile) || sessions.length > 0) && html`<section class="container section">${workoutHistory(sessions)}</section>`}
       <div class="container folds">
         ${practiceList('Yoga', 'yoga', (entry) => !isPelvic(entry))}
-        ${practiceList('Kegels', 'kegels', isPelvic)}
+        ${wantsKegels(profile, state.practice) && practiceList('Kegels', 'kegels', isPelvic)}
         ${recentList({
           title: 'Cardio',
           entries: cardio.slice(0, RECENT_CARDIO),
@@ -338,18 +379,18 @@ export const progressView = {
     const ids = getTrainedExercises(sessions);
     selectedLift = chooseLift(ids, profile.unit);
     return html`
-      ${progressHero(sessions, profile)}
+      ${doesLift(profile) ? progressHero(sessions) : yogaProgressHero()}
       <div class="container tabs-row">
         ${segmented({
           id: 'progress-tab',
           action: 'progress:tab',
-          options: Object.entries(TABS).map(([value, label]) => ({ value, label })),
-          selected: tab,
+          options: getTabs(profile).map((value) => ({ value, label: TABS[value] })),
+          selected: getTab(profile),
           label: 'Kind of progress',
           isTabs: true,
         })}
       </div>
-      ${PANELS[tab]({ profile, sessions, ids })}
+      ${PANELS[getTab(profile)]({ profile, sessions, ids })}
     `;
   },
   mount() {

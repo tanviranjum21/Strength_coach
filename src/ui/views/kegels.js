@@ -18,7 +18,7 @@ import {
   getStepsSeconds,
   isWaitingForTeam,
 } from '../../domain/practice.js';
-import { getPelvic } from '../../services/practice.js';
+import { getCare, getPelvic, saveCare } from '../../services/practice.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
 import { careForm, careSummary, isAskingCare, stageNotice } from '../components/care.js';
@@ -26,20 +26,18 @@ import { drawFigure } from '../components/figure.js';
 import { fold } from '../components/fold.js';
 import { checkList, holdNotice } from '../components/health.js';
 import { pelvisDemo, playPelvisDemo } from '../components/pelvis.js';
+import { rounds } from '../components/rounds.js';
+import { onActions } from '../events.js';
 import { html } from '../html.js';
+import { navigate, render } from '../router.js';
+import { showToast } from '../toast.js';
 
 function roundsToday() {
-  const rounds = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
+  const done = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
   return html`
-    <ol class="rounds" aria-label="${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds done today">
-      ${Array.from(
-        { length: PELVIC_ROUNDS_A_DAY },
-        (_, i) => html`<li class="${i < rounds ? 'is-done' : ''}"></li>`,
-      )}
-      <li class="rounds__text">${rounds} of ${PELVIC_ROUNDS_A_DAY} today</li>
-    </ol>
+    ${rounds(done, PELVIC_ROUNDS_A_DAY, 'today')}
     ${
-      rounds >= PELVIC_ROUNDS_A_DAY &&
+      done >= PELVIC_ROUNDS_A_DAY &&
       html`<p><b>Three rounds is enough for today.</b> The muscles need rest to get stronger.</p>`
     }
   `;
@@ -81,7 +79,7 @@ function kegelRound(profile) {
   const isRelax = plan.mode === 'relax';
   const tips = [...(care.aims ?? []), care.stage].map((key) => PELVIC_TIPS[key]).filter(Boolean);
   return html`
-    <section class="container section kegels">
+    <section class="container section practice-top">
       <div>${pelvisDemo(plan.mode, care.sex)}</div>
       <div>
         <h1 class="heading-large">${isRelax ? 'Pelvic floor breathing' : 'Kegels'}</h1>
@@ -138,13 +136,29 @@ function kegelRound(profile) {
 
 export const kegelsView = {
   render() {
-    if (isAskingCare()) return careForm('kegels');
+    if (isAskingCare('kegels')) return careForm('kegels');
     const profile = getProfile();
     const isOpen = !getHoldReason(profile) && !isWaitingForTeam(profile.care);
     return html`
       ${holdNotice(profile)} ${stageNotice()}
       ${isOpen ? kegelRound(profile) : html`<h1 class="visually-hidden">Kegels</h1>`} ${careSummary()}
+      <p class="container">
+        <button type="button" class="button button--link" data-action="kegels:stop">
+          I no longer need Kegels
+        </button>
+      </p>
     `;
   },
   mount: playPelvisDemo,
 };
+
+onActions({
+  'kegels:stop'() {
+    const undo = saveCare({ ...getCare(), kegels: false });
+    navigate('today');
+    showToast('Kegels are off your screens. The menu brings them back.', () => {
+      undo();
+      render();
+    });
+  },
+});

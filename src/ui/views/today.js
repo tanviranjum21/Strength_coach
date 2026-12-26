@@ -21,7 +21,8 @@ import {
   today,
 } from '../../services/selectors.js';
 import { remove, restore, save, state } from '../../services/store.js';
-import { barbell } from '../components/barbell.js';
+import { trainingOffer } from '../components/training-choice.js';
+import { weekPicture } from '../components/week-picture.js';
 import { stageNotice } from '../components/care.js';
 import { fold, foldLink, openFold } from '../components/fold.js';
 import { exerciseRow } from '../components/exercise-row.js';
@@ -37,14 +38,22 @@ import { getTreatToday, treatPanel } from '../components/treats.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { TREAT_OPTIONS } from '../../content/treats.js';
-import { PELVIC_ROUNDS_A_DAY, countPelvicRounds, isWaitingForTeam } from '../../domain/practice.js';
+import {
+  PELVIC_ROUNDS_A_DAY,
+  countPelvicRounds,
+  getFlowSeconds,
+  isWaitingForTeam,
+} from '../../domain/practice.js';
+import { doesLift, doesYoga, wantsKegels } from '../../domain/training.js';
+import { getTodays } from '../../services/training.js';
 import { getSuggestion } from '../../services/practice.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
-import { formatBodyWeight, formatDay, formatWeekday, parseNumber } from '../../content/format.js';
+import { formatBodyWeight, formatDay, parseNumber } from '../../content/format.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
+import { getChosenFlow } from './yoga.js';
 
 /** A workout picked in place of the next one, until it is started. */
 let chosenWorkout = null;
@@ -79,6 +88,47 @@ function startButton({ active, didTrain }) {
       ${didTrain ? 'Train again anyway' : 'Start workout'}
     </button>
   `;
+}
+
+const YOGA_WAITS = 'Yoga waits until your care team says you are ready.';
+
+/** The headline when yoga is up, for people who only do yoga and for the days between lifting. */
+function yogaHero(profile, { isDone }, nextWorkout) {
+  const isMix = doesLift(profile);
+  const isOnHold = Boolean(getHoldReason(profile));
+  const ghost = (action, label) => html`
+    <button type="button" class="button button--ghost button--large" data-action="${action}">${label}</button>
+  `;
+  const liftButton = isMix && !isOnHold && ghost('workout:start', isDone ? 'Lift as well' : 'Lift instead');
+  if (!profile.care) {
+    return {
+      lead: 'It is a good day for yoga. Three short questions fit it to you.',
+      buttons: html`<a class="button button--accent button--large" href="#yoga">Set up my yoga</a
+        >${liftButton}`,
+    };
+  }
+  if (!getSuggestion()) return { lead: YOGA_WAITS, buttons: null };
+  const { id, flow } = getChosenFlow();
+  if (isDone) {
+    return {
+      programme: id,
+      lead: `Yoga is done for today. ${isMix ? `Next is ${nextWorkout.name}.` : 'Rest well, and come back when you like.'}`,
+      buttons: isOnHold ? null : isMix ? liftButton : ghost('practice:yoga', 'Do some more'),
+    };
+  }
+  const minutes = Math.round(getFlowSeconds(flow) / 60);
+  return {
+    programme: id,
+    lead: `Today is yoga: ${PROGRAMME_TEXT[id].name.toLowerCase()}, about ${minutes} minutes.${isMix ? ' Your muscles get a rest from lifting.' : ''}`,
+    buttons:
+      !isOnHold &&
+      html`
+        <button type="button" class="button button--accent button--large" data-action="practice:yoga">
+          Start yoga
+        </button>
+        ${liftButton}
+      `,
+  };
 }
 
 /** The same line all day, and a new one tomorrow. */
@@ -122,7 +172,7 @@ function workoutFold({ profile, week, index, workout, isLighter, title }) {
 /** Today's yoga in one line. */
 function yogaRow(profile) {
   const suggestion = profile.care && getSuggestion();
-  if (profile.care && !suggestion) return null;
+  if (!doesYoga(profile) || (profile.care && !suggestion)) return null;
   return foldLink({
     href: '#yoga',
     title: 'Yoga',
@@ -130,13 +180,13 @@ function yogaRow(profile) {
   });
 }
 
-function kegelRow({ care }) {
-  if (isWaitingForTeam(care)) return null;
+function kegelRow(profile) {
+  if (!wantsKegels(profile, state.practice) || isWaitingForTeam(profile.care)) return null;
   const rounds = Math.min(countPelvicRounds(state.practice, today()), PELVIC_ROUNDS_A_DAY);
   return foldLink({
     href: '#kegels',
     title: 'Kegels',
-    note: care ? `${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds` : 'Made for men or women',
+    note: `${rounds} of ${PELVIC_ROUNDS_A_DAY} rounds`,
   });
 }
 
@@ -245,6 +295,7 @@ const coachFold = (tip) =>
 
 /** One request at a time, the most useful first. */
 const getOffer = () =>
+  trainingOffer() ||
   pushCard() ||
   installCard() ||
   (!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`);
@@ -253,36 +304,44 @@ export const todayView = {
   render() {
     const profile = getProfile();
     const active = getActiveSession();
-    const thisWeek = getSessionsThisWeek();
     const week = buildWeek(profile);
     const index = (chosenWorkout ?? getNextWorkoutIndex(profile, state.sessions)) % profile.days;
     const workout = week[index];
     const isLighter = isLighterWeek(profile, state.sessions);
-    const didTrain = thisWeek.some((session) => session.date === today());
+    const training = getTodays();
+    const isYoga = training.kind === 'yoga' && !active;
+    const didTrain = getSessionsThisWeek().some((session) => session.date === today());
+    const { lead, buttons, programme } = isYoga
+      ? yogaHero(profile, training, workout)
+      : {
+          lead: describeDay({ active, workout, didTrain, isLighter }),
+          buttons: startButton({ active, didTrain }),
+        };
     return html`
       <section class="hero">
         <div class="container hero__grid">
           <div class="hero__copy">
             <h1>Hey ${getName() || 'there'}</h1>
-            <p class="lead">${describeDay({ active, workout, didTrain, isLighter })}</p>
-            ${startButton({ active, didTrain })}
+            <p class="lead">${lead}</p>
+            ${buttons && html`<div class="cluster">${buttons}</div>`}
           </div>
-          ${barbell(thisWeek.length, profile.days, {
-            labels: thisWeek.map((session) => formatWeekday(session.date)),
-          })}
+          ${weekPicture({ programme })}
         </div>
       </section>
       ${holdNotice(profile)} ${stageNotice()} ${!active && getOffer()} ${!active && streakPanel()}
       ${habitPlates()}
       <div class="container folds">
-        ${workoutFold({
-          profile,
-          week,
-          index,
-          workout,
-          isLighter,
-          title: didTrain && !active ? 'Next workout' : 'Workout',
-        })}
+        ${
+          doesLift(profile) &&
+          workoutFold({
+            profile,
+            week,
+            index,
+            workout,
+            isLighter,
+            title: (didTrain || isYoga) && !active ? 'Next workout' : 'Workout',
+          })
+        }
         ${yogaRow(profile)} ${kegelRow(profile)} ${cardioFold(profile)} ${weightFold()}
         ${readingsFold(profile)} ${treatFold()} ${coachFold(getDailyTip(profile))}
       </div>
@@ -304,6 +363,7 @@ onChanges({
 
 onActions({
   'go:today': () => navigate('today'),
+  'go:yoga': () => navigate('yoga'),
   'go:health': () => navigate('health'),
   'go:account': () => navigate('account'),
   /** Opens Today at one of its logs, ready to type. */

@@ -114,7 +114,7 @@ test('protein, cardio and weight can be logged and undone', async ({ page }) => 
 });
 
 test('the profile shows gains, and a name survives a change of setup', async ({ page }) => {
-  await openWithLog(page, { profile, build: buildMonth });
+  await openWithLog(page, { profile: { ...profile, train: 'lift' }, build: buildMonth });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hey there');
   await page.fill('#name', 'Mia');
   await page.locator('[data-form=name] button').click();

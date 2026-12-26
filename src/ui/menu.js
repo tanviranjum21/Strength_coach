@@ -1,6 +1,7 @@
 import { account } from '../services/account.js';
 import { isInstalled } from '../services/install.js';
-import { getName } from '../services/selectors.js';
+import { doesLift } from '../domain/training.js';
+import { getName, getProfile } from '../services/selectors.js';
 import { userId } from '../services/store.js';
 import { onActions } from './events.js';
 import { $, html } from './html.js';
@@ -14,10 +15,10 @@ const menuContent = () => {
       <p><b>${name || 'Your profile'}</b>${email && html`<br /><span class="small muted">${email}</span>`}</p>
     </div>
     <a href="#profile">Profile and next steps</a>
-    <a href="#reminders">Workout days and reminders</a>
+    <a href="#reminders">Training days and reminders</a>
     <a href="#yoga">Yoga</a>
-    <a href="#kegels">Kegels</a>
-    <a href="#exercises">All exercises</a>
+    <a href="#kegels">Kegels (pelvic floor)</a>
+    ${doesLift(getProfile()) && html`<a href="#exercises">All exercises</a>`}
     <a href="#health">Health readings</a>
     <a href="#report">Report for my GP</a>
     <a href="#setup">Change my setup</a>

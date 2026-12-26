@@ -11,13 +11,18 @@ import {
   getProgrammes,
   isWaitingForTeam,
 } from '../../domain/practice.js';
+import { getWeekGoal, mayNeedKegels } from '../../domain/training.js';
 import { getDraft, setDraft } from '../../services/drafts.js';
 import { getSuggestion, getYogaMinutesThisWeek } from '../../services/practice.js';
 import { getProfile } from '../../services/selectors.js';
+import { state } from '../../services/store.js';
+import { getYogaDatesThisWeek } from '../../services/training.js';
 import { careForm, careSummary, isAskingCare, stageNotice } from '../components/care.js';
 import { segmented } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
-import { fold } from '../components/fold.js';
+import { posePreview, playPosePreview } from '../components/pose-preview.js';
+import { rounds } from '../components/rounds.js';
+import { fold, foldLink } from '../components/fold.js';
 import { holdNotice } from '../components/health.js';
 import { onActions } from '../events.js';
 import { html } from '../html.js';
@@ -60,30 +65,36 @@ function todaysYoga(profile) {
   const { name, detail } = PROGRAMME_TEXT[id];
   const others = getProgrammes(profile).filter((other) => other !== id);
   const minutes = getYogaMinutesThisWeek();
+  const goal = getWeekGoal(profile);
+  const done = getYogaDatesThisWeek().length;
   return html`
-    <section class="container section">
-      <p class="muted">${reason ? REASONS[reason] : 'Your choice'}</p>
-      <h2 class="heading-large" id="programme">${name}</h2>
-      <p class="lead">${detail}</p>
-      ${segmented({
-        id: 'yoga-minutes',
-        action: 'yoga:minutes',
-        options: YOGA_MINUTES.map((value) => ({ value, label: `${value} min` })),
-        selected: getMinutes(),
-        label: 'How long',
-        isTabs: true,
-      })}
-      <button
-        type="button"
-        class="button button--primary button--large button--wide yoga__start"
-        data-action="practice:yoga"
-      >
-        Start, ${pluralize(flow.length, 'pose')}
-      </button>
-      <p class="small muted">
-        About ${Math.round(getFlowSeconds(flow) / 60)} minutes.
-        ${minutes > 0 && `${formatNumber(minutes)} minutes of yoga this week.`}
-      </p>
+    <section class="container section practice-top">
+      <div>${posePreview(flow)}</div>
+      <div>
+        <p class="muted">${reason ? REASONS[reason] : 'Your choice'}</p>
+        <h2 class="heading-large" id="programme">${name}</h2>
+        <p class="lead">${detail}</p>
+        ${segmented({
+          id: 'yoga-minutes',
+          action: 'yoga:minutes',
+          options: YOGA_MINUTES.map((value) => ({ value, label: `${value} min` })),
+          selected: getMinutes(),
+          label: 'How long',
+          isTabs: true,
+        })}
+        ${goal.yoga > 0 && rounds(Math.min(done, goal.yoga), goal.yoga, 'this week')}
+        <button
+          type="button"
+          class="button button--primary button--large button--wide yoga__start"
+          data-action="practice:yoga"
+        >
+          Start, ${pluralize(flow.length, 'pose')}
+        </button>
+        <p class="small muted">
+          About ${Math.round(getFlowSeconds(flow) / 60)} minutes.
+          ${minutes > 0 && `${formatNumber(minutes)} minutes of yoga this week.`}
+        </p>
+      </div>
     </section>
     <div class="container folds">
       ${fold({
@@ -124,13 +135,17 @@ function todaysYoga(profile) {
           </ul>`,
         })
       }
+      ${
+        mayNeedKegels(profile, state.practice) &&
+        foldLink({ href: '#kegels', title: 'Do you need Kegels?', note: 'They can help at your stage' })
+      }
     </div>
   `;
 }
 
 export const yogaView = {
   render() {
-    if (isAskingCare()) return careForm('yoga');
+    if (isAskingCare('yoga')) return careForm('yoga');
     const profile = getProfile();
     const isOpen = !getHoldReason(profile) && !isWaitingForTeam(profile.care);
     return html`
@@ -138,6 +153,7 @@ export const yogaView = {
       ${holdNotice(profile)} ${stageNotice()} ${isOpen && todaysYoga(profile)} ${careSummary()}
     `;
   },
+  mount: playPosePreview,
 };
 
 onActions({

@@ -1,7 +1,9 @@
 /** Shown once, when a new plan has been made. */
 import { GOALS } from '../../content/options.js';
+import { describeWeek } from '../../content/training.js';
 import { getHoldReason } from '../../domain/health.js';
 import { buildWeek } from '../../domain/schedule.js';
+import { doesYoga } from '../../domain/training.js';
 import { account } from '../../services/account.js';
 import { getName, getProfile } from '../../services/selectors.js';
 import { userId } from '../../services/store.js';
@@ -22,7 +24,8 @@ export const readyView = {
           <div class="hero__copy">
             <h1>${name ? `${name}, your` : 'Your'} plan is ready</h1>
             <p class="lead">
-              ${GOALS[profile.focus].name}, ${profile.days} days a week. First up is ${week[0].name}.
+              ${GOALS[profile.focus].name}, ${describeWeek(profile).toLowerCase()}. First up is
+              ${week[0].name}.
             </p>
             <div class="cluster">
               ${
@@ -53,6 +56,16 @@ export const readyView = {
         <h2>Your week</h2>
         ${weekOverview(profile)}
       </section>
+      ${
+        doesYoga(profile) &&
+        html`
+          <section class="container section">
+            <h2>Your yoga</h2>
+            <p>Three short questions fit it to you. It is different for men and women.</p>
+            <a class="button" href="#yoga">Set up my yoga</a>
+          </section>
+        `
+      }
       ${
         account &&
         !userId &&

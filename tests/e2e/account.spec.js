@@ -91,7 +91,7 @@ test('signing out leaves nothing behind for the next person', async ({ browser }
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Full body');
 
   await submitAccount(page, 'up', 'two@example.com', 'password2', 'Kim');
-  await expect(page.locator('#step-goal')).toBeVisible();
+  await expect(page.locator('#step-train')).toBeVisible();
   await expect(page.locator('#account-link')).toHaveText('Account');
   expect(savedPaths(supabase, 'two@example.com')).toEqual([]);
   expect(savedPaths(supabase)).toHaveLength(3);

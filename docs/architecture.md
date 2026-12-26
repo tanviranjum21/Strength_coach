@@ -77,7 +77,13 @@ without a touch.
 
 `domain/practice.js` picks a programme and builds the session from the answers in `profile.care`. `ui/views/practice.js`
 plays it, one step at a time. A session lives in memory only: leaving it stops it, a hidden page pauses it, and it is
-saved once at least half was done. It does not count towards the workout streak, which the database also works out.
+saved once at least half was done. Yoga counts towards the training streak and Kegels
+do not, a rule the database repeats.
+
+`profile.train` is `lift`, `mix` or `yoga`, and `profile.yogaDays` how often yoga is planned. `src/domain/training.js`
+turns them into the tabs that show, the week's goal and what is up today. In a mix, yoga goes on the day after lifting.
+Profiles from before the choice have no `train`: they keep every tab and are asked once on Today. Kegels stay out of
+sight until somebody gives a reason, saved as `profile.care.kegels`.
 
 To add a pose, describe it in `domain/poses.js` (with honest tags, because they decide who gets it) and draw it in
 `content/poses.js`, then use its id in a programme.

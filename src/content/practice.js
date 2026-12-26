@@ -38,6 +38,8 @@ const YOGA_AIMS = {
 const KEGEL_AIMS = {
   leaks: { name: 'Bladder leaks' },
   erect: { name: 'Erections', only: 'm' },
+  advised: { name: 'My GP, midwife or physio told me to' },
+  strong: { name: 'To keep them strong', detail: 'In pregnancy, after a birth or as I get older' },
 };
 /** Each screen asks only about its own. */
 export const AIM_OPTIONS = { yoga: forSex(YOGA_AIMS), kegels: forSex(KEGEL_AIMS) };

@@ -33,9 +33,10 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
   each change the plan. If something needs a GP first, the workouts wait.
+- **Train your way.** Choose strength, only yoga, or a mix with yoga on the days between lifting. You see only what you chose.
 - **Yoga made for you.** Different programmes for men and women, shaped by what you trained, what hurts, and
   pregnancy, menopause or prostate surgery. A guided player shows each pose.
-- **Kegels for men and women.** A moving picture shows the muscles lift and let go, and the holds build up over six weeks.
+- **Kegels for men and women who need them.** A moving picture shows the muscles lift and let go, and the holds build up over six weeks.
 - **Reads your numbers.** Log blood pressure or blood sugar and see them beside your workouts. A reading that is too
   high or too low closes or eases the workout. [The limits and sources](docs/health-rules.md#health-readings)
 - **Makes a report for your GP.** One page with your training, weight and readings, ready to print or save as a

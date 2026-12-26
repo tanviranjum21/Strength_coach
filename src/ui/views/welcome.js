@@ -87,8 +87,8 @@ const hero = () => html`
       <div class="hero__copy">
         <h1>Strength training that fits your life and your health</h1>
         <p class="lead">
-          Tell us your goal, your equipment and any health conditions. You get a weekly plan with a clear
-          target for every set, and it moves up as you do.
+          Choose lifting, yoga or a mix of both. Tell us your goal and any health conditions, and you get a
+          weekly plan that moves up as you do.
         </p>
         <div class="cluster">
           ${buildButton('button--accent')}

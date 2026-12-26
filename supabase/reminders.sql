@@ -25,10 +25,13 @@ create table if not exists private.push_queue (
   made_at timestamptz not null default now()
 );
 
+-- Days with a finished workout or yoga. Kegels do not count. Same rule as getTrainedDays() in src/domain/training.js.
 create or replace function private.trained(uid uuid) returns date[]
 language sql stable set search_path = '' as $$
   select coalesce(array_agg(distinct (data->>'date')::date), '{}') from public.entries
-  where user_id = uid and path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done'
+  where user_id = uid and (
+    (path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done')
+    or (path like 'data/users/' || uid || '/lists/practice/%' and data->>'kind' = 'yoga'))
 $$;
 
 -- Same rule as getWorkoutStreak() in src/domain/streak.js: each training day adds one, rest days are safe, and a chosen day may be done one day late.
@@ -95,12 +98,14 @@ begin
     when 4 then array['Upper A','Lower A','Upper B','Lower B'] when 5 then array['Upper','Lower','Push','Pull','Legs'] end)[coalesce(k, 0) + 1];
   -- The names above belong to the default way to split a week.
   if coalesce(p->>'style', '') not in ('', case nd when 4 then 'ul' when 5 then 'mix' else 'full' end) then w := null; end if;
-  w := coalesce(w, 'Your workout'); clock := to_char(t, 'HH24:MI'); runs := n || '-workout streak';
+  -- With yoga in the week, the app decides on the day which one is up.
+  w := case p->>'train' when 'yoga' then 'Your yoga' when 'mix' then 'Your training' else coalesce(w, 'Your workout') end;
+  clock := to_char(t, 'HH24:MI'); runs := n || case when p->>'train' in ('yoga', 'mix') then '-day training streak' else '-workout streak' end;
   for_day := d;
   if rescue then
     subject := 'Last chance to save your ' || runs;
     headline := 'Hey ' || who || ', your streak ends tonight';
-    body := 'You missed yesterday, and that is fine. Do ' || w || ' today and your ' || runs || ' carries on.';
+    body := 'You missed yesterday, and that is fine. Do ' || case when w like 'Your %' then lower(w) else w end || ' today and your ' || runs || ' carries on.';
   elsif n = 0 then
     subject := (array['Hey ' || who || ', ' || w || ' is at ' || clock, 'Ready to start a streak, ' || who || '?', w || ' at ' || clock || '. Just show up.'])[1 + (d - date '2026-01-01') % 3];
     headline := 'Hey ' || who || ', it is almost time';

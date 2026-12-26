@@ -151,7 +151,7 @@ test('Kegels run a whole round, count it, and ease off when asked', async ({ pag
 });
 
 test('pain means breathing in place of squeezes', async ({ page }) => {
-  await open(page, { view: 'kegels', sex: 'f', signs: ['pain'] });
+  await open(page, { view: 'kegels', sex: 'f', signs: ['pain'], aims: ['advised'] });
   await expect(page.locator('#main')).toContainText('squeezing can make it worse');
   await expect(page.locator('#fold-find')).toHaveCount(0);
   await page.click('[data-action="practice:pelvic"]');
@@ -212,7 +212,7 @@ test('Kegels have their own screen, with a moving picture that can be paused', a
   // The answers are shared, and yoga keeps its own questions.
   await goTo(page, 'yoga');
   await expect(page.locator('#programme')).toBeVisible();
-  await expect(page.locator('#main')).not.toContainText('Kegel');
+  await expect(page.locator('#programme')).not.toContainText('Kegel');
   await page.click('[data-action="care:edit"]');
   const next = page.locator('[data-form=care] .button--primary');
   await next.click();
@@ -221,4 +221,10 @@ test('Kegels have their own screen, with a moving picture that can be paused', a
   await choose(page, 'aims', 'period');
   await next.click();
   expect((await getSaved(page)).profile.care.aims).toEqual(['leaks', 'period']);
+
+  await goTo(page, 'kegels');
+  await page.click('[data-action="kegels:stop"]');
+  await expect(page.locator('.site-nav a[href="#kegels"]')).toBeHidden();
+  await page.locator('#toast button').click();
+  await expect(page.locator('.site-nav a[href="#kegels"]')).toBeVisible();
 });

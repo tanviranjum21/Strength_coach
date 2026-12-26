@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { getWeeksInARow, getWorkoutStreak } from '../../src/domain/streak.js';
+import { getTrainedDays } from '../../src/domain/training.js';
 import { TODAY, byId, createSession, daysAgo } from './helpers.js';
 
-const trainedOn = (...ago) => byId(...ago.map((count) => createSession(count, 'cpress', [])));
+const trainedOn = (...ago) =>
+  getTrainedDays({ sessions: byId(...ago.map((count) => createSession(count, 'cpress', []))) });
 // TODAY is a Wednesday, so these days ago are Wed, Mon, Fri, Wed, Mon.
 const mondayWednesdayFriday = { days: [1, 3, 5], since: daysAgo(30) };
 

@@ -1,7 +1,8 @@
 /** Shows the screen named in the address, such as `#plan`. */
+import { doesLift, doesYoga, wantsKegels } from '../domain/training.js';
 import { account } from '../services/account.js';
 import { getActiveSession, getProfile } from '../services/selectors.js';
-import { countPending, isReady, userId } from '../services/store.js';
+import { countPending, isReady, state, userId } from '../services/store.js';
 import { playDemos } from './components/demo.js';
 import { $, $$ } from './html.js';
 
@@ -18,6 +19,14 @@ export function registerViews(entries, options) {
   isPractising = options.isPractising;
 }
 
+const LIFTING_VIEWS = ['plan', 'exercises', 'ready', 'check-in'];
+/** The tabs that depend on what somebody trains. */
+const TAB_TESTS = {
+  plan: doesLift,
+  yoga: doesYoga,
+  kegels: (profile) => wantsKegels(profile, state.practice),
+};
+
 const getRequestedView = () => location.hash.slice(1);
 
 export function getCurrentView() {
@@ -26,7 +35,8 @@ export function getCurrentView() {
   if (requested === 'install') return 'install';
   if (!getProfile()) return requested === 'setup' || userId ? 'setup' : 'welcome';
   if (requested === 'workout' && !getActiveSession() && !isEditingWorkout()) return 'today';
-  if (requested === 'practice' && !isPractising()) return 'yoga';
+  if (requested === 'practice' && !isPractising()) return doesYoga(getProfile()) ? 'yoga' : 'today';
+  if (LIFTING_VIEWS.includes(requested) && !doesLift(getProfile())) return 'yoga';
   return requested !== 'welcome' && requested !== 'account' && views[requested] ? requested : 'today';
 }
 
@@ -42,7 +52,9 @@ function updateHeader(name) {
   );
   $('#account-link').textContent = userId ? 'Account' : 'Sign in';
   for (const link of $$('.site-nav a, #profile-link')) {
-    const isCurrent = link.hash.slice(1) === (views[name].tab ?? name);
+    const tab = link.hash.slice(1);
+    link.hidden = !isVisitor && TAB_TESTS[tab]?.(getProfile()) === false;
+    const isCurrent = tab === (views[name].tab ?? name);
     if (isCurrent) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }

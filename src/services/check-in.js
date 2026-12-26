@@ -7,6 +7,7 @@ import { daysBetween, weekdayOf } from '../domain/dates.js';
 import { getSugarNow } from '../domain/readings.js';
 import { buildWeek, getFinishedSessions, isLighterWeek } from '../domain/schedule.js';
 import { getWorkoutStreak } from '../domain/streak.js';
+import { getTrainedDays } from '../domain/training.js';
 import { isWellFuelled } from '../domain/treats.js';
 import { clearDrafts, getDraft, setDraft } from './drafts.js';
 import { getProfile, today } from './selectors.js';
@@ -59,8 +60,8 @@ export function getOpener() {
   if (last.ex.filter((entry) => entry.effort === 'hard').length > last.ex.length / 2) {
     return `${last.name} felt very hard last time. Be honest about your energy today.`;
   }
-  const streak = getWorkoutStreak(state.sessions, getProfile().rem);
-  if (streak >= 2) return `${pluralize(streak, 'workout')} in a row. This one makes ${streak + 1}.`;
+  const streak = getWorkoutStreak(getTrainedDays(state), getProfile().rem);
+  if (streak >= 2) return `${pluralize(streak, 'training day')} in a row. This one makes ${streak + 1}.`;
   return `${last.name} is behind you. What does today look like?`;
 }
 

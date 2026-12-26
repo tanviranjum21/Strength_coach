@@ -10,6 +10,7 @@ import {
   ratePressure,
   rateSugar,
 } from './readings.js';
+import { isPelvic } from './practice.js';
 import { getFinishedSessions } from './schedule.js';
 import { countCardioMinutes } from './targets.js';
 
@@ -96,7 +97,8 @@ export function buildReport(state, weeks, today) {
   const weights = within(state.weights);
   const pressure = getReadings(state.readings, 'bp').filter(isInside);
   const sugar = getReadings(state.readings, 'glu').filter(isInside);
-  const dates = [sessions, cardio, weights, pressure, sugar].flat().map(({ date }) => date);
+  const yoga = within(state.practice ?? {}).filter((entry) => !isPelvic(entry));
+  const dates = [sessions, cardio, yoga, weights, pressure, sugar].flat().map(({ date }) => date);
   if (!dates.length) return null;
 
   // Somebody who started ten days ago has not trained for twelve weeks.
@@ -111,6 +113,10 @@ export function buildReport(state, weeks, today) {
       perWeek: sessions.length / weeksLogged,
       minutes: getTypicalMinutes(sessions),
       dates: [...new Set(sessions.map(({ date }) => date))],
+    },
+    yoga: {
+      count: yoga.length,
+      minutesPerWeek: yoga.reduce((total, { min }) => total + min, 0) / weeksLogged,
     },
     cardioPerWeek: cardio.reduce((total, entry) => total + countCardioMinutes(entry), 0) / weeksLogged,
     gains: getTopGains(sessionsById, profile.unit),

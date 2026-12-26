@@ -8,7 +8,9 @@ import {
   getStageOptions,
 } from '../../content/practice.js';
 import { getCare, saveCare } from '../../services/practice.js';
-import { today } from '../../services/selectors.js';
+import { wantsKegels } from '../../domain/training.js';
+import { getProfile, today } from '../../services/selectors.js';
+import { state } from '../../services/store.js';
 import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate, render } from '../router.js';
@@ -22,7 +24,9 @@ let isEditing = false;
 let step = 0;
 let answers = null;
 
-export const isAskingCare = () => !getCare() || isEditing;
+const isAskingAboutKegels = () => !wantsKegels(getProfile(), state.practice);
+export const isAskingCare = (forArea) =>
+  !getCare() || isEditing || (forArea === 'kegels' && isAskingAboutKegels());
 
 function editCare() {
   isEditing = true;
@@ -58,8 +62,8 @@ const STEPS = [
     read: (form) => ({ stage: form.get('stage') ?? 'none', signs: form.getAll('signs') }),
   },
   {
-    title: 'What do you want help with?',
-    hint: 'Choose as many as you like, or none.',
+    title: () => (area === 'yoga' ? 'What do you want help with?' : 'What do you need them for?'),
+    hint: () => (area === 'yoga' ? 'Choose as many as you like, or none.' : 'Choose at least one.'),
     fields: ({ sex, aims, agreed }) => html`
       ${choices('aims', AIM_OPTIONS[area](sex), aims, { type: 'checkbox', large: true })}
       <label class="consent">
@@ -76,24 +80,42 @@ const STEPS = [
       const others = aims.filter((aim) => !asked.includes(aim));
       return { aims: [...others, ...form.getAll('aims')], agreed: form.has('agree') };
     },
-    getError: ({ agreed }) => (agreed ? '' : 'Tick the box to agree, so we can use your answers.'),
+    getError({ aims, agreed }) {
+      const needs = AIM_OPTIONS.kegels('x').map(({ value }) => value);
+      if (area === 'kegels' && !aims.some((aim) => needs.includes(aim))) return 'Choose at least one reason.';
+      return agreed ? '' : 'Tick the box to agree, so we can use your answers.';
+    },
   },
 ];
 
+const KEGEL_INTRO =
+  'Kegels train the muscles that hold your bladder and bowel. They answer a specific need, so they join your app only if you ask for them.';
+
+function getHeading() {
+  if (isEditing) return 'Change your answers';
+  return area === 'yoga' ? 'Yoga made for you' : 'Do you need Kegels?';
+}
+
+const getText = (text) => (typeof text === 'function' ? text() : text);
+
 export function careForm(askedBy) {
-  area = askedBy;
+  if (area !== askedBy) {
+    area = askedBy;
+    answers = null;
+    // The rest was answered for yoga, so only the reason is missing.
+    step = getCare() && !isEditing ? STEPS.length - 1 : 0;
+  }
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;
   return html`
     <section class="container container--narrow section">
-      <h1 class="heading-large">
-        ${getCare() ? 'Change your answers' : `${area === 'yoga' ? 'Yoga' : 'Kegels'} made for you`}
-      </h1>
-      <p class="muted">Question ${step + 1} of ${STEPS.length}</p>
+      <h1 class="heading-large">${getHeading()}</h1>
+      ${area === 'kegels' && isAskingAboutKegels() && html`<p class="lead">${KEGEL_INTRO}</p>`}
+      ${(!getCare() || isEditing) && html`<p class="muted">Question ${step + 1} of ${STEPS.length}</p>`}
       <form class="setup" data-form="care" novalidate>
         <fieldset>
-          <legend tabindex="-1" id="care-question">${current.title}</legend>
-          <p class="muted">${current.hint}</p>
+          <legend tabindex="-1" id="care-question">${getText(current.title)}</legend>
+          <p class="muted">${getText(current.hint)}</p>
           ${current.fields(getAnswers())}
           <p class="form-error" id="care-error" role="alert"></p>
         </fieldset>
@@ -167,6 +189,7 @@ onForms({
       signs: only(getSignOptions(sex), signs),
       aims: only(getAimOptions(sex), aims),
       agreed: getCare()?.agreed ?? today(),
+      kegels: area === 'kegels' ? true : getCare()?.kegels,
     });
     isEditing = false;
     step = 0;

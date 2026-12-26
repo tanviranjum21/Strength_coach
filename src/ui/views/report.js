@@ -6,6 +6,7 @@ import { SUGAR_TIMES, SUGAR_UNITS, formatPressure, formatReading } from '../../c
 import { needsGentlePlan } from '../../domain/health.js';
 import { SUGAR_LIMITS, convertSugar } from '../../domain/readings.js';
 import { REPORT_WEEKS, buildReport } from '../../domain/report.js';
+import { doesLift } from '../../domain/training.js';
 import { getCardioGoal } from '../../domain/targets.js';
 import { getDraft, setDraft } from '../../services/drafts.js';
 import { getName, getProfile, today } from '../../services/selectors.js';
@@ -52,8 +53,9 @@ const training = (report, profile) => html`
   <section>
     <h3>Training</h3>
     <dl class="report__facts">
-      ${row('Strength workouts', describeWorkouts(report, profile))}
-      ${row('Kind of lifting', needsGentlePlan(profile) ? 'Lighter weights, 10 to 15 reps or more, long rests, no long holds' : 'Moderate weights, mostly 6 to 15 reps, stopping a few reps early')}
+      ${doesLift(profile) && row('Strength workouts', describeWorkouts(report, profile))}
+      ${report.yoga.count > 0 && row('Yoga', `${pluralize(report.yoga.count, 'session')}, about ${Math.round(report.yoga.minutesPerWeek)} minutes a week`)}
+      ${doesLift(profile) && row('Kind of lifting', needsGentlePlan(profile) ? 'Lighter weights, 10 to 15 reps or more, long rests, no long holds' : 'Moderate weights, mostly 6 to 15 reps, stopping a few reps early')}
       ${row('Cardio', `${Math.round(report.cardioPerWeek)} minutes a week logged, with hard minutes counted twice (goal now: ${getCardioGoal(profile)})`)}
       ${report.weight && row('Body weight', describeWeight(report.weight))}
       ${

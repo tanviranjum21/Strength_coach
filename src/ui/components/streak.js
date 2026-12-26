@@ -1,7 +1,7 @@
 import { WEEKDAYS, WEEKDAYS_FROM_MONDAY } from '../../content/options.js';
 import { addDays, mondayOf, weekdayOf } from '../../domain/dates.js';
-import { getFinishedSessions } from '../../domain/schedule.js';
 import { getWorkoutStreak } from '../../domain/streak.js';
+import { getTrainedDays } from '../../domain/training.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
 import { onActions } from '../events.js';
@@ -36,7 +36,7 @@ function findNextPlannedDay(reminder, trainedToday) {
 }
 
 function describeStreak(reminder, count, { trained, isPlanned }) {
-  if (!reminder?.days?.length) return 'Pick your workout days to build a streak.';
+  if (!reminder?.days?.length) return 'Pick your training days to build a streak.';
   const trainedToday = trained.has(today());
   const yesterday = addDays(today(), -1);
   if (isPlanned(yesterday) && !trained.has(yesterday) && !trainedToday && count) {
@@ -49,8 +49,8 @@ function describeStreak(reminder, count, { trained, isPlanned }) {
 
 export function streakPanel() {
   const { rem: reminder } = getProfile();
-  const count = getWorkoutStreak(state.sessions, reminder);
-  const trained = new Set(getFinishedSessions(state.sessions).map((session) => session.date));
+  const trained = getTrainedDays(state);
+  const count = getWorkoutStreak(trained, reminder);
   const hasDays = Boolean(reminder?.days?.length);
   const isPlanned = (day) => hasDays && day >= reminder.since && reminder.days.includes(weekdayOf(day));
   const context = { trained, isPlanned };
@@ -59,7 +59,7 @@ export function streakPanel() {
     <section class="container section streak" aria-label="Your streak">
       <div class="streak__count">
         ${flame(count > 0)}
-        <p><span class="figure">${count}</span> <b>workout streak</b></p>
+        <p><span class="figure">${count}</span> <b>training streak</b></p>
       </div>
       <div>
         <ol class="streak__week">

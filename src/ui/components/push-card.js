@@ -17,7 +17,7 @@ export async function confirmPush() {
   showToast(
     test === 'sent'
       ? 'Notifications are on. A test is on its way to this phone.'
-      : 'Notifications are on. Send a test from Workout days and reminders in the menu.',
+      : 'Notifications are on. Send a test from Training days and reminders in the menu.',
   );
 }
 

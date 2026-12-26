@@ -108,6 +108,11 @@ main > .section + .section::before {
   margin-bottom: 0;
 }
 
+.hero__pose {
+  max-width: 26rem;
+  border-radius: var(--radius-panel);
+}
+
 /* Site header */
 .site-header {
   position: sticky;
@@ -282,6 +287,11 @@ main > .section + .section::before {
   .hero__grid {
     gap: var(--space-3);
     padding-block: var(--space-5);
+  }
+
+  .hero__grid > .hero__pose {
+    max-height: 9.5rem;
+    order: -1;
   }
 
   .hero__grid > .barbell {

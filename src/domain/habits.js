@@ -8,8 +8,14 @@ const DEFAULT_PROTEIN = 75;
 export const HABIT_LIMITS = { veg: 15, drinks: 20, sleep: 14, protein: 500 };
 
 /** How far along each habit is on a day. A strength workout fills the movement goal by itself. */
-export function getDailyHabits({ day = {}, sessions = [], cardio = [], proteinGoal = null }) {
-  const minutes = cardio.reduce((total, entry) => total + countCardioMinutes(entry), 0);
+export function getDailyHabits({
+  day = {},
+  sessions = [],
+  cardio = [],
+  yogaMinutes = 0,
+  proteinGoal = null,
+}) {
+  const minutes = cardio.reduce((total, entry) => total + countCardioMinutes(entry), yogaMinutes);
   const goals = {
     move: [sessions.length ? MOVE_MINUTES : minutes, MOVE_MINUTES],
     veg: [day.veg || 0, 5],

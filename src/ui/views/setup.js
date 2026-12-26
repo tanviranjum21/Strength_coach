@@ -2,6 +2,7 @@
 import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS, LEVELS, SORE_AREAS } from '../../content/options.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
+import { doesLift, doesYoga, getYogaDayOptions, getYogaDays } from '../../domain/training.js';
 import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
 import { getName, getProfile, today } from '../../services/selectors.js';
 import { save, userId } from '../../services/store.js';
@@ -9,12 +10,22 @@ import { barbell } from '../components/barbell.js';
 import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
 import { choices } from '../components/fields.js';
 import { icon } from '../components/icons.js';
+import { TRAINING_OPTIONS } from '../components/training-choice.js';
 import { onActions, onForms, onInputs } from '../events.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render, renderInPlace } from '../router.js';
 import { NO_CONDITION } from './welcome.js';
 
-const DEFAULTS = { level: 'new', days: 3, eq: 'g', focus: 'both', unit: 'kg', sore: [], health: [] };
+const DEFAULTS = {
+  train: 'mix',
+  level: 'new',
+  days: 3,
+  eq: 'g',
+  focus: 'both',
+  unit: 'kg',
+  sore: [],
+  health: [],
+};
 const SAFETY_ANSWERS = ['sym', 'heart', 'bp', 'meds'];
 /** Which extra question each condition brings. */
 const FOLLOW_UPS = { heart: 'heart', bp: 'bp', t2: 'meds' };
@@ -32,7 +43,7 @@ const QUESTIONS = {
     ],
   },
   heart: {
-    text: 'Has your GP or heart team said strength training is fine for you?',
+    text: 'Has your GP or heart team said this kind of exercise is fine for you?',
     options: [
       { value: 'yes', label: 'Yes' },
       { value: 'no', label: 'Not yet' },
@@ -96,11 +107,22 @@ const safetyFields = ({ health, check = {} }) =>
     `,
   );
 
+const yogaDays = (answers, title) => html`
+  <p class="${doesLift(answers) ? 'question' : ''}"><b>${title}</b></p>
+  ${choices(
+    'yogaDays',
+    getYogaDayOptions(answers).map((days) => ({ value: days, label: days === 7 ? 'Every day' : days })),
+    getYogaDays(answers),
+  )}
+  ${doesLift(answers) && html`<p class="small muted">On the days between, while your muscles recover.</p>`}
+`;
+
 function weekFields(answers) {
   const isGentle = needsGentlePlan(answers);
+  if (!doesLift(answers)) return yogaDays(answers, 'Days you want to do yoga');
   const dayOptions = (isGentle ? [2, 3] : [2, 3, 4, 5]).map((days) => ({ value: days, label: days }));
   return html`
-    <p><b>Days you can train</b></p>
+    <p><b>${doesYoga(answers) ? 'Days you can lift' : 'Days you can train'}</b></p>
     ${choices('days', dayOptions, isGentle ? Math.min(3, answers.days) : answers.days)}
     ${
       isGentle &&
@@ -108,10 +130,11 @@ function weekFields(answers) {
     }
     <p class="question"><b>What you can train with</b></p>
     ${choices('eq', toOptions(EQUIPMENT), answers.eq)}
+    ${doesYoga(answers) && yogaDays(answers, 'Days with yoga')}
   `;
 }
 
-function personFields({ name, unit, body, weight, pounds }) {
+function personFields({ train, name, unit, body, weight, pounds }) {
   const isNew = !getProfile();
   const bodyUnit = body ?? unit;
   const bodyUnits = { kg: 'kg', st: 'stones and pounds', ...(bodyUnit === 'lb' && { lb: 'lb' }) };
@@ -137,16 +160,28 @@ function personFields({ name, unit, body, weight, pounds }) {
         <p class="small muted">Used for your protein target. You can leave it empty.</p>
       `
     }
-    <p class="question"><b>Gym weights in</b></p>
-    ${choices('unit', toOptions({ kg: 'kg', lb: 'lb' }), unit)}
-    <p class="small muted">Most UK gyms use kg. ${!isNew && 'Past lifts are converted if you switch.'}</p>
+    ${
+      doesLift({ train }) &&
+      html`
+        <p class="question"><b>Gym weights in</b></p>
+        ${choices('unit', toOptions({ kg: 'kg', lb: 'lb' }), unit)}
+        <p class="small muted">Most UK gyms use kg. ${!isNew && 'Past lifts are converted if you switch.'}</p>
+      `
+    }
   `;
 }
 
-/** @type {{ id: string, title: string, hint?: string, fields: Function, getError?: Function }[]} */
+/** @type {{ id: string, title: string, hint?: string, fields: Function, getError?: Function, isLifting?: boolean }[]} */
 const STEPS = [
   {
+    id: 'train',
+    title: 'What do you want to train?',
+    hint: 'The app shows only what you choose. Kegels are separate: add them from the menu if you need them.',
+    fields: ({ train }) => choices('train', TRAINING_OPTIONS, train, { large: true }),
+  },
+  {
     id: 'goal',
+    isLifting: true,
     title: 'What is your main goal?',
     hint: 'It sets how much you lift and how much cardio you get. You can change it later.',
     fields: ({ focus }) => {
@@ -177,6 +212,7 @@ const STEPS = [
   },
   {
     id: 'level',
+    isLifting: true,
     title: 'How long have you trained with weights?',
     fields: ({ level }) => choices('level', toDetailedOptions(LEVELS), level, { large: true }),
   },
@@ -198,8 +234,8 @@ const STEPS = [
   },
 ];
 
-const LAST_STEP = STEPS.length - 1;
-const getStep = () => Math.min(getDraft('step') || 0, LAST_STEP);
+const getSteps = (answers) => STEPS.filter(({ isLifting }) => !isLifting || doesLift(answers));
+const getStep = () => Math.min(getDraft('step') || 0, getSteps(getAnswers()).length - 1);
 
 function getAnswers() {
   const profile = getProfile();
@@ -214,16 +250,20 @@ function getAnswers() {
 function readForm() {
   const form = new FormData($('[data-form=setup]'));
   const health = form.getAll('health');
+  // Questions that are not on screen keep the answer they had.
+  const before = getAnswers();
   const check = Object.fromEntries(
     SAFETY_ANSWERS.map((key) => [key, form.get(key)]).filter(([, value]) => value),
   );
   return {
     name: form.get('name').trim(),
     level: form.get('level'),
-    days: Number(form.get('days')),
-    eq: form.get('eq'),
+    train: form.get('train'),
+    days: Number(form.get('days') ?? before.days),
+    yogaDays: Number(form.get('yogaDays') ?? before.yogaDays ?? 0),
+    eq: form.get('eq') ?? before.eq,
     focus: form.get('focus'),
-    unit: form.get('unit'),
+    unit: form.get('unit') ?? before.unit,
     body: form.get('body'),
     weight: form.get('weight') ?? undefined,
     pounds: form.get('pounds') ?? undefined,
@@ -248,10 +288,10 @@ const changeForm = (answers) => html`
     <h1>Change your setup</h1>
     <p class="lead">Your logged workouts stay as they are.</p>
     <form class="setup setup--all" data-form="setup" data-input="setup:answer" novalidate>
-      ${STEPS.map((step) => fieldset(step, answers, false))}
+      ${STEPS.map((step) => fieldset(step, answers, !getSteps(answers).includes(step)))}
       <div class="cluster">
         <button class="button button--primary button--large">Save changes</button>
-        <a class="button button--link" href="#plan">Cancel</a>
+        <a class="button button--link" href="#today">Cancel</a>
       </div>
     </form>
   </section>
@@ -259,23 +299,23 @@ const changeForm = (answers) => html`
 
 let isMovingForward = false;
 
-const guidedForm = (answers, current) => html`
+const guidedForm = (answers, current, steps = getSteps(answers)) => html`
   <div class="hero setup-progress">
     <div class="container setup-progress__row">
       <p>
-        <b>Step ${current + 1} of ${STEPS.length}</b><br />
+        <b>Step ${current + 1} of ${steps.length}</b><br />
         ${current ? 'One plate for each step done.' : 'Each step adds a plate.'}
       </p>
-      ${barbell(current, STEPS.length, { animate: isMovingForward ? 'last' : null })}
+      ${barbell(current, steps.length, { animate: isMovingForward ? 'last' : null })}
     </div>
   </div>
   <section class="container section">
     <form class="setup" data-form="setup" data-input="setup:answer" novalidate>
-      ${STEPS.map((step, i) => fieldset(step, answers, i !== current))}
+      ${STEPS.map((step) => fieldset(step, answers, step !== steps[current]))}
       <div class="cluster">
         <button type="button" class="button button--large" data-action="setup:back">Back</button>
         <button class="button button--primary button--large">
-          ${current === LAST_STEP ? 'Show my plan' : 'Next'}
+          ${current === steps.length - 1 ? 'Show my plan' : 'Next'}
         </button>
       </div>
     </form>
@@ -297,7 +337,7 @@ function goToStep(step) {
   render();
   isMovingForward = false;
   window.scrollTo(0, 0);
-  $(`#step-${STEPS[step].id} legend`).focus({ preventScroll: true });
+  $(`#step-${getSteps(getAnswers())[step].id} legend`).focus({ preventScroll: true });
 }
 
 function showError(step, message) {
@@ -312,7 +352,7 @@ function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers })
   const check = answers.health.length ? answers.check : { sym: answers.check.sym };
   // A high reading still counts when setup did not ask about blood pressure.
   if (!check.bp && previous?.check?.bp === 'high') check.bp = 'high';
-  const next = { ...answers, check };
+  const next = { ...answers, yogaDays: getYogaDays(answers), check };
   // Changes made by hand only make sense while the week keeps its shape.
   const keepsChanges =
     previous &&
@@ -334,7 +374,8 @@ function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers })
     edits: keepsChanges ? previous.edits : undefined,
     since: previous?.since || date,
   });
-  navigate(previous ? 'plan' : 'ready');
+  if (!doesLift(next)) navigate(getHoldReason(next) ? 'today' : 'yoga');
+  else navigate(previous ? 'plan' : 'ready');
 }
 
 onActions({
@@ -349,12 +390,13 @@ onForms({
     const answers = readForm();
     const isChanging = Boolean(getProfile());
     $$('.form-error').forEach((error) => (error.textContent = ''));
-    const visibleSteps = isChanging ? STEPS : [STEPS[getStep()]];
+    const steps = getSteps(answers);
+    const visibleSteps = isChanging ? steps : [steps[getStep()]];
     const invalid = visibleSteps.find((step) => step.getError?.(answers));
     if (invalid) return showError(invalid, invalid.getError(answers));
 
     setDraft('setup', answers);
-    if (!isChanging && getStep() < LAST_STEP) return goToStep(getStep() + 1);
+    if (!isChanging && getStep() < steps.length - 1) return goToStep(getStep() + 1);
     saveProfile(answers);
   },
 });
@@ -372,7 +414,7 @@ onInputs({
     // A number typed in kilograms means nothing in stones.
     if (input.name === 'body') Object.assign(answers, { weight: '', pounds: '' });
     setDraft('setup', answers);
-    // Conditions change which questions and days are offered, and stones need a second box.
-    if (['health', 'body'].includes(input.name)) renderInPlace(input.id);
+    // Some answers change which questions and days are offered, and stones need a second box.
+    if (['train', 'days', 'health', 'body'].includes(input.name)) renderInPlace(input.id);
   },
 });

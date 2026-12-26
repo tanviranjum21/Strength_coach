@@ -4,6 +4,7 @@ import { GENTLE_MOVE_IDEAS, HABITS, MOVE_IDEAS } from '../../content/habits.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { HABIT_LIMITS, getDailyHabits } from '../../domain/habits.js';
 import { getHoldReason, hasCondition, needsGentlePlan } from '../../domain/health.js';
+import { countYogaMinutes } from '../../domain/practice.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { getProfile, getProteinTarget, today } from '../../services/selectors.js';
 import { save, state } from '../../services/store.js';
@@ -25,6 +26,7 @@ export function getHabitsToday() {
     day: state.days[today()],
     sessions: getFinishedSessions(state.sessions).filter(isToday),
     cardio: Object.values(state.cardio).filter(isToday),
+    yogaMinutes: countYogaMinutes(state.practice, today()),
     proteinGoal: getProteinTarget(),
   });
 }

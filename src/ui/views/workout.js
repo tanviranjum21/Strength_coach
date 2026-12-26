@@ -9,17 +9,12 @@ import { buildWeek, getNextWorkoutIndex, getSwapOptions } from '../../domain/sch
 import { getLiftedKilos } from '../../domain/milestones.js';
 import { getStyle } from '../../domain/splits.js';
 import { compareWeight } from '../../content/milestones.js';
-import {
-  createId,
-  getActiveSession,
-  getProfile,
-  getSessionsThisWeek,
-  today,
-} from '../../services/selectors.js';
+import { createId, getActiveSession, getProfile, today } from '../../services/selectors.js';
 import { clearCheckIn } from '../../services/check-in.js';
 import { isSugarStopping } from '../../services/readings.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { weekPicture } from '../components/week-picture.js';
 import { demoPlayer, playDemos } from '../components/demo.js';
 import { selectOptions } from '../components/fields.js';
 import { mistakeList } from '../components/guide.js';
@@ -31,7 +26,6 @@ import {
   formatList,
   formatNumber,
   formatSets,
-  formatWeekday,
   formatWhole,
   parseNumber,
   pluralize,
@@ -474,7 +468,6 @@ export const summaryView = {
     const volume = Math.round(sets.reduce((total, set) => total + (set.w || 0) * set.r, 0));
     const likeness = compareWeight(getLiftedKilos(session));
     const minutes = Math.max(1, Math.round((session.last - session.start) / 60_000));
-    const thisWeek = getSessionsThisWeek();
     const next = buildWeek(profile)[getNextWorkoutIndex(profile, state.sessions)];
     const animate = isFreshSummary ? 'last' : null;
     isFreshSummary = false;
@@ -492,10 +485,7 @@ export const summaryView = {
               Back to today
             </button>
           </div>
-          ${barbell(thisWeek.length, profile.days, {
-            labels: thisWeek.map(({ date }) => formatWeekday(date)),
-            animate,
-          })}
+          ${weekPicture({ animate })}
         </div>
       </section>
       <section class="container section split">

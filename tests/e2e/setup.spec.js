@@ -21,8 +21,7 @@ test('setup asks for an answer about health, and none and a condition exclude ea
 }) => {
   await page.goto('/');
   await goTo(page, 'setup');
-  await next(page);
-  await next(page);
+  for (let i = 0; i < 3; i++) await next(page);
   await expect(page.locator('#error-health')).toContainText('Choose any');
   await choose(page, 'health', 'none');
   await choose(page, 'health', 'bp');
@@ -38,6 +37,7 @@ test('setup asks for an answer about health, and none and a condition exclude ea
 test('answers survive a reload and going back', async ({ page }) => {
   await page.goto('/');
   await goTo(page, 'setup');
+  await next(page);
   await next(page);
   await choose(page, 'health', 'heart');
   await page.check('#agree');
@@ -107,6 +107,7 @@ test('an impossible body weight is questioned, and stones are saved as pounds', 
   await page.goto('/');
   await goTo(page, 'setup');
   const next = page.locator('[data-form=setup] .button--primary');
+  await next.click();
   await next.click();
   await choose(page, 'health', 'none');
   await next.click();

@@ -2,6 +2,8 @@
 import { config } from '../../config.js';
 import { SUGGESTED_DAYS, WEEKDAYS, WEEKDAYS_FROM_MONDAY } from '../../content/options.js';
 import { PUSH_PROBLEMS, TEST_RESULTS } from '../../content/push.js';
+import { nameSessions } from '../../content/training.js';
+import { getWeekGoal } from '../../domain/training.js';
 import { account } from '../../services/account.js';
 import { getPushState, sendTestPush, turnOffPush, turnOnPush } from '../../services/push.js';
 import { getProfile, today } from '../../services/selectors.js';
@@ -74,7 +76,7 @@ function pushField(reminder) {
       ${
         PUSH_ADVICE[status] ??
         html`
-          ${pushChoice('push', reminder.push, 'Remind me 30 minutes before each workout')}
+          ${pushChoice('push', reminder.push, 'Remind me 30 minutes before I train')}
           ${pushChoice('pushStreak', reminder.pushStreak, 'Warn me the day after I miss one, before my streak ends')}
           <div class="cluster">
             ${status === 'on' && [pushButton('test', 'Send a test'), pushButton('stop', 'Stop on this device')]}
@@ -91,14 +93,15 @@ export const remindersView = {
   render() {
     const profile = getProfile();
     const reminder = profile.rem || {};
+    const { total } = getWeekGoal(profile);
     const days = WEEKDAYS_FROM_MONDAY.map((day) => ({ value: day, label: WEEKDAYS[day].slice(0, 3) }));
-    const selected = reminder.days?.length ? reminder.days : SUGGESTED_DAYS[profile.days];
+    const selected = reminder.days?.length ? reminder.days : (SUGGESTED_DAYS[total] ?? SUGGESTED_DAYS[7]);
     return html`
       <section class="container container--narrow section">
         <h1>When will you train?</h1>
         <p class="lead">
-          Your plan has ${profile.days} workouts a week. Each one you finish adds to your streak. Rest days
-          are safe, and you can be one day late.
+          Your plan has ${nameSessions(profile, total)} a week. Each one you finish adds to your streak. Rest
+          days are safe, and you can be one day late.
         </p>
         <form data-form="reminders">
           <fieldset>

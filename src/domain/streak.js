@@ -4,12 +4,11 @@ import { getFinishedSessions } from './schedule.js';
 const LONGEST_LOOK_BACK = 3000;
 
 /**
- * Each training day adds one. Rest days are safe, and a chosen day may be done one day late.
+ * Each training day adds one: `trained` comes from getTrainedDays(). Rest days are safe, and a chosen day may be done one day late.
  * Before any days were chosen, a gap of a week ends the streak.
  * supabase/reminders.sql repeats this rule for the emails: change both.
  */
-export function getWorkoutStreak(sessions, reminder, today = toDateKey()) {
-  const trained = new Set(getFinishedSessions(sessions).map((session) => session.date));
+export function getWorkoutStreak(trained, reminder, today = toDateKey()) {
   const chosenDays = reminder?.days || [];
   const chosenSince = reminder?.since;
   const canStillBeMadeUp = addDays(today, -1);
@@ -33,9 +32,9 @@ export function getWorkoutStreak(sessions, reminder, today = toDateKey()) {
   return count;
 }
 
-/** Weeks in a row with at least one workout. The current week cannot break the run. */
-export function getWeeksInARow(sessions, today = toDateKey()) {
-  const weeks = new Set(getFinishedSessions(sessions).map((session) => mondayOf(session.date)));
+/** Weeks in a row with at least one training day. The current week cannot break the run. */
+export function getWeeksInARow(trained, today = toDateKey()) {
+  const weeks = new Set([...trained].map(mondayOf));
   let monday = mondayOf(today);
   if (!weeks.has(monday)) monday = addDays(monday, -7);
   let count = 0;

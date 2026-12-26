@@ -3,7 +3,7 @@ import { PHASES } from '../../content/practice.js';
 import { onActions } from '../events.js';
 import { $, html } from '../html.js';
 import { mix } from './figure-geometry.js';
-import { icon } from './icons.js';
+import { createLoop } from './loop.js';
 
 const wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
 const ease = (share) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, share)))) / 2;
@@ -82,16 +82,8 @@ const DEMOS = {
     ['out', 6],
   ],
 };
-const LONGEST_FRAME_SECONDS = 0.1;
 
-let time = 0;
-let isPaused = wantsStillness.matches;
-let lastFrame = 0;
-let frame = 0;
-
-const playButton = () => html`${icon(isPaused ? 'play' : 'pause')}${isPaused ? 'Play' : 'Pause'}`;
-
-function showDemo(demo) {
+function showDemo(demo, time) {
   const steps = DEMOS[demo.dataset.mode];
   let left = time % steps.reduce((total, [, seconds]) => total + seconds, 0);
   const [type] = steps.find(([, seconds]) => left < seconds || ((left -= seconds), false));
@@ -100,25 +92,8 @@ function showDemo(demo) {
   if (words.textContent !== PHASES[type][0]) words.textContent = PHASES[type][0];
 }
 
-function play(now) {
-  frame = 0;
-  const demo = $('.kegel-demo');
-  if (!demo || isPaused) return;
-  time += Math.min((now - lastFrame) / 1000, LONGEST_FRAME_SECONDS);
-  lastFrame = now;
-  showDemo(demo);
-  frame = requestAnimationFrame(play);
-}
-
-/** Call after the demo was added to the page. */
-export function playPelvisDemo() {
-  const demo = $('.kegel-demo');
-  if (!demo) return;
-  showDemo(demo);
-  if (frame || isPaused) return;
-  lastFrame = performance.now();
-  frame = requestAnimationFrame(play);
-}
+const loop = createLoop('.kegel-demo', showDemo);
+export const playPelvisDemo = loop.start;
 
 export const pelvisDemo = (mode, sex) => html`
   <figure class="demo kegel-demo" data-mode="${mode}" data-sex="${sex}">
@@ -131,17 +106,11 @@ export const pelvisDemo = (mode, sex) => html`
       }"
     ></svg>
     <div class="demo__controls">
-      <button type="button" class="button button--compact" data-action="kegels:play">${playButton()}</button>
+      ${loop.button('kegels:play')}
       <b class="kegel-demo__words"></b>
     </div>
     <figcaption>${pelvisKey()}</figcaption>
   </figure>
 `;
 
-onActions({
-  'kegels:play'(button) {
-    isPaused = !isPaused;
-    button.innerHTML = playButton();
-    playPelvisDemo();
-  },
-});
+onActions({ 'kegels:play': loop.toggle });

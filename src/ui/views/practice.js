@@ -3,16 +3,20 @@ import { formatClock, pluralize } from '../../content/format.js';
 import { POSE_TEXT, POSITION_MOVEMENTS } from '../../content/poses.js';
 import { PELVIC_NAMES, PHASES, POSITIONS, PROGRAMME_TEXT, describePractice } from '../../content/practice.js';
 import { getPelvicSteps, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
+import { getWeekGoal } from '../../domain/training.js';
 import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
 import { getProfile } from '../../services/selectors.js';
+import { getYogaDatesThisWeek } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
 import { drawPelvis, getPelvisMoment, pelvisKey } from '../components/pelvis.js';
+import { rounds } from '../components/rounds.js';
 import { icon } from '../components/icons.js';
 import { onActions } from '../events.js';
 import { $, html } from '../html.js';
-import { navigate, render } from '../router.js';
+import { getCurrentView, navigate, render } from '../router.js';
 import { allowSound, buzz, chime, shortBeep } from '../sound.js';
+import { canSpeak, hush, isVoiceOn, setVoice, speak } from '../voice.js';
 import { showToast } from '../toast.js';
 import { getChosenFlow } from './yoga.js';
 
@@ -46,6 +50,7 @@ function start(details) {
   run.total = getStepsSeconds(run.steps);
   navigate('practice');
   resume();
+  announce();
 }
 
 function resume() {
@@ -57,10 +62,12 @@ function resume() {
 
 function pause() {
   run.isPaused = true;
+  hush();
   clearInterval(timer);
 }
 
 export function stopPractice() {
+  hush();
   clearInterval(timer);
   run = null;
 }
@@ -69,9 +76,18 @@ export function stopPractice() {
 function signal({ type }) {
   if (run.kind === 'pelvic') return ['squeeze', 'quick', 'in'].includes(type) ? buzz() : undefined;
   if (type === 'hold') shortBeep();
+  else announce();
+}
+
+/** Only yoga is read aloud. Pelvic floor rounds stay private. */
+function announce() {
+  if (run.kind !== 'yoga') return;
+  const { title, detail, count } = getWords(run.steps[run.index]);
+  speak([title, count, detail].filter(Boolean).join('. '));
 }
 
 function finish() {
+  hush();
   clearInterval(timer);
   const { home } = run;
   if (run.active < run.total * ENOUGH) {
@@ -212,11 +228,26 @@ function showTime() {
 const pauseButton = () =>
   html`${icon(run.isPaused ? 'play' : 'pause')}${run.isPaused ? 'Carry on' : 'Pause'}`;
 
+const voiceButton = () => html`
+  <button
+    type="button"
+    class="segmented__option"
+    id="player-voice"
+    data-action="practice:voice"
+    aria-pressed="${isVoiceOn() ? 'true' : 'false'}"
+  >
+    Read aloud
+  </button>
+`;
+
 const player = () => html`
   <section class="player container" aria-label="${run.name}">
     <div class="cluster cluster--apart">
       <b>${run.name}</b>
-      <button type="button" class="button button--link" data-action="practice:end">End</button>
+      <span class="cluster">
+        ${run.kind === 'yoga' && canSpeak() && voiceButton()}
+        <button type="button" class="button button--link" data-action="practice:end">End</button>
+      </span>
     </div>
     <div id="player-progress"></div>
     <div class="player__stage">
@@ -261,13 +292,14 @@ const feelButton = (value, label) => html`
   </button>
 `;
 
-const done = () => html`
+const done = (goal = getWeekGoal(getProfile()), dates = getYogaDatesThisWeek()) => html`
   <section class="container container--narrow section">
     <h1 class="heading-large">Done. Nicely held.</h1>
     <p class="lead">
       ${describePractice(run)}, ${pluralize(Math.max(1, Math.round(run.active / 60)), 'minute')}. It is in
       your progress.
     </p>
+    ${run.kind === 'yoga' && goal.yoga > 0 && rounds(Math.min(dates.length, goal.yoga), goal.yoga, 'this week')}
     ${
       run.program === 'squeeze' &&
       html`
@@ -311,7 +343,7 @@ onActions({
     const { id, flow } = getChosenFlow();
     start({
       kind: 'yoga',
-      home: 'yoga',
+      home: getCurrentView() === 'today' ? 'today' : 'yoga',
       program: id,
       name: PROGRAMME_TEXT[id].name,
       steps: getYogaSteps(flow),
@@ -328,6 +360,11 @@ onActions({
       position: plan.position,
       steps: getPelvicSteps(plan),
     });
+  },
+  'practice:voice'(button) {
+    setVoice(!isVoiceOn());
+    button.setAttribute('aria-pressed', String(isVoiceOn()));
+    announce();
   },
   'practice:pause': () => setPaused(!run.isPaused),
   'practice:skip': () => goToStep(findNeighbour(1)),

@@ -1139,18 +1139,27 @@ body.is-practising {
   padding: 0 var(--space-4) var(--space-3);
 }
 
-/* Kegels */
-.kegels {
+.segmented + .rounds,
+.choices + p {
+  margin-top: var(--space-4);
+}
+
+.pose-preview .demo__controls {
+  padding-bottom: var(--space-3);
+}
+
+/* Yoga and Kegels: the picture beside the plan for today */
+.practice-top {
   display: grid;
   gap: var(--space-5) var(--space-7);
 }
 
-.kegel-demo__words {
+:is(.kegel-demo, .pose-preview) .kegel-demo__words {
   font: 700 var(--text-title) / 1 var(--font-display);
 }
 
 @media (min-width: 641px) {
-  .kegels {
+  .practice-top {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

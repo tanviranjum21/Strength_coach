@@ -5,6 +5,8 @@ import { EXERCISE_BY_ID } from '../domain/exercises.js';
 import { getHoldReason, hasCondition, needsGentlePlan } from '../domain/health.js';
 import { getBestScore, getHistory, getNextTarget } from '../domain/progression.js';
 import { buildWeek, getFinishedSessions, getNextWorkoutIndex, isLighterWeek } from '../domain/schedule.js';
+import { isPelvic } from '../domain/practice.js';
+import { doesLift, getYogaDates } from '../domain/training.js';
 import { getCardioGoal } from '../domain/targets.js';
 import { formatNumber, pluralize } from '../content/format.js';
 import { READING_TYPES } from '../content/readings.js';
@@ -21,6 +23,7 @@ import {
   today,
 } from './selectors.js';
 import { state, userId } from './store.js';
+import { getTodays, getWeekLog } from './training.js';
 
 const MAX_STEPS = 3;
 
@@ -40,8 +43,22 @@ function findStalledExercise(profile) {
 const wasMostlyHard = (session) =>
   session.ex.filter((entry) => entry.effort === 'hard').length > session.ex.length / 2;
 
+function getYogaNote() {
+  const { goal, yoga } = getWeekLog();
+  const all = getYogaDates(state.practice);
+  if (!all.length) {
+    return 'Start with the easier version of each pose. A stretch should feel firm, never sharp, and you should always be able to breathe slowly.';
+  }
+  const daysOff = daysBetween(all.at(-1), today());
+  if (daysOff >= 10) return `It has been ${daysOff} days. Five minutes today is enough to get going again.`;
+  const left = goal.yoga - yoga.length;
+  if (left <= 0) return 'You have done your yoga for this week. More is fine if it feels good.';
+  return `${pluralize(left, 'session')} left this week. Try to breathe a little slower than last time.`;
+}
+
 export function getCoachNote() {
   const profile = getProfile();
+  if (!doesLift(profile)) return getYogaNote();
   const finished = getFinishedSessions(state.sessions);
   const doneThisWeek = getSessionsThisWeek().length;
   if (!finished.length) {
@@ -87,6 +104,12 @@ function getWorkoutStep(profile, nextWorkout) {
     };
   }
   const active = getActiveSession();
+  const { kind, isDone } = getTodays();
+  if (kind === 'yoga' && !active) {
+    return isDone
+      ? { title: 'Rest until your next session', detail: 'Yoga is done for today.' }
+      : { title: 'Do today’s yoga', detail: 'Five minutes counts.', action: 'go:yoga', label: 'Open' };
+  }
   if (active) {
     return {
       title: 'Finish your workout',
@@ -115,7 +138,11 @@ function getWorkoutStep(profile, nextWorkout) {
 
 function needsToMove(profile) {
   if (getHoldReason(profile) || !hasCondition(profile, 'pre', 't2')) return false;
-  const lastActive = [...getFinishedSessions(state.sessions), ...Object.values(state.cardio)]
+  const lastActive = [
+    ...getFinishedSessions(state.sessions),
+    ...Object.values(state.cardio),
+    ...Object.values(state.practice).filter((entry) => !isPelvic(entry)),
+  ]
     .map((entry) => entry.date)
     .sort()
     .at(-1);
@@ -175,13 +202,13 @@ export function getNextSteps() {
   }
   if (!profile.rem?.days?.length) {
     steps.push({
-      title: 'Pick your workout days',
+      title: 'Pick your training days',
       detail: 'Your streak follows the days you choose.',
       action: 'streak:choose-days',
       label: 'Choose',
     });
   }
-  const heavier = getHeavierStep(profile, nextWorkout);
+  const heavier = doesLift(profile) && getHeavierStep(profile, nextWorkout);
   if (heavier) steps.push(heavier);
 
   const proteinGoal = getProteinTarget();

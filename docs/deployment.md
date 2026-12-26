@@ -38,7 +38,7 @@ Never put a secret or `service_role` key in this repository.
    linked repository does this by itself. Without one, upload the file again whenever it changes.
 3. In the Supabase SQL Editor, run [`supabase/reminders.sql`](../supabase/reminders.sql). It contains the address
    of the live site, so change that first if yours is different.
-4. In the app, open **Workout days and reminders**, turn notifications on and choose **Send a test**.
+4. In the app, open **Training days and reminders**, turn notifications on and choose **Send a test**.
 
 ## Reminder emails
 

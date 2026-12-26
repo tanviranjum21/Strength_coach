@@ -17,6 +17,8 @@ import {
 } from '../../services/plan.js';
 import { getProfile } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
+import { doesYoga } from '../../domain/training.js';
+import { describeWeek } from '../../content/training.js';
 import { choices, segmented, selectOptions } from '../components/fields.js';
 import { stageNotice } from '../components/care.js';
 import { fold, isFoldOpen } from '../components/fold.js';
@@ -258,7 +260,9 @@ export const planView = {
     return html`
       <section class="hero">
         <div class="container plan-header">
-          <h1>${profile.days} days a week</h1>
+          <h1>
+            ${doesYoga(profile) && profile.train ? describeWeek(profile) : `${profile.days} days a week`}
+          </h1>
           <div class="cluster">
             <a class="button button--ghost" href="#setup">Change setup</a>
             <a class="button button--ghost" href="#exercises">All exercises</a>
