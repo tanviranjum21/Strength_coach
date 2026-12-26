@@ -176,15 +176,43 @@ function trainCard(profile) {
   return kind === 'yoga' ? yogaCard(profile, isMix) : liftCard(profile, isMix);
 }
 
+/** A hard day never decides for somebody: training stays on offer, next to the gentle things. */
+function trainAnyway(profile) {
+  if (getHoldReason(profile)) return null;
+  const options = [
+    doesLift(profile) && ['workout:start', 'Do my workout', 'Lighter and shorter, and you can stop any time'],
+    doesYoga(profile) && !profile.care && ['go:yoga', 'Do yoga', 'Three short questions fit it to you'],
+  ].filter(Boolean);
+  if (!options.length) return null;
+  return html`
+    <div class="tap-list" id="train-anyway">
+      ${options.map(
+        ([action, name, detail]) => html`
+          <button
+            type="button"
+            class="tap-list__item"
+            id="rough-${action.replace(':', '-')}"
+            data-action="${action}"
+          >
+            <b>${name}</b><span>${detail}</span>
+          </button>
+        `,
+      )}
+    </div>
+    <p>Or something gentle:</p>
+  `;
+}
+
 function gentleCard({ canGoBack }) {
   const profile = getProfile();
   const isOnHold = Boolean(getHoldReason(profile));
   const canDoYoga = !isOnHold && profile.care && getSuggestion();
   const options = ['breathe', canDoYoga && 'yoga', !isOnHold && 'outside', 'rest'].filter(Boolean);
   return card(
-    canGoBack ? 'Something lighter' : 'Pick one gentle thing',
+    canGoBack ? 'Something lighter' : 'What would help today?',
     canGoBack ? 'Any of these keeps your day.' : null,
     html`
+      ${!canGoBack && trainAnyway(profile)}
       ${optionList(
         'step:gentle',
         options.map((key) => [key, GENTLE[key].name, GENTLE[key].detail]),

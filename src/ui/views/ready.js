@@ -58,7 +58,7 @@ export const readyView = {
             ${lowerFirst(formatList(habits.map((key) => lowerFirst(HABIT_TEXT[key].name))))}.
           </li>
           ${getWeekGoal(profile).total > 0 && html`<li><b>Every week:</b> ${lowerFirst(describeWeek(profile))}.</li>`}
-          <li><b>On a rough day:</b> one gentle thing, or rest. Both count.</li>
+          <li><b>On a rough day:</b> you choose. Training, one gentle thing or rest all count.</li>
         </ul>
         ${
           getWhys(profile).includes('private') &&

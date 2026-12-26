@@ -58,15 +58,50 @@ test('a day is one small step after another, and ends', async ({ page }) => {
   expect((await getToday(page)).kept).toMatchObject({ water: true, train: false });
 });
 
-test('a rough day asks for one gentle thing, and rest keeps the streak', async ({ page }) => {
+test('a rough day offers something gentle, and rest keeps the streak', async ({ page }) => {
   await openWithLog(page, { profile: PROFILE, build: () => {} });
   await page.click('#mood-choose-rough');
   await expect(page.locator('.day-steps li')).toHaveCount(1);
-  await expect(card(page)).not.toContainText('Full body');
   await expect(card(page).getByRole('link')).toHaveText('I would like to talk to somebody');
   await page.click('#step-gentle-rest');
   await expect(card(page)).toContainText('You are done for today');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+});
+
+test('a rough day still leaves the choice to train', async ({ page }) => {
+  await openWithLog(page, { profile: { ...PROFILE, train: 'mix', yogaDays: 2 }, build: () => {} });
+  await page.click('#mood-choose-rough');
+  await expect(page.locator('#rough-go-yoga')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.click('#rough-workout-start');
+  await expect(page.locator('#feel-tired')).toBeChecked();
+  await page.click('[data-action="check-in:start"]');
+  await expect(page.locator('#exercise-0')).toBeVisible();
+});
+
+test('a rough day offers no workout while a doctor has to say yes', async ({ page }) => {
+  await openWithLog(page, { profile: { ...PROFILE, check: { sym: 'yes' }, hold: true }, build: () => {} });
+  await page.click('#mood-choose-rough');
+  await expect(page.locator('#step-gentle-rest')).toBeVisible();
+  await expect(page.locator('#train-anyway')).toHaveCount(0);
+});
+
+test('feeling low does not stop setup, and is not kept without a yes', async ({ page }) => {
+  await page.goto('/');
+  await startSetup(page, { name: 'Mia' });
+  await page.click('[data-action="setup:back"]');
+  await page.click('[data-action="setup:back"]');
+  await choose(page, 'feel', 'low');
+  await next(page);
+  await expect(page.locator('#step-train')).toBeVisible();
+  await choose(page, 'train', 'lift');
+  await next(page);
+  await choose(page, 'health', 'none');
+  await next(page);
+  await choose(page, 'sym', 'no');
+  for (let i = 0; i < 4; i++) await next(page);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
+  expect((await getSaved(page)).profile).toMatchObject({ feel: 'skip', selfAgreed: null, train: 'lift' });
 });
 
 test('something lighter keeps the training step', async ({ page }) => {
@@ -109,8 +144,6 @@ test('how somebody feels is kept only after they agree, and is erased when they 
   await page.click('[data-action="setup:back"]');
   await choose(page, 'feel', 'low');
   await expect(page.locator('#step-feel')).toContainText('116 123');
-  await next(page);
-  await expect(page.locator('#error-feel')).toContainText('Tick the box');
   await page.check('#feel-agree');
   await next(page);
   await next(page);

@@ -69,7 +69,7 @@ const FEEL_REPLIES = {
   good: 'Good to hear. Let us keep it that way.',
   mixed: 'That is most people. Some days you do more, some days less.',
   tired: 'Then sleep comes before effort.',
-  low: 'Thank you for telling me. On hard days I ask for one gentle thing, or for nothing.',
+  low: 'Thank you for telling me. On hard days you choose: train, one gentle thing, or rest.',
   skip: 'That is fine.',
 };
 

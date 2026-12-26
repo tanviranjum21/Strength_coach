@@ -265,12 +265,18 @@ const STEPS = [
     fields: (answers) => html`
       ${choices('feel', toOptions(FEELS), answers.feel, { large: true })}
       ${answers.feel === 'low' && html`<p class="question">If it feels like too much, <a href="https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/" target="_blank" rel="noopener">the NHS has people you can talk to today</a>, or call Samaritans free on 116 123.</p>`}
-      ${!answers.whys.includes('private') && needsSelfAgreement(answers) && selfAgreeBox('feel-agree', answers)}
+      ${
+        !answers.whys.includes('private') &&
+        needsSelfAgreement(answers) &&
+        html`${selfAgreeBox('feel-agree', answers)}
+          <p class="small muted">
+            You can go on without ticking it. Then I use your answer for these suggestions only, and do not
+            keep it.
+          </p>`
+      }
     `,
-    getError(answers) {
-      if (!answers.feel) return 'Pick one to go on.';
-      return needsSelfAgreement(answers) && !answers.selfAgree ? AGREE_ERROR : '';
-    },
+    // Without the tick, saveProfile() leaves the feeling out.
+    getError: ({ feel }) => (feel ? '' : 'Pick one to go on.'),
   },
   {
     id: 'train',

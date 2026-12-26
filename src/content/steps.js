@@ -15,7 +15,7 @@ export const SHORT_NAMES = {
   ...Object.fromEntries(Object.entries(HABIT_TEXT).map(([key, { short }]) => [key, short])),
   train: 'Train',
   kegels: 'Kegels',
-  gentle: 'One gentle thing',
+  gentle: 'Your choice',
 };
 
 /** @type {Record<string, (profile: object) => { title: string, detail: string, yes?: string, no?: string }>} */
@@ -83,7 +83,7 @@ export const MOOD_REPLIES = {
   good: 'Good. Let us use it.',
   ok: 'OK is plenty to work with.',
   tired: 'Then we keep it light today.',
-  rough: 'Thank you for telling me. Today asks for one gentle thing. Any of these counts as your day.',
+  rough: 'Thank you for telling me. Train or take it easy, you choose. Any of these counts as your day.',
 };
 
 export const GENTLE = {
