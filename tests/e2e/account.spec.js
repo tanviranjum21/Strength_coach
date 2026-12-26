@@ -48,6 +48,7 @@ test('entries logged before signing up move into the account and reach other dev
   await submitAccount(laptop, 'in', EMAIL, 'wrong-password');
   await expect(laptop.locator('#account-message')).toContainText('do not match');
   await submitAccount(laptop, 'in', EMAIL, PASSWORD);
+  await expect(laptop.getByRole('heading', { level: 1 })).toContainText('Hey Sam');
   await openToday(laptop);
   await expect(laptop.locator('#step-train')).toHaveAttribute('data-status', 'done');
 
