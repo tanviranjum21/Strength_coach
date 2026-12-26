@@ -40,7 +40,7 @@ export let notice = '';
 
 /** @type {Record<string, { v?: unknown, d?: 1 }>} Unsent changes: a value, or `d` for a deletion. */
 let pending = {};
-let isSending = false;
+let sending = null;
 let saveTimer = 0;
 let retryTimer = 0;
 let onChange = () => {};
@@ -90,9 +90,14 @@ function scheduleSend(delay) {
   saveTimer = setTimeout(sendPending, delay);
 }
 
-export async function sendPending() {
-  if (!account || !userId || isSending) return;
-  isSending = true;
+/** Whoever asks while changes are on their way waits for those. */
+export function sendPending() {
+  sending ??= sendAll().finally(() => (sending = null));
+  return sending;
+}
+
+async function sendAll() {
+  if (!account || !userId) return;
   let failed = false;
   for (const [key, entry] of Object.entries(pending)) {
     try {
@@ -107,7 +112,6 @@ export async function sendPending() {
       break;
     }
   }
-  isSending = false;
   persist();
   setNotice(failed ? (navigator.onLine ? MESSAGES.notSent : MESSAGES.offline) : '');
   if (!failed && countPending()) scheduleSend(300);

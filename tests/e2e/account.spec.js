@@ -101,6 +101,26 @@ test('signing out leaves nothing behind for the next person', async ({ browser }
   expect(savedPaths(supabase)).toHaveLength(3);
 });
 
+test('signing out waits for a change that is still being sent', async ({ browser }) => {
+  const supabase = new FakeSupabase();
+  const page = await openDevice(browser, supabase);
+  await completeSetup(page);
+  await submitAccount(page, 'up', EMAIL, PASSWORD, 'Sam');
+  await expect.poll(() => savedPaths(supabase).length).toBe(1);
+  await openToday(page);
+  await page.context().route('**/rest/v1/entries*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fallback();
+  });
+  const isOnItsWay = page.waitForRequest((request) => request.method() === 'POST');
+  await page.click('[data-action="step:keep"]');
+  await isOnItsWay;
+  await goTo(page, 'account');
+  await page.click('[data-action="account:sign-out"]');
+  await expect(page.locator('#email')).toBeVisible();
+  expect(savedPaths(supabase)).toHaveLength(2);
+});
+
 test('deleting an account erases its rows', async ({ browser }) => {
   const supabase = new FakeSupabase();
   const page = await openDevice(browser, supabase);

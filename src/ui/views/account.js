@@ -208,6 +208,8 @@ export const accountView = {
 function signOut(button) {
   return submit(async () => {
     await sendPending();
+    // Something may have changed while the first ones were being sent.
+    if (countPending()) await sendPending();
     if (countPending() && !button.dataset.warned) {
       button.dataset.warned = 'true';
       button.textContent = 'Sign out and lose them';
