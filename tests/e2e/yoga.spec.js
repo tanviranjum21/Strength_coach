@@ -220,7 +220,7 @@ test('the answers can be erased and brought back', async ({ page }) => {
 
 test('Kegels have their own screen, with a moving picture that can be paused', async ({ page }) => {
   await open(page, { view: 'kegels', sex: 'f', aims: ['leaks'] });
-  await goTo(page, 'today');
+  await goTo(page, 'log');
   await page.locator('.fold--link', { hasText: 'Kegels' }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kegels');

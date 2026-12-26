@@ -17,6 +17,9 @@ const AROUND = 2 * Math.PI * RADIUS;
 const PROTEIN_STEPS = [10, 20, 30, 40];
 const SLEEP_HOURS = [4, 5, 6, 7, 8, 9];
 
+/** The daily step that a plate belongs to, where the names differ. */
+const STEP_OF = { drinks: 'water' };
+
 let chosen = null;
 export const chooseHabit = (key) => (chosen = key);
 
@@ -158,7 +161,10 @@ export function habitPlates() {
 function logToday(key, value) {
   const date = today();
   chosen = key;
-  save(`days/${date}`, { ...state.days[date], date, [key]: value });
+  const day = state.days[date];
+  // Logging something is showing up, whichever screen it happens on.
+  const kept = value > (day?.[key] ?? 0) ? { ...day?.kept, [STEP_OF[key] ?? key]: true } : day?.kept;
+  save(`days/${date}`, { ...day, date, [key]: value, ...(kept && { kept }) });
   renderInPlace();
 }
 

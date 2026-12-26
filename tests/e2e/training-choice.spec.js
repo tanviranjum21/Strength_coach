@@ -6,7 +6,9 @@ import {
   getSaved,
   goTo,
   openRow,
+  openToday,
   openWithLog,
+  startSetup,
   test,
 } from './helpers.js';
 
@@ -28,10 +30,7 @@ const CARE = { sex: 'm', stage: 'none', signs: [], aims: ['hips'], agreed: '2026
 
 test('somebody who only wants yoga never sees lifting', async ({ page }) => {
   await page.goto('/');
-  await goTo(page, 'setup');
-  await choose(page, 'train', 'yoga');
-  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 6');
-  await next(page);
+  await startSetup(page, { train: 'yoga', why: 'flexible' });
   await choose(page, 'health', 'none');
   await next(page);
   await choose(page, 'sym', 'no');
@@ -41,10 +40,10 @@ test('somebody who only wants yoga never sees lifting', async ({ page }) => {
   await choose(page, 'yogaDays', 4);
   await next(page);
   await next(page);
-  await expect(page.locator('#step-you')).not.toContainText('Gym weights');
-  await next(page);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
+  await expect(page.locator('#main')).not.toContainText('workout');
 
-  // Straight on to the questions that fit the yoga.
+  await goTo(page, 'yoga');
   await choose(page, 'sex', 'f');
   await next(page, 'care');
   await next(page, 'care');
@@ -53,7 +52,8 @@ test('somebody who only wants yoga never sees lifting', async ({ page }) => {
   await expect(page.locator('.rounds')).toContainText('0 of 4 this week');
   expect(await tabNames(page)).toEqual(['Today', 'Progress', 'Yoga']);
 
-  await goTo(page, 'today');
+  await openToday(page);
+  await page.click('#step-train');
   await expect(page.locator('.hero')).toContainText('Today is yoga');
   await expect(page.locator('[data-action="workout:start"], #fold-workout')).toHaveCount(0);
   await goTo(page, 'progress');
@@ -62,7 +62,7 @@ test('somebody who only wants yoga never sees lifting', async ({ page }) => {
   await expect(page.locator('#programme')).toBeVisible();
   await goTo(page, 'profile');
   await expect(page.locator('#main')).toContainText('Do today’s yoga');
-  await expect(page.locator('#main')).not.toContainText('workout');
+  await expect(page.locator('#main')).not.toContainText(/(your|start|do|next) workout/i);
   await expectNoSidewaysScroll(page);
 });
 
@@ -84,6 +84,8 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
       };
     },
   });
+  await openToday(page);
+  await page.click('#step-train');
   await expect(page.locator('.hero')).toContainText('Today is yoga: hips and hamstrings');
   await expect(page.locator('.hero [data-action="workout:start"]')).toHaveText('Lift instead');
   await page.clock.install();
@@ -93,8 +95,9 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
   await page.click('[data-action="practice:end"]');
   await expect(page.locator('.rounds')).toContainText('1 of 2 this week');
   await page.click('[data-action="practice:close"]');
-  await expect(page.locator('.hero')).toContainText('Yoga is done for today');
-  await expect(page.locator('.streak .figure')).toHaveText('2');
+  await expect(page.locator('.hero')).toContainText('Hey');
+  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('2');
   await goTo(page, 'progress');
   await page.click('#progress-tab-yoga');
   await expect(page.locator('.figures')).toContainText('1 of 2');
@@ -103,6 +106,16 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
 
 test('people from before the choice are asked once, and can change it later', async ({ page }) => {
   await openWithLog(page, { profile: LIFTER, build: () => {} });
+  await openToday(page);
+  await expect(page.locator('#training-offer, #personal-offer')).toHaveCount(0);
+  await page.click('[data-action="step:keep"]');
+  await expect(page.locator('#personal-offer')).toBeVisible();
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('coach:data:local'));
+    saved.profile.why = 'strong';
+    localStorage.setItem('coach:data:local', JSON.stringify(saved));
+  });
+  await page.reload();
   await expect(page.locator('#training-offer')).toBeVisible();
   expect(await tabNames(page)).toEqual(['Today', 'Progress', 'Plan', 'Yoga']);
   await choose(page, 'train', 'lift');
@@ -160,6 +173,8 @@ test('poses can be read aloud, once asked for', async ({ page }) => {
     build: () => {},
   });
   const spoken = () => page.evaluate(() => window.spoken);
+  await openToday(page);
+  await page.click('#step-train');
   await page.click('.hero [data-action="practice:yoga"]');
   await page.click('[data-action="practice:skip"]');
   expect(await spoken()).toEqual([]);

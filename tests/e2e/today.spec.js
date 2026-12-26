@@ -1,0 +1,222 @@
+import {
+  choose,
+  completeSetup,
+  expect,
+  expectNoSidewaysScroll,
+  getSaved,
+  goTo,
+  openToday,
+  openWithLog,
+  startSetup,
+  test,
+} from './helpers.js';
+
+const next = (page) => page.locator('[data-form=setup] .button--primary').click();
+const card = (page) => page.locator('#next-step');
+const PROFILE = {
+  name: 'Mia',
+  why: 'strong',
+  habits: ['water', 'walk'],
+  habitsFrom: '2026-01-01',
+  train: 'lift',
+  level: 'new',
+  days: 3,
+  eq: 'g',
+  focus: 'both',
+  unit: 'kg',
+  sore: [],
+  health: [],
+  check: { sym: 'no' },
+  swaps: {},
+  since: '2026-01-01',
+};
+const getToday = async (page) => Object.values((await getSaved(page)).days).at(-1);
+
+test('a day is one small step after another, and ends', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page, { name: 'Mia' });
+  await page.click('text=Start day one');
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.locator('.day-steps')).toHaveCount(0);
+  await page.click('#mood-choose-good');
+
+  await expect(card(page)).toContainText('water');
+  await page.click('[data-action="step:keep"]');
+  await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'done');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+  await expect(card(page).locator('h2')).toBeFocused();
+  await page.locator('#toast button').click();
+  await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'open');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
+  await page.click('[data-action="step:keep"]');
+
+  await expect(card(page)).toContainText('Today is Full body A');
+  await expectNoSidewaysScroll(page);
+  for (let i = 0; i < 4 && (await page.locator('[data-action="step:skip"]').count()); i++)
+    await page.click('[data-action="step:skip"]');
+  await expect(card(page)).toContainText('You are done for today');
+  expect((await getToday(page)).kept).toMatchObject({ water: true, train: false });
+});
+
+test('a rough day asks for one gentle thing, and rest keeps the streak', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: () => {} });
+  await page.click('#mood-choose-rough');
+  await expect(page.locator('.day-steps li')).toHaveCount(1);
+  await expect(card(page)).not.toContainText('Full body');
+  await expect(card(page).getByRole('link')).toHaveText('I would like to talk to somebody');
+  await page.click('#step-gentle-rest');
+  await expect(card(page)).toContainText('You are done for today');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+});
+
+test('something lighter keeps the training step', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: () => {} });
+  await openToday(page, 'tired');
+  await page.click('#step-train');
+  await expect(card(page)).toContainText('We make it lighter');
+  await page.click('[data-action="step:lighter"]');
+  await page.click('#step-gentle-outside');
+  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
+});
+
+test('breathing for half a minute counts, and less does not', async ({ page }) => {
+  await page.clock.install();
+  await openWithLog(page, { profile: { ...PROFILE, habits: ['breathe'] }, build: () => {} });
+  await openToday(page);
+  await page.click('[data-action="step:breathe"]');
+  await page.clock.runFor(1000);
+  await expect(page.locator('#breath-words')).toHaveText('Breathe in');
+  await page.clock.runFor(4000);
+  await expect(page.locator('#breath-words')).toHaveText('Breathe out');
+  await page.click('[data-action="breathe:finish"]');
+  await expect(page.locator('#step-breathe')).toHaveAttribute('data-status', 'open');
+  await page.click('[data-action="step:breathe"]');
+  await page.clock.runFor(31_000);
+  await page.click('[data-action="breathe:finish"]');
+  await expect(page.locator('#step-breathe')).toHaveAttribute('data-status', 'done');
+
+  await goTo(page, 'breathe');
+  await page.reload();
+  await expect(page.locator('#breath')).toBeVisible();
+});
+
+test('how somebody feels is kept only after they agree, and is erased when they take it back', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await startSetup(page, { name: 'Mia' });
+  await page.click('[data-action="setup:back"]');
+  await page.click('[data-action="setup:back"]');
+  await choose(page, 'feel', 'low');
+  await expect(page.locator('#step-feel')).toContainText('116 123');
+  await next(page);
+  await expect(page.locator('#error-feel')).toContainText('Tick the box');
+  await page.check('#feel-agree');
+  await next(page);
+  await next(page);
+  await choose(page, 'health', 'none');
+  await next(page);
+  await choose(page, 'sym', 'no');
+  for (let i = 0; i < 4; i++) await next(page);
+  await openToday(page, 'ok');
+  expect((await getSaved(page)).profile).toMatchObject({ why: 'strong', feel: 'low' });
+  expect((await getToday(page)).mood).toBe('ok');
+
+  await goTo(page, 'setup');
+  await choose(page, 'feel', 'skip');
+  await next(page);
+  await expect(page).toHaveURL(/#plan/);
+  const saved = await getSaved(page);
+  expect(saved.profile).toMatchObject({ feel: 'skip', selfAgreed: null });
+  expect(Object.values(saved.days).some(({ mood }) => mood)).toBe(false);
+});
+
+test('somebody who did not agree is still asked, but the answer is not saved', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: () => {} });
+  await openToday(page, 'tired');
+  await expect(card(page)).toContainText('water');
+  expect((await getSaved(page)).days).toEqual({});
+});
+
+test('a private reason needs a yes, and leads to the private plan', async ({ page }) => {
+  await page.goto('/');
+  await page.click('#why-private');
+  await next(page);
+  await expect(page.locator('#error-why')).toContainText('Tick the box');
+  await page.check('#why-agree');
+  await next(page);
+  await next(page);
+  await choose(page, 'age', 'a50');
+  await choose(page, 'life', 'desk');
+  await next(page);
+  await choose(page, 'feel', 'good');
+  await next(page);
+  await expect(page.locator('#train-none')).toBeChecked();
+  await next(page);
+  await choose(page, 'health', 'none');
+  await next(page);
+  await choose(page, 'sym', 'no');
+  await next(page);
+  await expect(page.locator('#step-habits')).toBeVisible();
+  await next(page);
+  await expect(page.locator('[data-action="workout:start"]')).toHaveCount(0);
+  await page.click('text=Set up my exercises');
+  await expect(page).toHaveURL(/#kegels/);
+});
+
+test('people from before the questions are asked once, one at a time', async ({ page }) => {
+  const { why: _why, habits: _habits, habitsFrom: _from, ...old } = PROFILE;
+  await openWithLog(page, { profile: old, build: () => {} });
+  await openToday(page);
+  await page.click('[data-action="step:keep"]');
+  await page.click('#personal-offer a');
+  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 4');
+  await choose(page, 'why', 'calm');
+  await next(page);
+  await expect(page.locator('#step-life')).toBeVisible();
+  await choose(page, 'age', 'a40');
+  await choose(page, 'life', 'shifts');
+  await next(page);
+  await choose(page, 'feel', 'skip');
+  await next(page);
+  await next(page);
+  await expect(page).toHaveURL(/#today/);
+  const { profile } = await getSaved(page);
+  expect(profile).toMatchObject({ why: 'calm', life: 'shifts', train: 'lift', days: 3, name: 'Mia' });
+  expect(profile.habits).toContain('breathe');
+});
+
+/** Eight days in a row with something kept. */
+const buildWeek = (state, lib) => {
+  for (let ago = 1; ago <= 8; ago++) {
+    const date = lib.addDays(lib.toDateKey(), -ago);
+    state.days[date] = { date, kept: { water: true }, ...(ago < 4 && { mood: 'rough' }) };
+  }
+};
+
+test('a week kept offers one more habit, which starts tomorrow', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: buildWeek });
+  await page.evaluate(() => localStorage.setItem('coach:push-card-hidden', '1'));
+  await expect(page.locator('.streak-chip .figure')).toHaveText('8');
+  await openToday(page);
+  await page.click('[data-action="step:keep"]');
+  if (await page.locator('#push-card').count()) await page.click('[data-action="push-card:hide"]');
+  await page.locator('#habit-offer [data-action="habit-offer:add"]').first().click();
+  await expect(page.locator('#toast')).toContainText('starts tomorrow');
+  await expect(page.locator('#habit-offer')).toHaveCount(0);
+  const { profile } = await getSaved(page);
+  expect(profile.habits).toHaveLength(3);
+  await expect(page.locator(`#step-${profile.newHabit.key}`)).toHaveCount(0);
+
+  await goTo(page, 'journey');
+  await expect(page.locator('.path__stop[data-state="reached"]')).toHaveCount(3);
+  await expectNoSidewaysScroll(page);
+});
+
+test('three rough days in a week point to somebody to talk to', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: buildWeek });
+  await page.click('#talk-notice a');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You can talk to somebody');
+  await expect(page.locator('#main')).toContainText('116 123');
+  await expect(page.locator('#main')).toContainText('999');
+});

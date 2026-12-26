@@ -5,6 +5,7 @@ import {
   getSaved,
   goTo,
   openRow,
+  openToday,
   openWithLog,
   startWorkout,
   test,
@@ -72,7 +73,8 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('done');
   await expect(page.locator('#rest')).toBeHidden();
   await page.click('[data-action="go:today"]');
-  await expect(page.locator('.hero')).toContainText('You are done for today');
+  await openToday(page);
+  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
 
   await goTo(page, 'progress');
   await page.click('#progress-tab-log');
@@ -97,7 +99,7 @@ test('swapping an exercise changes the workout and the plan', async ({ page }) =
 test('protein, cardio and weight can be logged and undone', async ({ page }) => {
   await page.goto('/');
   await completeSetup(page, { weight: '70' });
-  await goTo(page, 'today');
+  await goTo(page, 'log');
   await page.click('#habit-protein');
   await page.click('#habit-protein-30');
   await expect(page.locator('#habit-panel')).toContainText('30 of 110 g today');
@@ -116,10 +118,14 @@ test('protein, cardio and weight can be logged and undone', async ({ page }) => 
 test('the profile shows gains, and a name survives a change of setup', async ({ page }) => {
   await openWithLog(page, { profile: { ...profile, train: 'lift' }, build: buildMonth });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hey there');
+  await goTo(page, 'profile');
+  await openRow(page, 'details');
   await page.fill('#name', 'Mia');
   await page.locator('[data-form=name] button').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hey Mia');
+  await expect(page.locator('#main')).toContainText('Mia');
 
+  await goTo(page, 'today');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hey Mia');
   await goTo(page, 'profile');
   await expect(page.locator('.gain')).toHaveCount(4);
   await expect(page.locator('.step').first()).toBeVisible();
@@ -137,12 +143,14 @@ test('the profile shows gains, and a name survives a change of setup', async ({ 
 
 test('workout days drive the streak', async ({ page }) => {
   await openWithLog(page, { profile: { ...profile, name: 'Mia' }, build: buildMonth });
-  await expect(page.locator('.streak .figure')).toHaveText('12');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('12');
+  await page.click('.streak-chip');
   await page.click('[data-action="streak:choose-days"]');
   await page.fill('#reminder-time', '07:30');
   await page.locator('[data-form=reminders] .button--primary').click();
-  await expect(page.locator('.streak')).toContainText('07:30');
-  await expect(page.locator('.streak .figure')).toHaveText('12');
+  await expect(page.locator('#toast')).toContainText('Saved');
+  await goTo(page, 'today');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('12');
 });
 
 test('a ticked set is only undone on purpose', async ({ page }) => {
@@ -204,6 +212,7 @@ test('a new best is called out as it happens', async ({ page }) => {
 
 test('daily habits share one log and fill their plates', async ({ page }) => {
   await openWithLog(page, { profile: { ...profile, name: 'Mia' }, build: buildMonth });
+  await goTo(page, 'log');
   await page.click('#habit-veg');
   for (let i = 0; i < 5; i++) await page.click('#habit-veg-1');
   await expect(page.locator('#habit-veg')).toHaveClass(/is-done/);
@@ -225,7 +234,7 @@ test('never suggests hard effort to somebody on a gentle plan', async ({ page })
     await page.clock.setFixedTime(new Date(2027, 0, day, 12));
     await goTo(page, 'plan');
     await expect(page.locator('.plan-slot').first()).toBeVisible();
-    await goTo(page, 'today');
+    await goTo(page, 'log');
     const move = page.locator('#habit-move');
     if ((await move.getAttribute('aria-pressed')) === 'false') await move.click();
     await expect(page.locator('#habit-panel')).not.toContainText(/hard|parkrun|5K|five-a-side/i);

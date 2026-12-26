@@ -37,7 +37,7 @@ onChanges({
     const before = getProfile();
     const undo = setTraining(value);
     // Setup never asked them about equipment or experience.
-    if (!doesLift(before)) {
+    if (doesLift(getProfile()) && !doesLift(before)) {
       navigate('setup');
       return showToast('Now check your days and equipment for lifting.');
     }

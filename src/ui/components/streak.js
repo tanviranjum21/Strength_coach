@@ -1,7 +1,7 @@
 import { WEEKDAYS, WEEKDAYS_FROM_MONDAY } from '../../content/options.js';
-import { addDays, mondayOf, weekdayOf } from '../../domain/dates.js';
-import { getWorkoutStreak } from '../../domain/streak.js';
-import { getTrainedDays } from '../../domain/training.js';
+import { addDays, mondayOf } from '../../domain/dates.js';
+import { getKeptDays, getStreak } from '../../domain/streak.js';
+import { getWeekGoal } from '../../domain/training.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
 import { onActions } from '../events.js';
@@ -9,7 +9,7 @@ import { html } from '../html.js';
 import { navigate } from '../router.js';
 import { icon } from './icons.js';
 
-const flame = (isLit) => html`
+export const flame = (isLit) => html`
   <svg class="flame ${isLit ? 'flame--lit' : ''}" viewBox="0 0 44 54" aria-hidden="true">
     <path
       class="flame__outer"
@@ -19,73 +19,60 @@ const flame = (isLit) => html`
   </svg>
 `;
 
-/** @returns {'trained'|'missed'|'planned'|'rest day'} */
-function getDayStatus(day, { trained, isPlanned }) {
-  if (trained.has(day)) return 'trained';
-  if (!isPlanned(day)) return 'rest day';
-  const yesterday = addDays(today(), -1);
-  const isTooLate = day < yesterday || (day === yesterday && trained.has(today()));
-  if (!isTooLate) return 'planned';
-  return trained.has(addDays(day, 1)) ? 'rest day' : 'missed';
+/** Missing one day is fine, so a single gap reads as rest. */
+function getDayStatus(day, kept) {
+  if (kept.has(day)) return 'kept';
+  if (day >= today()) return 'ahead';
+  return 'off';
 }
 
-function findNextPlannedDay(reminder, trainedToday) {
-  let day = trainedToday ? addDays(today(), 1) : today();
-  while (!reminder.days.includes(weekdayOf(day))) day = addDays(day, 1);
-  return day;
-}
-
-function describeStreak(reminder, count, { trained, isPlanned }) {
-  if (!reminder?.days?.length) return 'Pick your training days to build a streak.';
-  const trainedToday = trained.has(today());
-  const yesterday = addDays(today(), -1);
-  if (isPlanned(yesterday) && !trained.has(yesterday) && !trainedToday && count) {
-    return 'You missed yesterday. Train today to keep your streak.';
-  }
-  const next = `Next is ${WEEKDAYS[weekdayOf(findNextPlannedDay(reminder, trainedToday))]} at ${reminder.time}.`;
-  if (trainedToday) return `Done today. ${next}`;
-  return isPlanned(today()) ? `Planned for today at ${reminder.time}.` : `Rest day. ${next}`;
+function describeStreak(count, kept) {
+  if (!count) return 'One small step today starts it.';
+  if (kept.has(today())) return 'Today is in. Miss a day and you are fine. Two in a row and it starts again.';
+  return kept.has(addDays(today(), -1))
+    ? 'Miss a day and you are fine. Two in a row and it starts again.'
+    : 'You missed yesterday, and that is fine. One small step today keeps it.';
 }
 
 export function streakPanel() {
-  const { rem: reminder } = getProfile();
-  const trained = getTrainedDays(state);
-  const count = getWorkoutStreak(trained, reminder);
-  const hasDays = Boolean(reminder?.days?.length);
-  const isPlanned = (day) => hasDays && day >= reminder.since && reminder.days.includes(weekdayOf(day));
-  const context = { trained, isPlanned };
+  const profile = getProfile();
+  const { rem: reminder } = profile;
+  const kept = getKeptDays(state);
+  const count = getStreak(state, reminder, today());
   const monday = mondayOf(today());
+  const isTraining = getWeekGoal(profile).total > 0;
   return html`
     <section class="container section streak" aria-label="Your streak">
       <div class="streak__count">
         ${flame(count > 0)}
-        <p><span class="figure">${count}</span> <b>training streak</b></p>
+        <p><span class="figure">${count}</span> <b>${count === 1 ? 'day' : 'days'} in a row</b></p>
       </div>
       <div>
         <ol class="streak__week">
           ${WEEKDAYS_FROM_MONDAY.map((weekday, i) => {
             const day = addDays(monday, i);
-            const status = getDayStatus(day, context);
+            const status = getDayStatus(day, kept);
             return html`
               <li class="${day === today() ? 'is-today' : ''}">
                 ${WEEKDAYS[weekday].slice(0, 3)}
                 <span class="streak__day" data-status="${status}" role="img" aria-label="${status}">
-                  ${status === 'trained' && icon('check')}
+                  ${status === 'kept' && icon('check')}
                 </span>
               </li>
             `;
           })}
         </ol>
-        <div class="cluster">
-          <span>${describeStreak(reminder, count, context)}</span>
-          <button
+        <p>${describeStreak(count, kept)}</p>
+        ${
+          isTraining &&
+          html`<button
             type="button"
-            class="button ${hasDays ? 'button--link' : 'button--primary'}"
+            class="button ${reminder?.days?.length ? 'button--link' : ''}"
             data-action="streak:choose-days"
           >
-            ${hasDays ? 'Days and reminders' : 'Pick my days'}
-          </button>
-        </div>
+            ${reminder?.days?.length ? 'Days and reminders' : 'Pick my training days'}
+          </button>`
+        }
       </div>
     </section>
   `;

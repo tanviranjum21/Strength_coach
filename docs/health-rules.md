@@ -32,6 +32,19 @@ The code is in [`src/domain/health.js`](../src/domain/health.js) and
 [`src/domain/targets.js`](../src/domain/targets.js), and the tests in
 [`tests/unit/health.test.js`](../tests/unit/health.test.js).
 
+## Small steps and hard days
+
+These are design choices, not medical advice. They follow two findings: habits took [66 days on
+average](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), with wide differences between people, and
+missing one day made little difference.
+
+- **Water** is never suggested with a heart condition, because some people are told to drink less. **A walk** is not
+  suggested while somebody waits for a doctor.
+- **A rough day** asks for one gentle thing, and rest is one of the answers.
+- **Three rough days in seven** show where to find help, as the NHS lists it: 999, 111 and the mental health option,
+  Samaritans on 116 123 and SHOUT on 85258. The app does not diagnose and alerts nobody.
+- A low mood in setup shows the same help at once.
+
 ## The daily check-in
 
 Before each workout people say how today is. These are common coaching practice, not medical limits.

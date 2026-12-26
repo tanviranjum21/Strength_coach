@@ -15,11 +15,14 @@ const menuContent = () => {
       <p><b>${name || 'Your profile'}</b>${email && html`<br /><span class="small muted">${email}</span>`}</p>
     </div>
     <a href="#profile">Profile and next steps</a>
-    <a href="#reminders">Training days and reminders</a>
+    <a href="#journey">Your journey</a>
+    <a href="#log">Log and extras</a>
+    <a href="#reminders">Days and reminders</a>
     <a href="#yoga">Yoga</a>
     <a href="#kegels">Kegels (pelvic floor)</a>
     ${doesLift(getProfile()) && html`<a href="#exercises">All exercises</a>`}
     <a href="#health">Health readings</a>
+    <a href="#support">Talk to somebody</a>
     <a href="#report">Report for my GP</a>
     <a href="#setup">Change my setup</a>
     ${account && html`<a href="#account">${userId ? 'Account' : 'Sign in or create account'}</a>`}

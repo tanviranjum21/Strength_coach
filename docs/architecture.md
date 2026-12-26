@@ -65,7 +65,23 @@ file alone leaves old copies on people's phones.
    addresses that no longer exist, and the database deletes them.
 4. The service worker shows the notification.
 
-A person on hold for a doctor gets none, and after three quiet weeks they stop.
+`reminder_for()` writes the reminder before training. A person on hold for a doctor does not get it.
+`nudge_for()` writes the rest: one in the morning, one in the evening if nothing was kept and a streak would suffer, and
+one half an hour before a chosen bedtime. It gets quieter the longer somebody is away, and stops after three weeks. A
+nudge never mentions health, mood or a private reason for coming.
+
+## The day in small steps
+
+`domain/steps.js` turns the profile into a short list for today: the habits somebody chose, training when it is due, and
+Kegels for those who do them. `ui/views/today.js` shows one step at a time. Everything else that can be logged is in
+`ui/views/log.js`.
+
+- `profile.why`, `age`, `life` and `feel` come from setup and decide only what is suggested first. `profile.habits`,
+  `bedAt` and `upAt` are what somebody agreed to.
+- `days/<date>.kept` holds the answer for each step: `true` for kept, `false` for not today.
+- `days/<date>.mood` is saved only with `profile.selfAgreed`. Otherwise it lives in a draft until the day is over.
+- A day with one step kept counts. The streak forgives one missed day, and two in a row start it again. The number of
+  days shown up never goes down, and the journey is measured with it.
 
 ## During a workout
 
@@ -77,10 +93,10 @@ without a touch.
 
 `domain/practice.js` picks a programme and builds the session from the answers in `profile.care`. `ui/views/practice.js`
 plays it, one step at a time. A session lives in memory only: leaving it stops it, a hidden page pauses it, and it is
-saved once at least half was done. Yoga counts towards the training streak and Kegels
+saved once at least half was done. Yoga counts as a training day and Kegels
 do not, a rule the database repeats.
 
-`profile.train` is `lift`, `mix` or `yoga`, and `profile.yogaDays` how often yoga is planned. `src/domain/training.js`
+`profile.train` is `lift`, `mix`, `yoga` or `none` (small habits only), and `profile.yogaDays` how often yoga is planned. `src/domain/training.js`
 turns them into the tabs that show, the week's goal and what is up today. In a mix, yoga goes on the day after lifting.
 Profiles from before the choice have no `train`: they keep every tab and are asked once on Today. Kegels stay out of
 sight until somebody gives a reason, saved as `profile.care.kegels`.
@@ -118,7 +134,7 @@ equipment fit. Never change an existing `id`.
 `ui/components/icons.js`, and its rules to `domain/health.js` and `domain/targets.js`. Record the source in
 [health-rules.md](health-rules.md) and add tests.
 
-**Change the streak rule or a workout name.** Both are repeated in `supabase/reminders.sql`, because the database
+**Change the streak rule, a habit's safety limit or a workout name.** They are repeated in `supabase/reminders.sql`, because the database
 writes the reminders. Change them together.
 
 ## Tests

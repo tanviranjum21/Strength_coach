@@ -1,10 +1,10 @@
+import { WHYS } from '../../content/start.js';
 import { EQUIPMENT_SUMMARY, GOALS, LEVELS } from '../../content/options.js';
 import { convertWeight } from '../../domain/loads.js';
 import { getTopGains } from '../../domain/progression.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
-import { getWeeksInARow, getWorkoutStreak } from '../../domain/streak.js';
 import { TRAINING_TEXT, describeWeek } from '../../content/training.js';
-import { doesLift, getTrainedDays, getYogaDates, wantsKegels } from '../../domain/training.js';
+import { doesLift, getYogaDates, wantsKegels } from '../../domain/training.js';
 import { account } from '../../services/account.js';
 import { getNextSteps } from '../../services/coach-notes.js';
 import {
@@ -15,6 +15,7 @@ import {
   getWeightsOldestFirst,
 } from '../../services/selectors.js';
 import { state, userId } from '../../services/store.js';
+import { getCurrentStreak, getDaysShownUp } from '../../services/steps.js';
 import { getWeekLog } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { fold } from '../components/fold.js';
@@ -24,18 +25,14 @@ import { nameForm } from '../components/name-form.js';
 import { figures } from '../components/plan-summary.js';
 import { formatBodyWeight, formatDay, formatNumber, pluralize } from '../../content/format.js';
 import { html } from '../html.js';
+import { journeyLine } from './today.js';
 
-const MILESTONES = [1, 5, 10, 25, 50, 100, 200, 365, 500, 1000];
-
-function getHeadline(profile) {
-  const { goal, dates } = getWeekLog();
-  const trained = getTrainedDays(state);
-  if (!trained.size)
-    return `Your first ${doesLift(profile) ? 'workout' : 'session'} is the hardest one to start. Everything after builds on it.`;
-  if (dates.length >= goal.total) return 'You hit your plan this week. Well done.';
-  const weeks = getWeeksInARow(trained);
-  if (weeks > 1) return `You have trained ${weeks} weeks in a row. Keep it going.`;
-  return `${pluralize(trained.size, 'training day')} since ${formatDay([...trained].sort()[0])}.`;
+function getHeadline() {
+  const total = getDaysShownUp().size;
+  const { why } = getProfile();
+  if (!total) return 'Your first small step is waiting on Today.';
+  const shown = `${pluralize(total, 'day')} you showed up`;
+  return WHYS[why] ? `${shown}, for ${WHYS[why].goal}.` : `${shown}.`;
 }
 
 const nextSteps = () => html`
@@ -72,25 +69,20 @@ const nextSteps = () => html`
 
 function totals(sessions, profile) {
   const { goal, dates } = getWeekLog();
-  const kind = doesLift(profile) ? 'workout' : 'yoga session';
-  const count = doesLift(profile) ? sessions.length : getYogaDates(state.practice).length;
-  const next = MILESTONES.find((milestone) => milestone > count) || count + 100;
+  const yogaDays = getYogaDates(state.practice).length;
   return html`
     <section class="container section">
       <h2>Your progress so far</h2>
-      ${figures([
-        [count, `${kind}${count === 1 ? '' : 's'}`],
-        [`${dates.length} of ${goal.total}`, 'done this week'],
-        [getWorkoutStreak(getTrainedDays(state), profile.rem), 'training streak'],
-        [getCardioMinutesThisWeek(), 'cardio minutes this week'],
-      ])}
-      <div class="milestone">
-        <div class="cluster cluster--apart">
-          <b>Next milestone: ${pluralize(next, kind)}</b>
-          <span class="muted">${next - count} to go</span>
-        </div>
-        ${progressBar(count / next)}
-      </div>
+      ${figures(
+        [
+          [getCurrentStreak(), 'days in a row'],
+          goal.total > 0 && [`${dates.length} of ${goal.total}`, 'training sessions this week'],
+          doesLift(profile) && [sessions.length, `workout${sessions.length === 1 ? '' : 's'}`],
+          !doesLift(profile) && yogaDays > 0 && [yogaDays, 'days with yoga'],
+          [getCardioMinutesThisWeek(), 'cardio minutes this week'],
+        ].filter(Boolean),
+      )}
+      ${journeyLine()}
     </section>
   `;
 }
@@ -134,7 +126,8 @@ function weightSummary() {
   const unit = getBodyUnit();
   const weights = getWeightsOldestFirst();
   const title = 'Body weight';
-  if (!weights.length) return fold({ id: 'body', title, note: 'Not logged yet', body: 'Log it on Today.' });
+  if (!weights.length)
+    return fold({ id: 'body', title, note: 'Not logged yet', body: html`<a href="#log">Log it</a>` });
   const [first] = weights;
   const last = weights.at(-1);
   const changeUnit = unit === 'st' ? 'lb' : unit;
@@ -195,7 +188,7 @@ export const profileView = {
           <span class="avatar avatar--large" aria-hidden="true">${(name || 'Y')[0].toUpperCase()}</span>
           <div>
             <h1>${name || 'Your profile'}</h1>
-            <p class="lead">${getHeadline(profile)}</p>
+            <p class="lead">${getHeadline()}</p>
           </div>
         </div>
       </section>

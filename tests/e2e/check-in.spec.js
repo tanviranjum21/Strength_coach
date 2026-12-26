@@ -1,6 +1,14 @@
-import { choose, completeSetup, expect, expectNoSidewaysScroll, getSaved, goTo, test } from './helpers.js';
+import {
+  choose,
+  completeSetup,
+  expect,
+  expectNoSidewaysScroll,
+  getSaved,
+  goTo,
+  openCheckIn,
+  test,
+} from './helpers.js';
 
-const openCheckIn = (page) => page.click('[data-action="workout:start"]');
 const getSession = async (page) => Object.values((await getSaved(page)).sessions)[0];
 
 test('a usual day is one extra tap and the planned workout', async ({ page }) => {
@@ -46,7 +54,6 @@ test('fits the workout to the day and keeps the plan', async ({ page }) => {
   await page.locator('#exercise-0 [data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
   await expect(page.locator('#main')).toContainText('You were tired and trained anyway.');
-  await page.click('[data-action="go:today"]');
   await openCheckIn(page);
   await expect(page.locator('.hero')).toContainText('Last time you had sore knees.');
   await expect(page.locator('#sore-knee')).not.toBeChecked();
@@ -75,7 +82,6 @@ test('offers to protect a joint that keeps getting sore', async ({ page }) => {
   // Clears the message about the added exercise, which would cover the buttons for a while.
   await page.reload();
   for (let i = 0; i < 2; i++) {
-    await goTo(page, 'today');
     await openCheckIn(page);
     await choose(page, 'sore', 'back');
     await expect(page.locator('[data-action="check-in:protect"]')).toHaveCount(0);
@@ -84,7 +90,6 @@ test('offers to protect a joint that keeps getting sore', async ({ page }) => {
     await page.locator('[data-action="workout:tick"]').first().click();
     await page.click('[data-action="workout:finish"]');
   }
-  await goTo(page, 'today');
   await openCheckIn(page);
   await choose(page, 'sore', 'back');
   await page.click('[data-action="check-in:protect"]');

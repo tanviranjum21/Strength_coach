@@ -6,13 +6,15 @@ export const TRAINING_TEXT = {
   lift: { name: 'Strength', detail: 'Lifting and cardio' },
   mix: { name: 'A mix of everything', detail: 'Lifting and cardio, with yoga on the days between' },
   yoga: { name: 'Only yoga', detail: 'No lifting, just yoga that suits you' },
+  none: { name: 'Just small habits for now', detail: 'No workouts. Add them whenever you like' },
 };
 
 const times = (count) => ({ 1: 'once', 2: 'twice', 7: 'every day' })[count] ?? `${count} times`;
 
 /** Such as "Lifting 3 times and yoga twice a week". */
 export function describeWeek(profile) {
-  const { lifts, yoga } = getWeekGoal(profile);
+  const { lifts, yoga, total } = getWeekGoal(profile);
+  if (!total) return 'Small daily habits';
   const parts = [
     doesLift(profile) && `Lifting ${times(lifts)}`,
     doesYoga(profile) && yoga > 0 && `${doesLift(profile) ? 'yoga' : 'Yoga'} ${times(yoga)}`,

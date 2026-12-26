@@ -6,7 +6,7 @@ import { getHoldReason, hasCondition, needsGentlePlan } from '../domain/health.j
 import { getBestScore, getHistory, getNextTarget } from '../domain/progression.js';
 import { buildWeek, getFinishedSessions, getNextWorkoutIndex, isLighterWeek } from '../domain/schedule.js';
 import { isPelvic } from '../domain/practice.js';
-import { doesLift, getYogaDates } from '../domain/training.js';
+import { doesLift, getWeekGoal, getYogaDates } from '../domain/training.js';
 import { getCardioGoal } from '../domain/targets.js';
 import { formatNumber, pluralize } from '../content/format.js';
 import { READING_TYPES } from '../content/readings.js';
@@ -45,6 +45,7 @@ const wasMostlyHard = (session) =>
 
 function getYogaNote() {
   const { goal, yoga } = getWeekLog();
+  if (!goal.total) return 'Keep it small. The same step at the same time of day is what turns into a habit.';
   const all = getYogaDates(state.practice);
   if (!all.length) {
     return 'Start with the easier version of each pose. A stretch should feel firm, never sharp, and you should always be able to breathe slowly.';
@@ -105,6 +106,14 @@ function getWorkoutStep(profile, nextWorkout) {
   }
   const active = getActiveSession();
   const { kind, isDone } = getTodays();
+  if (kind === 'none' && !active) {
+    return {
+      title: 'Take today’s next small step',
+      detail: 'One is enough.',
+      action: 'go:today',
+      label: 'Open',
+    };
+  }
   if (kind === 'yoga' && !active) {
     return isDone
       ? { title: 'Rest until your next session', detail: 'Yoga is done for today.' }
@@ -200,10 +209,10 @@ export function getNextSteps() {
       label: 'Sign in',
     });
   }
-  if (!profile.rem?.days?.length) {
+  if (getWeekGoal(profile).total && !profile.rem?.days?.length) {
     steps.push({
       title: 'Pick your training days',
-      detail: 'Your streak follows the days you choose.',
+      detail: 'The other days ask only for something small.',
       action: 'streak:choose-days',
       label: 'Choose',
     });

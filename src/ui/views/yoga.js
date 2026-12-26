@@ -28,10 +28,18 @@ import { onActions } from '../events.js';
 import { html } from '../html.js';
 import { render, renderInPlace } from '../router.js';
 
+const LIGHT_PROGRAMME = 'sleep';
+
 /** Picked in place of today's suggestion. */
 let chosenProgramme = null;
 
 const getMinutes = () => getDraft('yoga-minutes') ?? 10;
+
+/** Five slow minutes, for a tired or rough day. */
+export function chooseLightYoga() {
+  chosenProgramme = LIGHT_PROGRAMME;
+  setDraft('yoga-minutes', 5);
+}
 
 export function getChosenFlow() {
   const profile = getProfile();

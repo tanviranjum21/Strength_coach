@@ -3,8 +3,8 @@
 ## The idea
 
 A lifter knows a week is going well when plates go on the bar. So the app has one signature image, a barbell that
-gains a plate for each workout done, and everything around it stays quiet. It appears on the landing page, during
-setup, on Today, in and after each workout, and always counts something real.
+gains a plate for each step done, and everything around it stays quiet. It appears on the landing page, on Today, in
+and after each workout, and always counts something real.
 
 The same plates carry the daily habits and the milestones. Five habits fill five plates in competition colours, and
 each milestone passed is a plate to keep. Milestones are counted from the log, so they are never taken back by a rest.
@@ -47,8 +47,10 @@ or more.
 
 ## Keeping screens short
 
-- One job for each screen, and the next thing to do at the top.
+- One job for each screen, and the next thing to do at the top. On Today that is a single white card (`next-step`) on the
+  red, with one question or one step in it.
+- An easier way out is always beside the main button, such as "Something lighter", and it counts too.
 - Everything else is a closed row (`fold`) with a note that answers the question without opening it: "30 of 75 min this
   week". Rows stay as the reader left them.
 - Screens with several subjects use tabs (`segmented` with `isTabs`), never one long page.
-- One request at a time on Today: notifications, then the phone app, then a name.
+- One request at a time on Today, and only after a step was done: notifications, one more habit, the phone app, a name.

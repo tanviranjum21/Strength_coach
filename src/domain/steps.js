@@ -1,0 +1,141 @@
+/**
+ * The day as a few small steps. What somebody came for decides what is suggested, and how they feel today
+ * decides what is asked. Keys are stored in `profile` and `days/<date>`, so never rename them.
+ */
+import { addDays, daysBetween, weekdayOf } from './dates.js';
+import { getHoldReason, hasCondition } from './health.js';
+
+/** In the order they come up in a day. `bed` and `up` ask about the night before. */
+export const HABIT_KEYS = ['bed', 'up', 'water', 'breathe', 'walk', 'protein', 'veg'];
+export const MOST_AT_START = 3;
+const MOST_HABITS = 5;
+const ASKED_NEXT_MORNING = ['bed', 'up'];
+/** Days to show up before one more habit is offered: two habits need 7, three need 21, four need 45. */
+const DAYS_BEFORE_NEXT = { 1: 3, 2: 7, 3: 21, 4: 45 };
+const DAYS_BETWEEN_OFFERS = 7;
+const DEFAULT_HABITS = ['water', 'walk'];
+export const DEFAULT_TIMES = { bedAt: '22:30', upAt: '07:00' };
+
+/** What each reason for coming suggests. Everybody can change all of it. */
+const SUGGESTIONS = {
+  healthy: { train: 'mix', focus: 'health', days: 2, habits: ['water', 'walk', 'bed', 'veg', 'up'] },
+  strong: { train: 'lift', focus: 'both', days: 3, habits: ['water', 'protein', 'bed', 'walk', 'up'] },
+  weight: { train: 'mix', focus: 'fat', days: 2, habits: ['walk', 'water', 'veg', 'bed', 'protein'] },
+  calm: { train: 'yoga', focus: 'health', days: 2, habits: ['breathe', 'bed', 'walk', 'water', 'up'] },
+  flexible: { train: 'yoga', focus: 'health', days: 2, habits: ['walk', 'water', 'breathe', 'bed', 'veg'] },
+  private: { train: 'none', focus: 'health', days: 2, habits: ['walk', 'water', 'bed', 'breathe', 'veg'] },
+};
+export const WHY_KEYS = Object.keys(SUGGESTIONS);
+
+/** Some people with heart trouble are told to drink less, and nobody on hold should be told to exert themselves. */
+export function isHabitSafe(key, profile) {
+  if (key === 'water') return !hasCondition(profile, 'heart');
+  if (key === 'walk') return !getHoldReason(profile);
+  return true;
+}
+
+/** The habits that suit this person, best first. */
+export function rankHabits(profile) {
+  const { why = 'healthy', life, feel } = profile;
+  const first = [
+    life === 'desk' && 'walk',
+    feel === 'low' && 'breathe',
+    feel === 'tired' && life !== 'shifts' && 'bed',
+  ].filter(Boolean);
+  const usual = (SUGGESTIONS[why] ?? SUGGESTIONS.healthy).habits;
+  const ranked = [...new Set([...first, ...usual, ...HABIT_KEYS])];
+  // The same bedtime every day makes little sense on shifts.
+  const last = life === 'shifts' ? ranked.filter((key) => ASKED_NEXT_MORNING.includes(key)) : [];
+  return [...ranked.filter((key) => !last.includes(key)), ...last].filter((key) => isHabitSafe(key, profile));
+}
+
+export const suggestHabits = (answers) => rankHabits(answers).slice(0, 2);
+
+/** What setup fills in, small enough to say yes to. */
+export function suggestStart(answers) {
+  const { train, focus, days } = SUGGESTIONS[answers.why] ?? SUGGESTIONS.healthy;
+  const needsLess =
+    ['family', 'back'].includes(answers.life) || answers.feel === 'low' || answers.age === 'a60';
+  return {
+    train,
+    focus,
+    days: needsLess ? 2 : days,
+    habits: suggestHabits(answers),
+  };
+}
+
+export const getHabitKeys = (profile) =>
+  HABIT_KEYS.filter((key) => (profile.habits ?? DEFAULT_HABITS).includes(key) && isHabitSafe(key, profile));
+
+const getStatus = (answer) => (answer === undefined ? 'open' : answer ? 'done' : 'skipped');
+
+/** A day chosen for training, one missed yesterday, or any day before days were chosen. */
+export function isTrainingDay(profile, trained, today) {
+  const { days, since } = profile.rem ?? {};
+  if (!days?.length) return true;
+  const yesterday = addDays(today, -1);
+  const missedYesterday =
+    days.includes(weekdayOf(yesterday)) && yesterday >= since && !trained.has(yesterday);
+  return days.includes(weekdayOf(today)) || missedYesterday;
+}
+
+/**
+ * @typedef {{ key: string, status: 'open'|'done'|'skipped' }} DayStep
+ * @param {object} options
+ * @param {{ mood?: string, kept?: Record<string, boolean> }} options.day
+ * @param {'todo'|'done'|null} options.training Null on a rest day or on hold.
+ * @param {{ done: number, rounds: number }|null} options.kegels
+ * @returns {DayStep[]}
+ */
+export function getDaySteps({ profile, day = {}, training = null, kegels = null, today }) {
+  const { kept = {}, mood } = day;
+  // One gentle thing is the whole of a rough day.
+  if (mood === 'rough')
+    return [{ key: 'gentle', status: training === 'done' ? 'done' : getStatus(kept.gentle) }];
+
+  const isFirstDay = profile.habitsFrom === today;
+  let habits = getHabitKeys(profile).filter(
+    (key) =>
+      !(isFirstDay && ASKED_NEXT_MORNING.includes(key)) &&
+      !(profile.newHabit?.key === key && profile.newHabit.from > today),
+  );
+  if (!training && !kegels && !habits.length) habits = ['breathe'];
+
+  const steps = habits.map((key) => ({ key, status: getStatus(kept[key]) }));
+  if (training) {
+    const status = training === 'done' || kept.gentle ? 'done' : getStatus(kept.train);
+    const lastSmall = steps.findLastIndex(({ key }) => ['bed', 'up', 'water', 'breathe'].includes(key));
+    steps.splice(lastSmall + 1, 0, { key: 'train', status });
+  }
+  if (kegels) {
+    const status = kegels.done >= kegels.rounds ? 'done' : kept.kegels === false ? 'skipped' : 'open';
+    steps.push({ key: 'kegels', status });
+  }
+  return steps;
+}
+
+/** One more habit, once the ones they have are holding. */
+export function getNextHabits(profile, totalDays, today) {
+  const habits = getHabitKeys(profile);
+  if (habits.length >= MOST_HABITS || totalDays < DAYS_BEFORE_NEXT[Math.max(1, habits.length)]) return [];
+  if (profile.habitsAsked && daysBetween(profile.habitsAsked, today) < DAYS_BETWEEN_OFFERS) return [];
+  return rankHabits(profile)
+    .filter((key) => !habits.includes(key))
+    .slice(0, 3);
+}
+
+/** Days since they began, counted in days they showed up. A break never takes one back. */
+export const JOURNEY_DAYS = [1, 3, 7, 14, 21, 30, 45, 66, 100, 150, 200, 365];
+
+export function getJourney(totalDays) {
+  const next = JOURNEY_DAYS.find((days) => days > totalDays) ?? null;
+  const previous = JOURNEY_DAYS.findLast((days) => days <= totalDays) ?? 0;
+  return { next, previous, share: next ? (totalDays - previous) / (next - previous) : 1 };
+}
+
+const MANY_ROUGH_DAYS = 3;
+/** Three rough days in a week is a reason to talk to somebody. */
+export const isHavingAHardTime = (days, today) =>
+  Object.values(days).filter(
+    ({ date, mood }) => mood === 'rough' && date > addDays(today, -7) && date <= today,
+  ).length >= MANY_ROUGH_DAYS;

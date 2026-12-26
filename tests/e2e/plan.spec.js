@@ -75,6 +75,9 @@ test('a gentle plan keeps its limits', async ({ page }) => {
 
 test('a demo plays, pauses and can be dragged', async ({ page }) => {
   await page.goto('/');
+  await completeSetup(page);
+  await goTo(page, 'exercises');
+  await page.locator('.library__item').first().click();
   const demo = page.locator('.demo').first();
   await demo.scrollIntoViewIfNeeded();
   await expect(demo).toHaveAttribute('data-playing', '');

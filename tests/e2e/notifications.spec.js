@@ -1,5 +1,5 @@
 import { FakeSupabase } from './fake-supabase.js';
-import { completeSetup, expect, expectNoSidewaysScroll, goTo, test } from './helpers.js';
+import { completeSetup, expect, expectNoSidewaysScroll, goTo, openToday, test } from './helpers.js';
 
 /** The browser's side of notifications, which a test browser does not have. */
 async function pretendPush(page, { answer = 'granted' } = {}) {
@@ -123,24 +123,23 @@ test('Today offers notifications in one tap, and sends a test at once', async ({
   const supabase = new FakeSupabase({ pushKey: 'AAAA' });
   await pretendPush(page);
   await openSignedIn(page, supabase);
-  await goTo(page, 'today');
-  await page.click('#push-card a');
-  await page.click('[data-form=reminders] .button--primary');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hey Mia');
+  await openToday(page);
+  await expect(page.locator('#push-card')).toHaveCount(0);
+  await page.click('[data-action="step:keep"]');
   await page.click('[data-action="push-card:on"]');
   await expect(page.locator('#toast')).toContainText('A test is on its way');
   await expect(page.locator('#push-card')).toHaveCount(0);
   await expect.poll(() => devicesOf(supabase).length).toBe(1);
   await expect.poll(() => remOf(supabase)?.push).toBe(true);
   expect(remOf(supabase).pushStreak).toBe(true);
-  expect(remOf(supabase).days.length).toBeGreaterThan(0);
 });
 
 test('Today says so when the phone refuses, and Not now hides the offer', async ({ page }) => {
   const supabase = new FakeSupabase({ pushKey: 'AAAA' });
   await pretendPush(page, { answer: 'denied' });
   await openSignedIn(page, supabase);
-  await page.click('[data-form=reminders] .button--primary');
+  await openToday(page);
+  await page.click('[data-action="step:keep"]');
   await page.click('[data-action="push-card:on"]');
   await expect(page.locator('#toast')).toContainText('did not allow');
   expect(remOf(supabase)?.push).toBeFalsy();

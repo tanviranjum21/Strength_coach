@@ -11,11 +11,14 @@ import { startRestClock } from './ui/rest-timer.js';
 import { getCurrentView, registerViews, render } from './ui/router.js';
 import { showToast } from './ui/toast.js';
 import { accountView } from './ui/views/account.js';
+import { breatheView } from './ui/views/breathe.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
 import { healthView } from './ui/views/health.js';
 import { installView } from './ui/views/install.js';
+import { journeyView } from './ui/views/journey.js';
 import { kegelsView } from './ui/views/kegels.js';
+import { logView } from './ui/views/log.js';
 import { planView } from './ui/views/plan.js';
 import { isPlaying, isPractising, practiceView, stopPractice } from './ui/views/practice.js';
 import { profileView } from './ui/views/profile.js';
@@ -23,7 +26,8 @@ import { progressView } from './ui/views/progress.js';
 import { readyView } from './ui/views/ready.js';
 import { remindersView } from './ui/views/reminders.js';
 import { reportView } from './ui/views/report.js';
-import { setupView } from './ui/views/setup.js';
+import { setupView, startView } from './ui/views/setup.js';
+import { supportView } from './ui/views/support.js';
 import { todayView } from './ui/views/today.js';
 import { welcomeView } from './ui/views/welcome.js';
 import { yogaView } from './ui/views/yoga.js';
@@ -34,8 +38,13 @@ registerViews(
   {
     welcome: welcomeView,
     setup: setupView,
+    start: startView,
     ready: readyView,
     today: todayView,
+    log: logView,
+    journey: journeyView,
+    breathe: breatheView,
+    support: supportView,
     'check-in': checkInView,
     workout: workoutView,
     summary: summaryView,
@@ -76,7 +85,12 @@ function showUpdate() {
 function isMidTask() {
   const focused = document.activeElement;
   const isTyping = /^(INPUT|TEXTAREA|SELECT)$/.test(focused?.tagName) && $('#main').contains(focused);
-  return isPlaying() || isTyping || (getCurrentView() === 'workout' && Boolean($('.exercise-card')));
+  return (
+    isPlaying() ||
+    isTyping ||
+    Boolean($('#breath')) ||
+    (getCurrentView() === 'workout' && Boolean($('.exercise-card')))
+  );
 }
 
 onActions({ skip: () => $('#main').focus(), 'app:update': updateNow });

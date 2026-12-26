@@ -15,15 +15,19 @@ Most workout apps are a notebook: you write down what you did. Strength Coach wo
 tells you the exact weight and reps for every set, explains the reason in one line, and adjusts after each
 workout. It also asks about your health first, and changes the plan if it needs to.
 
-|                                                                     Say how today is                                                                     |                                                                              Know what is next                                                                               |                                                                  Tick sets as you go                                                                  |                                                           Watch yourself get stronger                                                           |                                                              See your health beside it                                                               |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/images/check-in.png" width="170" alt="Check-in screen: how long have you got, what can you train with, anything sore, how do you feel" /> | <img src="docs/images/today.png" width="170" alt="Today screen: a barbell with one plate for each workout done this week, a Start workout button and a 12 workout streak" /> | <img src="docs/images/workout.png" width="170" alt="Workout screen: barbell back squat with two of three sets done and a rest timer counting down" /> | <img src="docs/images/progress.png" width="170" alt="Progress screen: you have lifted about 2 empty Concordes, and the plates earned so far" /> | <img src="docs/images/readings.png" width="170" alt="Health readings screen: blood pressure falling over five weeks with a mark for each workout" /> |
+|                                                                     Say how today is                                                                     |                                                                     Know what is next                                                                      |                                                                  Tick sets as you go                                                                  |                                                           Watch yourself get stronger                                                           |                                                              See your health beside it                                                               |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/check-in.png" width="170" alt="Check-in screen: how long have you got, what can you train with, anything sore, how do you feel" /> | <img src="docs/images/today.png" width="170" alt="Today screen: one small step, a ten minute walk, with three of four plates loaded and a 9 day streak" /> | <img src="docs/images/workout.png" width="170" alt="Workout screen: barbell back squat with two of three sets done and a rest timer counting down" /> | <img src="docs/images/progress.png" width="170" alt="Progress screen: you have lifted about 2 empty Concordes, and the plates earned so far" /> | <img src="docs/images/readings.png" width="170" alt="Health readings screen: blood pressure falling over five weeks with a mark for each workout" /> |
 
 <sub>Screens show sample data.</sub>
 
 ## What it does
 
-- **Asks how you are today.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
+- **Starts with why you came.** Strength, weight, calm, stiffness, a private problem or just a healthier life: your answer,
+  your age and how life is now decide what it suggests.
+- **Builds a habit, one small step at a time.** Today shows a single thing to do: a glass of water, a walk, bed on time, or
+  your workout. On a rough day it asks for one gentle thing, and rest counts.
+- **Fits the workout to the day.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
   around it, and every change comes with its reason. [How it adapts](#how-it-adapts-to-your-day)
 - **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.
 - **Works in a basement gym.** Install it on your phone. It opens, plans and logs without signal, and syncs later.
@@ -33,7 +37,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
   each change the plan. If something needs a GP first, the workouts wait.
-- **Train your way.** Choose strength, only yoga, or a mix with yoga on the days between lifting. You see only what you chose.
+- **Train your way.** Choose strength, only yoga, a mix of both, or no workouts at all. You see only what you chose.
 - **Yoga made for you.** Different programmes for men and women, shaped by what you trained, what hurts, and
   pregnancy, menopause or prostate surgery. A guided player shows each pose.
 - **Kegels for men and women who need them.** Seventeen pelvic floor exercises, a guided ten-minute routine and six milestones, each with a moving picture, how to do it and what to avoid. A few questions about age, erections or leaks choose the round, and show what to expect week by week.
@@ -41,8 +45,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
   high or too low closes or eases the workout. [The limits and sources](docs/health-rules.md#health-readings)
 - **Makes a report for your GP.** One page with your training, weight and readings, ready to print or save as a
   PDF. It is made on your device and sent to nobody.
-- **Keeps you going** with a streak that respects rest days, five daily habits that fill like plates, and milestones
-  measured in Minis, black cabs and Concordes.
+- **Keeps you going** with nudges in the morning, before a streak ends and before bed, a streak that forgives a missed day,
+  and a path of milestones. Your lifting is measured in Minis, black cabs and Concordes.
 - **Follows UK guidance,** with stones and pounds, mmol/L, and NHS advice on who to call.
 - **Tracks what matters:** strength, body weight, protein, cardio and sets per muscle.
 - **Works without signal.** Entries are kept in your browser and sent to your account when you are back online.

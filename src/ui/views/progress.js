@@ -18,6 +18,7 @@ import { getLiftedKilos } from '../../domain/milestones.js';
 import { countYogaMinutes, isPelvic } from '../../domain/practice.js';
 import { doesLift, doesYoga, getWeekGoal, getYogaDates, wantsKegels } from '../../domain/training.js';
 import { getYogaMinutesThisWeek } from '../../services/practice.js';
+import { getDaysShownUp } from '../../services/steps.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
 import { figures } from '../components/plan-summary.js';
 import { milestoneList } from '../components/milestones.js';
@@ -80,6 +81,15 @@ const emptyState = (profile) => html`
         </button>
       </div>
       ${weekPicture()}
+    </div>
+  </section>
+`;
+
+const daysHero = (total = getDaysShownUp().size) => html`
+  <section class="hero">
+    <div class="container section">
+      <h1>You showed up ${pluralize(total, 'day')}</h1>
+      <p class="lead"><a class="hero__link" href="#journey">See your path</a></p>
     </div>
   </section>
 `;
@@ -379,7 +389,7 @@ export const progressView = {
     const ids = getTrainedExercises(sessions);
     selectedLift = chooseLift(ids, profile.unit);
     return html`
-      ${doesLift(profile) ? progressHero(sessions) : yogaProgressHero()}
+      ${doesLift(profile) ? progressHero(sessions) : doesYoga(profile) ? yogaProgressHero() : daysHero()}
       <div class="container tabs-row">
         ${segmented({
           id: 'progress-tab',

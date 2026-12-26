@@ -1,7 +1,7 @@
 /** Offers notifications on Today, because nobody looks for them in a menu. */
 import { PUSH_PROBLEMS } from '../../content/push.js';
 import { getPushState, sendTestPush, turnOnPush } from '../../services/push.js';
-import { getProfile } from '../../services/selectors.js';
+import { getProfile, today } from '../../services/selectors.js';
 import { readLocal, writeLocal } from '../../services/storage.js';
 import { save } from '../../services/store.js';
 import { onActions } from '../events.js';
@@ -9,7 +9,17 @@ import { html } from '../html.js';
 import { renderInPlace } from '../router.js';
 import { showToast } from '../toast.js';
 
+export const DEFAULT_TIME = '18:00';
 const HIDDEN = 'push-hidden';
+
+/** Nudges work before anybody has chosen training days. */
+const createReminder = (reminder) => ({
+  days: [],
+  time: DEFAULT_TIME,
+  since: today(),
+  ...reminder,
+  tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+});
 
 /** Sends a test as soon as notifications are on, so nobody has to wonder whether they work. */
 export async function confirmPush() {
@@ -17,30 +27,40 @@ export async function confirmPush() {
   showToast(
     test === 'sent'
       ? 'Notifications are on. A test is on its way to this phone.'
-      : 'Notifications are on. Send a test from Training days and reminders in the menu.',
+      : 'Notifications are on. Send a test from Days and reminders in the menu.',
   );
 }
 
+/** What has to happen before this device can get nudges. */
+const FIRST_NEEDED = {
+  'needs-account': [
+    '#account',
+    'Create a free account',
+    'It needs a free account, which also keeps your days safe.',
+  ],
+  'needs-app': ['#install', 'Get the phone app', 'On an iPhone it needs the app on your home screen.'],
+};
+
 export function pushCard() {
-  if (getPushState() !== 'off' || readLocal(HIDDEN)) return null;
-  const hasDays = Boolean(getProfile().rem?.days?.length);
+  const status = getPushState();
+  const needed = FIRST_NEEDED[status];
+  // Hidden for one situation, so it can come back once when things change.
+  if ((status !== 'off' && !needed) || readLocal(HIDDEN) === status) return null;
   return html`
     <section class="container section" id="push-card">
       <div class="panel">
-        <h2>Get a nudge before you train</h2>
+        <h2>Shall I nudge you?</h2>
         <p>
-          A notification 30 minutes before each workout, and a warning before a streak ends.
-          ${!hasDays && 'Pick your workout days first.'}
+          A start in the morning, a save before your streak ends, and one before you train or go to bed. I go
+          quiet if you do. ${needed?.[2] ?? 'You can change it under Days and reminders.'}
         </p>
         <div class="cluster">
           ${
-            hasDays
-              ? html`
-                  <button type="button" class="button button--primary" data-action="push-card:on">
-                    Turn on notifications
-                  </button>
-                `
-              : html`<a class="button button--primary" href="#reminders">Pick my days</a>`
+            needed
+              ? html`<a class="button button--primary" href="${needed[0]}">${needed[1]}</a>`
+              : html`<button type="button" class="button button--primary" data-action="push-card:on">
+                  Yes, nudge me
+                </button>`
           }
           <button type="button" class="button button--link" data-action="push-card:hide">Not now</button>
         </div>
@@ -59,13 +79,13 @@ onActions({
     const profile = getProfile();
     save('profile', {
       ...profile,
-      rem: { ...profile.rem, push: true, pushStreak: true, pushAt: Date.now() },
+      rem: { ...createReminder(profile.rem), push: true, pushStreak: true, pushAt: Date.now() },
     });
     renderInPlace();
     await confirmPush();
   },
   'push-card:hide'() {
-    writeLocal(HIDDEN, true);
+    writeLocal(HIDDEN, getPushState());
     renderInPlace();
   },
 });

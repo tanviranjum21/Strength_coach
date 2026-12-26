@@ -1,27 +1,38 @@
-import { choose, completeSetup, expect, expectNoSidewaysScroll, getSaved, goTo, test } from './helpers.js';
+import {
+  choose,
+  completeSetup,
+  expect,
+  expectNoSidewaysScroll,
+  getSaved,
+  goTo,
+  openRow,
+  startSetup,
+  startWorkout,
+  test,
+} from './helpers.js';
 
 const next = (page) => page.locator('[data-form=setup] .button--primary').click();
 const startButtons = (page) => page.locator('[data-action="workout:start"]');
 
-test('the landing page previews a week and carries the choices into setup', async ({ page }) => {
+test('the landing page asks one question and carries the answer into setup', async ({ page }) => {
   await page.goto('/');
-  await page.click('#days-5');
-  await expect(page.locator('.week-grid article')).toHaveCount(5);
-  await page.click('#focus-fat');
-  await page.fill('#demo-weight', '60');
-  await page.fill('#demo-reps', '12');
-  await expect(page.locator('#demo-target')).toContainText('62.5 kg');
-  await page.locator('#conditions [data-action="welcome:build"]').click();
-  await expect(page.locator('input#focus-fat')).toBeChecked();
-  await expect(page.locator('#health-none')).toBeChecked();
+  await page.click('#why-calm');
+  await expect(page.locator('#step-you')).toBeVisible();
+  await expect(page.locator('.setup-progress')).toContainText('Step 2 of');
+  await page.click('[data-action="setup:back"]');
+  await expect(page.locator('input#why-calm')).toBeChecked();
+  // A stiff person and a calm-seeker get other suggestions than somebody who wants to be strong.
+  await expect(page.locator('input#train-yoga')).toBeChecked();
+  await choose(page, 'why', 'strong');
+  await expect(page.locator('input#train-lift')).toBeChecked();
 });
 
 test('setup asks for an answer about health, and none and a condition exclude each other', async ({
   page,
 }) => {
   await page.goto('/');
-  await goTo(page, 'setup');
-  for (let i = 0; i < 3; i++) await next(page);
+  await startSetup(page);
+  await next(page);
   await expect(page.locator('#error-health')).toContainText('Choose any');
   await choose(page, 'health', 'none');
   await choose(page, 'health', 'bp');
@@ -36,9 +47,7 @@ test('setup asks for an answer about health, and none and a condition exclude ea
 
 test('answers survive a reload and going back', async ({ page }) => {
   await page.goto('/');
-  await goTo(page, 'setup');
-  await next(page);
-  await next(page);
+  await startSetup(page);
   await choose(page, 'health', 'heart');
   await page.check('#agree');
   await next(page);
@@ -62,8 +71,7 @@ test('workouts wait until each health concern is cleared', async ({ page }) => {
   await expect(page.getByText('Bring your blood pressure down first')).toBeVisible();
   await expect(startButtons(page)).toHaveCount(0);
   await page.click('[data-action="hold:clear"]');
-  await startButtons(page).click();
-  await page.click('[data-action="check-in:start"]');
+  await startWorkout(page);
   await expect(page.locator('main')).toContainText('never hold your breath');
   await expect(page.locator('#exercise-0')).toContainText('10 to 15');
   expect((await getSaved(page)).profile.hold).toBe(false);
@@ -95,7 +103,21 @@ for (const width of [360, 760, 1280]) {
     await completeSetup(page, { name: 'Mia', weight: '70', days: 5 });
     await expectNoSidewaysScroll(page);
     await startButtons(page).click();
-    for (const view of ['workout', 'today', 'progress', 'plan', 'profile', 'reminders', 'setup', 'account']) {
+    for (const view of [
+      'workout',
+      'today',
+      'log',
+      'journey',
+      'breathe',
+      'support',
+      'progress',
+      'plan',
+      'profile',
+      'reminders',
+      'setup',
+      'start',
+      'account',
+    ]) {
       await goTo(page, view);
       await expect(page.locator('h1').first()).toBeVisible();
       await expectNoSidewaysScroll(page);
@@ -105,23 +127,19 @@ for (const width of [360, 760, 1280]) {
 
 test('an impossible body weight is questioned, and stones are saved as pounds', async ({ page }) => {
   await page.goto('/');
+  await completeSetup(page);
   await goTo(page, 'setup');
-  const next = page.locator('[data-form=setup] .button--primary');
-  await next.click();
-  await next.click();
-  await choose(page, 'health', 'none');
-  await next.click();
-  await choose(page, 'sym', 'no');
-  for (let i = 0; i < 4; i++) await next.click();
-  await page.fill('#setup-weight', '70');
   await choose(page, 'body', 'st');
-  await expect(page.locator('#setup-weight')).toHaveValue('');
-  await page.fill('#setup-weight', '70');
-  await next.click();
-  await expect(page.locator('#error-you')).toContainText('does not look right');
-  await page.fill('#setup-weight', '11');
-  await page.fill('#setup-weight-lb', '6');
-  await next.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('plan is ready');
+  await next(page);
+  await expect(page).toHaveURL(/#plan/);
+  await goTo(page, 'log');
+  await openRow(page, 'weight-log');
+  await page.fill('#body-weight', '70');
+  await page.click('#weight .button');
+  await expect(page.locator('#toast')).toContainText('Enter your weight in stones');
+  await page.fill('#body-weight', '11');
+  await page.fill('#body-weight-lb', '6');
+  await page.click('#weight .button');
+  await expect(page.locator('#fold-weight-log summary')).toContainText('Last');
   expect(Object.values((await getSaved(page)).weights)[0]).toMatchObject({ w: 160, unit: 'lb' });
 });

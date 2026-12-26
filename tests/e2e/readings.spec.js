@@ -5,6 +5,7 @@ import {
   expectNoSidewaysScroll,
   getSaved,
   goTo,
+  openToday,
   openWithLog,
   test,
 } from './helpers.js';
@@ -38,7 +39,8 @@ test('a high blood pressure reading closes workouts until a lower one', async ({
   await expect(page.locator('[name=agree]')).toHaveCount(0);
   await logPressure(page, 138, 85);
   await expect(page.getByRole('heading', { name: 'Fine to train' })).toBeVisible();
-  await goTo(page, 'today');
+  await openToday(page);
+  await page.click('#step-train');
   await expect(page.locator('[data-action="workout:start"]')).toBeVisible();
 });
 

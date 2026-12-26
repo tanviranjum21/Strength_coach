@@ -2,6 +2,12 @@ import { completeSetup, expect, goTo, test } from './helpers.js';
 
 const VIEWS = [
   'today',
+  'log',
+  'journey',
+  'breathe',
+  'support',
+  'start',
+  'ready',
   'progress',
   'plan',
   'health',

@@ -3,6 +3,7 @@ import {
   expect,
   getSaved,
   goTo,
+  openCheckIn,
   openRow,
   openWithLog,
   startWorkout,
@@ -148,7 +149,7 @@ test('a big meal is logged kindly and adds a set', async ({ page }) => {
     saved.profile.level = 'some';
     localStorage.setItem('coach:data:local', JSON.stringify(saved));
   });
-  await page.goto('/?again#today');
+  await page.goto('/?again#log');
   await openRow(page, 'treat-log');
   await page.click('#treat-small');
   await expect(page.locator('.treats__advice')).toContainText('does not undo');
@@ -158,13 +159,13 @@ test('a big meal is logged kindly and adds a set', async ({ page }) => {
   await expect(page.locator('.treats__advice')).toContainText('one extra set');
 
   await page.reload();
-  await page.click('[data-action="workout:start"]');
+  await openCheckIn(page);
   await expect(page.locator('input#treat-big')).toBeChecked();
   await expect(page.locator('#check-in-result')).toContainText('one extra set');
   await page.locator('label:has(#treat-none)').click();
   await expect(page.locator('#check-in-result')).not.toContainText('one extra set');
   await page.locator('label:has(#feel-ill)').click();
-  await goTo(page, 'today');
+  await goTo(page, 'log');
   await openRow(page, 'treat-log');
   await page.click('#treat-small');
   await expect(page.locator('#treat-walk')).toHaveCount(0);

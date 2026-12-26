@@ -9,13 +9,13 @@ import { getPushState, sendTestPush, turnOffPush, turnOnPush } from '../../servi
 import { getProfile, today } from '../../services/selectors.js';
 import { save, userId } from '../../services/store.js';
 import { choices } from '../components/fields.js';
-import { confirmPush } from '../components/push-card.js';
+import { DEFAULT_TIME, confirmPush } from '../components/push-card.js';
 import { onActions, onForms } from '../events.js';
 import { html } from '../html.js';
 import { navigate, render } from '../router.js';
 import { showToast } from '../toast.js';
 
-const DEFAULT_TIME = '18:00';
+const DEFAULT_MORNING = '08:00';
 
 function emailField(reminder) {
   if (!config.emailReminders || !account) return null;
@@ -67,7 +67,7 @@ const pushButton = (action, label) => html`
   </button>
 `;
 
-function pushField(reminder) {
+function pushField(reminder, isTraining) {
   const status = getPushState();
   if (status === 'none') return null;
   return html`
@@ -76,8 +76,19 @@ function pushField(reminder) {
       ${
         PUSH_ADVICE[status] ??
         html`
-          ${pushChoice('push', reminder.push, 'Remind me 30 minutes before I train')}
-          ${pushChoice('pushStreak', reminder.pushStreak, 'Warn me the day after I miss one, before my streak ends')}
+          ${isTraining && pushChoice('push', reminder.push, 'Remind me 30 minutes before I train')}
+          ${pushChoice('pushStreak', reminder.pushStreak, 'Nudge me each day: in the morning, before my streak ends, and before bedtime if I chose one')}
+          <label class="field field--short question">
+            Morning nudge at
+            <input
+              class="input--short"
+              id="reminder-morning"
+              name="morning"
+              type="time"
+              required
+              value="${reminder.morning || DEFAULT_MORNING}"
+            />
+          </label>
           <div class="cluster">
             ${status === 'on' && [pushButton('test', 'Send a test'), pushButton('stop', 'Stop on this device')]}
             ${status === 'off' && wantsPush(reminder) && pushButton('start', 'Turn on for this device too')}
@@ -98,17 +109,20 @@ export const remindersView = {
     const selected = reminder.days?.length ? reminder.days : (SUGGESTED_DAYS[total] ?? SUGGESTED_DAYS[7]);
     return html`
       <section class="container container--narrow section">
-        <h1>When will you train?</h1>
+        <h1>${total ? 'When will you train?' : 'When shall I nudge you?'}</h1>
         <p class="lead">
-          Your plan has ${nameSessions(profile, total)} a week. Each one you finish adds to your streak. Rest
-          days are safe, and you can be one day late.
+          ${
+            total
+              ? `Your plan has ${nameSessions(profile, total)} a week. On the other days I ask only for something small.`
+              : 'A nudge at the right moment helps more than willpower. I go quiet if you do.'
+          }
         </p>
         <form data-form="reminders">
-          <fieldset>
+          <fieldset ${total ? '' : 'hidden'}>
             <legend>Days</legend>
             ${choices('day', days, selected, { type: 'checkbox' })}
           </fieldset>
-          <fieldset>
+          <fieldset ${total ? '' : 'hidden'}>
             <legend><label for="reminder-time">Time</label></legend>
             <input
               class="input--short"
@@ -119,7 +133,7 @@ export const remindersView = {
               value="${reminder.time || DEFAULT_TIME}"
             />
           </fieldset>
-          ${pushField(reminder)} ${emailField(reminder)}
+          ${pushField(reminder, total > 0)} ${emailField(reminder)}
           <button class="button button--primary button--large">Save</button>
         </form>
       </section>
@@ -145,8 +159,10 @@ onForms({
       // New days count from today, so a change never breaks a streak already earned.
       since: previous && sameDays(previous.days, days) ? previous.since : today(),
     };
+    const morning = answers.get('morning') ?? previous?.morning;
+    if (morning) reminder.morning = morning;
     if (email !== undefined) Object.assign(reminder, { email, at: Date.now() });
-    const hasPushField = Boolean(form.elements.push);
+    const hasPushField = Boolean(form.elements.pushStreak);
     const push = hasPushField ? answers.has('push') : previous?.push;
     const pushStreak = hasPushField ? answers.has('pushStreak') : previous?.pushStreak;
     const isWanted = Boolean(push || pushStreak);
@@ -166,11 +182,7 @@ onForms({
       return result === 'on' ? confirmPush() : showToast(PUSH_PROBLEMS[result]);
     }
     navigate('today');
-    showToast(
-      hasEmailField && email
-        ? 'Saved. We will email you 30 minutes before.'
-        : 'Saved. Your streak follows these days.',
-    );
+    showToast(hasEmailField && email ? 'Saved. We will email you 30 minutes before.' : 'Saved.');
   },
 });
 

@@ -11,6 +11,7 @@ import {
   expectNoSidewaysScroll,
   getSaved,
   goTo,
+  openToday,
   startWorkout,
   test,
 } from './helpers.js';
@@ -188,14 +189,14 @@ test('an iPhone is told how to add the app, and to sign in so the log comes too'
   await page.goto('/');
   await completeSetup(page, { weight: '75' });
   await goTo(page, 'today');
-  await expect(page.locator('.streak')).toBeVisible();
+  await expect(page.locator('.streak-chip')).toBeVisible();
   await expect(page.locator('#install-card')).toHaveCount(0);
 
   await startWorkout(page);
   await page.fill('#w-0-0', '40');
   await page.locator('[data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
-  await goTo(page, 'today');
+  await openToday(page);
   await page.locator('#install-card a').click();
   await expect(page.locator('.install-steps')).toContainText('Add to Home Screen');
   await expect(page.locator('.install-steps')).toContainText('Sign in once inside the app');
@@ -206,7 +207,7 @@ test('an iPhone is told how to add the app, and to sign in so the log comes too'
   await page.click('[data-action="install:hide"]');
   await expect(page.locator('#install-card')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.streak')).toBeVisible();
+  await expect(page.locator('.streak-chip')).toBeVisible();
   await expect(page.locator('#install-card')).toHaveCount(0);
   await context.close();
 });

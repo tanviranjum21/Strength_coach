@@ -1,12 +1,13 @@
 import { addDays, daysBetween, mondayOf, toDateKey, weekdayOf } from './dates.js';
 import { getFinishedSessions } from './schedule.js';
+import { getTrainedDays } from './training.js';
 
 const LONGEST_LOOK_BACK = 3000;
 
 /**
  * Each training day adds one: `trained` comes from getTrainedDays(). Rest days are safe, and a chosen day may be done one day late.
  * Before any days were chosen, a gap of a week ends the streak.
- * supabase/reminders.sql repeats this rule for the emails: change both.
+ * It still counts the time before small steps were kept. supabase/reminders.sql repeats it: change both.
  */
 export function getWorkoutStreak(trained, reminder, today = toDateKey()) {
   const chosenDays = reminder?.days || [];
@@ -30,6 +31,40 @@ export function getWorkoutStreak(trained, reminder, today = toDateKey()) {
     }
   }
   return count;
+}
+
+const hasShownUp = ({ kept }) => Object.values(kept ?? {}).some(Boolean);
+
+/** Every day with a step kept, a workout or yoga. */
+export const getKeptDays = ({ days = {}, sessions, practice }) =>
+  new Set([
+    ...getTrainedDays({ sessions, practice }),
+    ...Object.values(days)
+      .filter(hasShownUp)
+      .map(({ date }) => date),
+  ]);
+
+/**
+ * Days shown up. Missing one is fine, and two in a row start it again. Today cannot be missed until it is over.
+ * supabase/reminders.sql repeats this rule: change both.
+ */
+export function getStreak(log, reminder, today = toDateKey()) {
+  const kept = getKeptDays(log);
+  const trained = getTrainedDays(log);
+  const first = Object.values(log.days ?? {})
+    .filter(hasShownUp)
+    .map(({ date }) => date)
+    .sort()[0];
+  if (!first) return getWorkoutStreak(trained, reminder, today);
+  let count = 0;
+  let missed = 0;
+  for (let day = today; day >= first; day = addDays(day, -1)) {
+    if (kept.has(day)) {
+      count++;
+      missed = 0;
+    } else if (day !== today && ++missed === 2) return count;
+  }
+  return count + getWorkoutStreak(trained, reminder, addDays(first, -1));
 }
 
 /** Weeks in a row with at least one training day. The current week cannot break the run. */

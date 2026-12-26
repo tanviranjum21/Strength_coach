@@ -37,7 +37,8 @@ import { startHold, startRest, stopRest, whenHeld } from '../rest-timer.js';
 import { canKeepScreenOn } from '../screen.js';
 import { allowSound } from '../sound.js';
 import { workoutClock } from '../workout-clock.js';
-import { clearChosenWorkout, todayView } from './today.js';
+import { clearChosenWorkout } from './log.js';
+import { todayView } from './today.js';
 
 const EFFORTS = { easy: 'Easy', right: 'Just right', hard: 'Very hard' };
 /** Only the first exercises need warm-up sets. */

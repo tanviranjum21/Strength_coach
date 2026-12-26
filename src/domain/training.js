@@ -1,17 +1,17 @@
 /**
- * What somebody trains: `profile.train` is lift, mix or yoga, and `profile.yogaDays` how often they do yoga.
+ * What somebody trains: `profile.train` is lift, mix, yoga or none (only small habits), and `profile.yogaDays` how often they do yoga.
  * Profiles from before that choice have neither. They keep every tab, and yoga stays an extra.
  */
 import { addDays, mondayOf } from './dates.js';
 import { getProgrammes, isPelvic } from './practice.js';
 import { getFinishedSessions } from './schedule.js';
 
-export const TRAINING = ['lift', 'mix', 'yoga'];
+export const TRAINING = ['lift', 'mix', 'yoga', 'none'];
 const USUAL_YOGA_DAYS = { mix: 2, yoga: 3 };
 const YOGA_DAY_OPTIONS = { mix: [1, 2, 3, 4], yoga: [2, 3, 4, 5, 7] };
 
-export const doesLift = ({ train }) => train !== 'yoga';
-export const doesYoga = ({ train }) => train !== 'lift';
+export const doesLift = ({ train }) => !['yoga', 'none'].includes(train);
+export const doesYoga = ({ train }) => !['lift', 'none'].includes(train);
 
 /** Lifting days and yoga days together fit in one week. */
 export const getYogaDayOptions = ({ train, days }) =>
@@ -49,12 +49,13 @@ export const getTrainedDays = ({ sessions, practice = {} }) =>
 /**
  * What is up today. In a mix, yoga goes on the day after lifting, while the muscles recover, and fills the week
  * once the lifting is done.
- * @returns {{ kind: 'lift'|'yoga', isDone: boolean }}
+ * @returns {{ kind: 'lift'|'yoga'|'none', isDone: boolean }}
  */
 export function getTodaysTraining(profile, { sessions, practice }, today) {
   const goal = getWeekGoal(profile);
   const yogaDates = getYogaDates(practice, mondayOf(today));
   const didYoga = yogaDates.includes(today);
+  if (!goal.total) return { kind: 'none', isDone: didYoga };
   if (!goal.lifts) return { kind: 'yoga', isDone: didYoga };
 
   const liftDates = getFinishedSessions(sessions).map(({ date }) => date);

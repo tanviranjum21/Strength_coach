@@ -28,7 +28,8 @@ import { onActions, onInputs } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate } from '../router.js';
 import { showToast } from '../toast.js';
-import { getChosenWorkout, todayView } from './today.js';
+import { getChosenWorkout } from './log.js';
+import { todayView } from './today.js';
 import { startWorkout } from './workout.js';
 
 const getIndex = () =>

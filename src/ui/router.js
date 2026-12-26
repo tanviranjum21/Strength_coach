@@ -20,7 +20,7 @@ export function registerViews(entries, options) {
   isPractising = options.isPractising;
 }
 
-const LIFTING_VIEWS = ['plan', 'exercises', 'ready', 'check-in'];
+const LIFTING_VIEWS = ['plan', 'exercises', 'check-in'];
 /** The tabs that depend on what somebody trains. */
 const TAB_TESTS = {
   plan: doesLift,
@@ -37,7 +37,9 @@ export function getCurrentView() {
   if (!getProfile()) return requested === 'setup' || userId ? 'setup' : 'welcome';
   if (requested === 'workout' && !getActiveSession() && !isEditingWorkout()) return 'today';
   if (requested === 'practice' && !isPractising()) return doesYoga(getProfile()) ? 'yoga' : 'today';
-  if (LIFTING_VIEWS.includes(requested) && !doesLift(getProfile())) return 'yoga';
+  if (LIFTING_VIEWS.includes(requested) && !doesLift(getProfile())) {
+    return doesYoga(getProfile()) ? 'yoga' : 'today';
+  }
   return requested !== 'welcome' && requested !== 'account' && views[requested] ? requested : 'today';
 }
 

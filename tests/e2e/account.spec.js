@@ -1,5 +1,5 @@
 import { FakeSupabase } from './fake-supabase.js';
-import { completeSetup, expect, goTo, openRow, test, startWorkout } from './helpers.js';
+import { completeSetup, expect, goTo, openRow, openToday, test, startWorkout } from './helpers.js';
 
 const EMAIL = 'one@example.com';
 const PASSWORD = 'password1';
@@ -48,12 +48,15 @@ test('entries logged before signing up move into the account and reach other dev
   await submitAccount(laptop, 'in', EMAIL, 'wrong-password');
   await expect(laptop.locator('#account-message')).toContainText('do not match');
   await submitAccount(laptop, 'in', EMAIL, PASSWORD);
-  await expect(laptop.locator('.hero')).toContainText('You are done for today');
+  await openToday(laptop);
+  await expect(laptop.locator('#step-train')).toHaveAttribute('data-status', 'done');
 
+  await goTo(laptop, 'log');
   await openRow(laptop, 'cardio-log');
   await laptop.fill('#cardio-minutes', '20');
   await laptop.locator('#cardio button').click();
-  await expect.poll(() => savedPaths(supabase).length).toBe(4);
+  await expect.poll(() => savedPaths(supabase).length).toBe(5);
+  await goTo(phone, 'log');
   await phone.reload();
   await expect(phone.locator('#fold-cardio-log summary')).toContainText('20 of');
 });
@@ -68,6 +71,7 @@ test('entries made offline are sent once the connection returns', async ({ brows
   supabase.isOffline = true;
   await page.reload();
   await expect(page.locator('#notice')).toContainText('cannot be reached', { timeout: 14_000 });
+  await goTo(page, 'log');
   await openRow(page, 'cardio-log');
   await page.fill('#cardio-minutes', '15');
   await page.locator('#cardio button').click();
@@ -75,7 +79,7 @@ test('entries made offline are sent once the connection returns', async ({ brows
 
   supabase.isOffline = false;
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect.poll(() => savedPaths(supabase).length).toBe(4);
+  await expect.poll(() => savedPaths(supabase).length).toBe(5);
 });
 
 test('signing out leaves nothing behind for the next person', async ({ browser }) => {
@@ -91,7 +95,7 @@ test('signing out leaves nothing behind for the next person', async ({ browser }
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Full body');
 
   await submitAccount(page, 'up', 'two@example.com', 'password2', 'Kim');
-  await expect(page.locator('#step-train')).toBeVisible();
+  await expect(page.locator('#step-why')).toBeVisible();
   await expect(page.locator('#account-link')).toHaveText('Account');
   expect(savedPaths(supabase, 'two@example.com')).toEqual([]);
   expect(savedPaths(supabase)).toHaveLength(3);

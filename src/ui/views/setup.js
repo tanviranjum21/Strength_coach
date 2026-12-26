@@ -1,20 +1,32 @@
-/** Setup: one question at a time for a new plan, or everything on one page when changing it. */
+/**
+ * Setup: a short conversation for a new plan, that starts with why somebody is here. Everything is on one page
+ * when changing it. People from before those questions answer only the new ones, at #start.
+ */
 import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS, LEVELS, SORE_AREAS } from '../../content/options.js';
+import { AGES, FEELS, LIVES, TRAIN_HINTS, WHYS, getReply } from '../../content/start.js';
+import { HABIT_TEXT } from '../../content/steps.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
-import { doesLift, doesYoga, getYogaDayOptions, getYogaDays } from '../../domain/training.js';
+import {
+  DEFAULT_TIMES,
+  MOST_AT_START,
+  isHabitSafe,
+  rankHabits,
+  suggestHabits,
+  suggestStart,
+} from '../../domain/steps.js';
+import { doesLift, doesYoga, getWeekGoal, getYogaDayOptions, getYogaDays } from '../../domain/training.js';
 import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
 import { getName, getProfile, today } from '../../services/selectors.js';
-import { save, userId } from '../../services/store.js';
-import { barbell } from '../components/barbell.js';
-import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
-import { choices } from '../components/fields.js';
+import { save, state, userId } from '../../services/store.js';
+import { choices, progressBar } from '../components/fields.js';
 import { icon } from '../components/icons.js';
 import { TRAINING_OPTIONS } from '../components/training-choice.js';
 import { onActions, onForms, onInputs } from '../events.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render, renderInPlace } from '../router.js';
-import { NO_CONDITION } from './welcome.js';
+
+const NO_CONDITION = 'No, I have none of these';
 
 const DEFAULTS = {
   train: 'mix',
@@ -25,6 +37,8 @@ const DEFAULTS = {
   unit: 'kg',
   sore: [],
   health: [],
+  habits: ['water', 'walk'],
+  ...DEFAULT_TIMES,
 };
 const SAFETY_ANSWERS = ['sym', 'heart', 'bp', 'meds'];
 /** Which extra question each condition brings. */
@@ -134,55 +148,136 @@ function weekFields(answers) {
   `;
 }
 
-function personFields({ train, name, unit, body, weight, pounds }) {
-  const isNew = !getProfile();
+const nameField = ({ name }) => html`
+  <label class="field field--short">
+    First name
+    <input
+      id="setup-name"
+      name="name"
+      autocomplete="given-name"
+      maxlength="40"
+      value="${name ?? getName()}"
+    />
+  </label>
+`;
+
+/** Units are asked only on the page for changes. UK gyms use kg, and a weigh-in asks for its own. */
+function personFields(answers) {
+  if (isTalking()) return nameField(answers);
+  const { train, unit, body } = answers;
   const bodyUnit = body ?? unit;
   const bodyUnits = { kg: 'kg', st: 'stones and pounds', ...(bodyUnit === 'lb' && { lb: 'lb' }) };
   return html`
-    <label class="field field--short">
-      First name
-      <input
-        id="setup-name"
-        name="name"
-        autocomplete="given-name"
-        maxlength="40"
-        value="${name ?? getName()}"
-      />
-    </label>
+    ${nameField(answers)}
     <p class="question"><b>Your body weight in</b></p>
     ${choices('body', toOptions(bodyUnits), bodyUnit)}
-    ${
-      isNew &&
-      html`
-        <div class="cluster question">
-          ${bodyWeightFields('setup-weight', bodyUnit, { weight, pounds, hint: 'Your weight' })}
-        </div>
-        <p class="small muted">Used for your protein target. You can leave it empty.</p>
-      `
-    }
     ${
       doesLift({ train }) &&
       html`
         <p class="question"><b>Gym weights in</b></p>
         ${choices('unit', toOptions({ kg: 'kg', lb: 'lb' }), unit)}
-        <p class="small muted">Most UK gyms use kg. ${!isNew && 'Past lifts are converted if you switch.'}</p>
+        <p class="small muted">Most UK gyms use kg. Past lifts are converted if you switch.</p>
       `
     }
   `;
 }
 
-/** @type {{ id: string, title: string, hint?: string, fields: Function, getError?: Function, isLifting?: boolean }[]} */
+/** How somebody feels, and a pelvic problem, are health details, so both need a yes. */
+const needsSelfAgreement = ({ why, feel }) => why === 'private' || (feel && feel !== 'skip');
+
+const selfAgreeBox = (id, { selfAgree }) => html`
+  <label class="consent">
+    <input type="checkbox" id="${id}" name="selfAgree" value="1" ${selfAgree ? 'checked' : ''} />
+    <span>
+      I agree to this app keeping why I am here and how I feel, to shape my days. It never shows how I feel or
+      a private reason in a notification.
+      <a href="privacy.html" target="_blank">How they are kept</a>
+    </span>
+  </label>
+`;
+const AGREE_ERROR = 'Tick the box to agree, so we can use your answers.';
+
+function lifeFields({ age, life }) {
+  return html`
+    <p><b>Your age</b></p>
+    ${choices('age', toOptions(AGES), age)}
+    <p class="small muted">This coach is made for adults, 18 and over.</p>
+    <p class="question"><b>Which fits you best?</b></p>
+    ${choices('life', toOptions(LIVES), life, { large: true })}
+  `;
+}
+
+const timeField = (name, label, value, isShown) => html`
+  <label class="field field--short question" ${isShown ? '' : 'hidden'}>
+    ${label}
+    <input class="input--short" type="time" id="setup-${name}" name="${name}" value="${value}" required />
+  </label>
+`;
+
+function habitFields(answers) {
+  const options = rankHabits(answers).map((value) => ({ value, label: HABIT_TEXT[value].name }));
+  const { habits, bedAt, upAt } = answers;
+  return html`
+    ${choices('habits', options, habits, { type: 'checkbox', large: true })}
+    ${timeField('bedAt', 'I want to be in bed by', bedAt, habits.includes('bed'))}
+    ${timeField('upAt', 'I want to get up by', upAt, habits.includes('up'))}
+  `;
+}
+
+/** @type {{ id: string, title: string, hint?: string, fields: Function, getError?: Function, isAsked?: Function, isNew?: boolean }[]} */
 const STEPS = [
   {
+    id: 'why',
+    isNew: true,
+    title: 'What brings you here?',
+    hint: 'Pick the one that matters most. The rest can come later.',
+    fields: (answers) => html`
+      ${choices(
+        'why',
+        Object.entries(WHYS).map(([value, { name }]) => ({ value, label: name })),
+        answers.why,
+        { large: true },
+      )}
+      ${answers.why === 'private' && selfAgreeBox('why-agree', answers)}
+    `,
+    getError({ why, selfAgree }) {
+      if (!why) return 'Pick one to go on.';
+      return why === 'private' && !selfAgree ? AGREE_ERROR : '';
+    },
+  },
+  { id: 'you', title: 'What should I call you?', fields: personFields },
+  {
+    id: 'life',
+    isNew: true,
+    title: 'What is life like right now?',
+    fields: lifeFields,
+    getError: ({ age, life }) => (age && life ? '' : 'Answer both to go on.'),
+  },
+  {
+    id: 'feel',
+    isNew: true,
+    title: 'How have you been feeling lately?',
+    hint: 'Your mind counts as much as your body here.',
+    fields: (answers) => html`
+      ${choices('feel', toOptions(FEELS), answers.feel, { large: true })}
+      ${answers.feel === 'low' && html`<p class="question">If it feels like too much, <a href="https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/" target="_blank" rel="noopener">the NHS has people you can talk to today</a>, or call Samaritans free on 116 123.</p>`}
+      ${answers.why !== 'private' && needsSelfAgreement(answers) && selfAgreeBox('feel-agree', answers)}
+    `,
+    getError(answers) {
+      if (!answers.feel) return 'Pick one to go on.';
+      return needsSelfAgreement(answers) && !answers.selfAgree ? AGREE_ERROR : '';
+    },
+  },
+  {
     id: 'train',
-    title: 'What do you want to train?',
-    hint: 'The app shows only what you choose. Kegels are separate: add them from the menu if you need them.',
+    title: 'How do you want to move?',
+    hint: (answers) => TRAIN_HINTS[suggestStart(answers).train],
     fields: ({ train }) => choices('train', TRAINING_OPTIONS, train, { large: true }),
   },
   {
     id: 'goal',
-    isLifting: true,
-    title: 'What is your main goal?',
+    isAsked: (answers) => !isTalking() && doesLift(answers),
+    title: 'What is your main training goal?',
     hint: 'It sets how much you lift and how much cardio you get. You can change it later.',
     fields: ({ focus }) => {
       const options = toDetailedOptions(GOALS).map((option) => ({
@@ -212,29 +307,49 @@ const STEPS = [
   },
   {
     id: 'level',
-    isLifting: true,
+    isAsked: doesLift,
     title: 'How long have you trained with weights?',
     fields: ({ level }) => choices('level', toDetailedOptions(LEVELS), level, { large: true }),
   },
-  { id: 'week', title: 'What does your week allow?', fields: weekFields },
+  {
+    id: 'week',
+    isAsked: (answers) => getWeekGoal(answers).total > 0,
+    title: 'What does your week allow?',
+    fields: weekFields,
+  },
   {
     id: 'sore',
+    isAsked: () => !isTalking(),
     title: 'Anything sore to work around?',
     hint: 'We leave out exercises that load it heavily. Skip this if nothing hurts.',
     fields: ({ sore }) => choices('sore', toOptions(SORE_AREAS), sore, { type: 'checkbox', large: true }),
   },
   {
-    id: 'you',
-    title: 'About you',
-    fields: personFields,
-    getError: ({ weight, pounds, body }) =>
-      (weight?.trim() || pounds?.trim()) && !readBodyWeight({ weight, pounds }, body)
-        ? 'That weight does not look right. Check it, or leave it empty.'
-        : '',
+    id: 'habits',
+    isNew: true,
+    title: 'Which small things do we start with?',
+    hint: `Two is plenty. Pick up to ${MOST_AT_START}, and add more when these stick.`,
+    fields: habitFields,
+    getError({ habits, bedAt, upAt }) {
+      if (!habits.length) return 'Pick at least one.';
+      if (habits.length > MOST_AT_START && isTalking())
+        return `Pick ${MOST_AT_START} at most. You can add more later.`;
+      return bedAt && upAt ? '' : 'Choose a time.';
+    },
   },
 ];
 
-const getSteps = (answers) => STEPS.filter(({ isLifting }) => !isLifting || doesLift(answers));
+/** Asking one thing at a time: for a new person, or for somebody from before who opened #start. */
+const isTalking = () => !getProfile() || isCatchingUp();
+const isCatchingUp = () => Boolean(getProfile()) && location.hash === '#start';
+
+const getSteps = (answers) =>
+  STEPS.filter(({ id, isAsked, isNew }) => {
+    if (isCatchingUp()) return isNew;
+    // Somebody from before these questions can change their setup without answering them.
+    if (isNew && id !== 'habits' && getProfile() && !getProfile().why) return false;
+    return !isAsked || isAsked(answers);
+  });
 const getStep = () => Math.min(getDraft('step') || 0, getSteps(getAnswers()).length - 1);
 
 function getAnswers() {
@@ -243,9 +358,13 @@ function getAnswers() {
     ...profile,
     none: !profile.health?.length,
     agree: Boolean(profile.health?.length),
+    age: profile.age ?? profile.care?.age,
+    selfAgree: Boolean(profile.selfAgreed),
   };
   return { ...DEFAULTS, ...saved, ...getDraft('setup') };
 }
+
+const isShown = (id) => !$(`#step-${id}`)?.hidden;
 
 function readForm() {
   const form = new FormData($('[data-form=setup]'));
@@ -257,6 +376,15 @@ function readForm() {
   );
   return {
     name: form.get('name').trim(),
+    why: form.get('why') ?? undefined,
+    age: form.get('age') ?? undefined,
+    life: form.get('life') ?? undefined,
+    feel: form.get('feel') ?? undefined,
+    selfAgree: form.has('selfAgree'),
+    // Off screen, the list may still be missing what later answers allow.
+    habits: isShown('habits') ? form.getAll('habits') : before.habits,
+    bedAt: form.get('bedAt') || before.bedAt,
+    upAt: form.get('upAt') || before.upAt,
     level: form.get('level'),
     train: form.get('train'),
     days: Number(form.get('days') ?? before.days),
@@ -264,9 +392,7 @@ function readForm() {
     eq: form.get('eq') ?? before.eq,
     focus: form.get('focus'),
     unit: form.get('unit') ?? before.unit,
-    body: form.get('body'),
-    weight: form.get('weight') ?? undefined,
-    pounds: form.get('pounds') ?? undefined,
+    body: form.get('body') ?? before.body,
     sore: form.getAll('sore'),
     health: health.filter((value) => value !== 'none'),
     none: health.includes('none'),
@@ -275,10 +401,12 @@ function readForm() {
   };
 }
 
+const getHint = ({ hint }, answers) => (typeof hint === 'function' ? hint(answers) : hint);
+
 const fieldset = (step, answers, isHidden) => html`
   <fieldset id="step-${step.id}" ${isHidden ? 'hidden' : ''}>
     <legend tabindex="-1">${step.title}</legend>
-    ${step.hint && html`<p class="muted">${step.hint}</p>`} ${step.fields(answers)}
+    ${step.hint && html`<p class="muted">${getHint(step, answers)}</p>`} ${step.fields(answers)}
     <p class="form-error" id="error-${step.id}" role="alert"></p>
   </fieldset>
 `;
@@ -297,25 +425,22 @@ const changeForm = (answers) => html`
   </section>
 `;
 
-let isMovingForward = false;
-
 const guidedForm = (answers, current, steps = getSteps(answers)) => html`
   <div class="hero setup-progress">
-    <div class="container setup-progress__row">
-      <p>
-        <b>Step ${current + 1} of ${steps.length}</b><br />
-        ${current ? 'One plate for each step done.' : 'Each step adds a plate.'}
-      </p>
-      ${barbell(current, steps.length, { animate: isMovingForward ? 'last' : null })}
+    <h1 class="visually-hidden">${isCatchingUp() ? 'Make this yours' : 'Set up your coach'}</h1>
+    <div class="container container--narrow">
+      <p class="lead">${getReply(steps[current].id, answers)}</p>
+      ${progressBar((current + 1) / steps.length)}
+      <p class="small">Step ${current + 1} of ${steps.length}</p>
     </div>
   </div>
-  <section class="container section">
+  <section class="container container--narrow section">
     <form class="setup" data-form="setup" data-input="setup:answer" novalidate>
       ${STEPS.map((step) => fieldset(step, answers, step !== steps[current]))}
       <div class="cluster">
         <button type="button" class="button button--large" data-action="setup:back">Back</button>
         <button class="button button--primary button--large">
-          ${current === steps.length - 1 ? 'Show my plan' : 'Next'}
+          ${current === steps.length - 1 ? (isCatchingUp() ? 'Save' : 'Show my plan') : 'Next'}
         </button>
       </div>
     </form>
@@ -327,15 +452,20 @@ export const setupView = {
   render: () => (getProfile() ? changeForm(getAnswers()) : guidedForm(getAnswers(), getStep())),
 };
 
+/** The new questions, for people who started before them. */
+export const startView = {
+  tab: 'today',
+  render: () => guidedForm(getAnswers(), getStep()),
+};
+
 function goToStep(step) {
   if (step < 0) {
+    if (isCatchingUp()) return navigate('today');
     if (!userId) navigate('welcome');
     return;
   }
-  isMovingForward = step > getStep();
   setDraft('step', step);
   render();
-  isMovingForward = false;
   window.scrollTo(0, 0);
   $(`#step-${getSteps(getAnswers())[step].id} legend`).focus({ preventScroll: true });
 }
@@ -346,13 +476,26 @@ function showError(step, message) {
   error.scrollIntoView({ block: 'center' });
 }
 
-function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers }) {
+/** Taking back the agreement erases what it covered. */
+function forgetFeelings() {
+  for (const [date, { mood, ...day }] of Object.entries(state.days)) {
+    if (mood) save(`days/${date}`, day);
+  }
+}
+
+function saveProfile({ none: _none, agree: _agree, selfAgree, ...answers }) {
   const previous = getProfile();
   const date = today();
   const check = answers.health.length ? answers.check : { sym: answers.check.sym };
   // A high reading still counts when setup did not ask about blood pressure.
   if (!check.bp && previous?.check?.bp === 'high') check.bp = 'high';
   const next = { ...answers, yogaDays: getYogaDays(answers), check };
+  const isAgreed = selfAgree && needsSelfAgreement(answers);
+  if (!isAgreed) {
+    if (next.why === 'private') next.why = 'healthy';
+    next.feel = answers.feel && 'skip';
+    if (previous?.selfAgreed) forgetFeelings();
+  }
   // Changes made by hand only make sense while the week keeps its shape.
   const keepsChanges =
     previous &&
@@ -361,8 +504,6 @@ function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers })
     String(previous.sore) === String(next.sore) &&
     needsGentlePlan(previous) === needsGentlePlan(next);
 
-  const bodyWeight = readBodyWeight({ weight, pounds }, next.body);
-  if (bodyWeight) save(`weights/${date}`, { date, ...bodyWeight });
   clearDrafts('setup', 'step');
   save('profile', {
     ...previous,
@@ -370,12 +511,22 @@ function saveProfile({ none: _none, agree: _agree, weight, pounds, ...answers })
     // Read by supabase/reminders.sql, so no one on hold is told to train.
     hold: getHoldReason(next) !== null,
     agreed: next.health.length ? previous?.agreed || date : null,
+    selfAgreed: isAgreed ? previous?.selfAgreed || date : null,
+    habitsFrom: previous?.habitsFrom ?? date,
     swaps: keepsChanges ? previous.swaps || {} : {},
     edits: keepsChanges ? previous.edits : undefined,
     since: previous?.since || date,
   });
-  if (!doesLift(next)) navigate(getHoldReason(next) ? 'today' : 'yoga');
-  else navigate(previous ? 'plan' : 'ready');
+  if (!previous) navigate('ready');
+  else navigate(doesLift(next) && !isCatchingUp() ? 'plan' : 'today');
+}
+
+/** The first question is asked on the landing page too. */
+export function startWith(why) {
+  setDraft('setup', { ...getDraft('setup'), why, ...suggestStart({ ...getDraft('setup'), why }) });
+  // Something private needs its tick first.
+  setDraft('step', why === 'private' ? 0 : 1);
+  navigate('setup');
 }
 
 onActions({
@@ -388,15 +539,15 @@ onActions({
 onForms({
   setup() {
     const answers = readForm();
-    const isChanging = Boolean(getProfile());
+    const isAllAtOnce = !isTalking();
     $$('.form-error').forEach((error) => (error.textContent = ''));
     const steps = getSteps(answers);
-    const visibleSteps = isChanging ? steps : [steps[getStep()]];
+    const visibleSteps = isAllAtOnce ? steps : [steps[getStep()]];
     const invalid = visibleSteps.find((step) => step.getError?.(answers));
     if (invalid) return showError(invalid, invalid.getError(answers));
 
     setDraft('setup', answers);
-    if (!isChanging && getStep() < steps.length - 1) return goToStep(getStep() + 1);
+    if (!isAllAtOnce && getStep() < steps.length - 1) return goToStep(getStep() + 1);
     saveProfile(answers);
   },
 });
@@ -411,10 +562,16 @@ onInputs({
       }
     }
     const answers = readForm();
-    // A number typed in kilograms means nothing in stones.
-    if (input.name === 'body') Object.assign(answers, { weight: '', pounds: '' });
+    // Until the plan exists, each answer about the person moves the suggestions after it.
+    if (!getProfile() && ['why', 'life', 'feel', 'age'].includes(input.name))
+      Object.assign(answers, suggestStart(answers));
+    // A health answer can rule out something suggested earlier.
+    if (!getProfile() && !answers.habits.every((key) => isHabitSafe(key, answers)))
+      answers.habits = suggestHabits(answers);
+    if (isCatchingUp() && ['why', 'life', 'feel'].includes(input.name))
+      answers.habits = suggestHabits(answers);
     setDraft('setup', answers);
-    // Some answers change which questions and days are offered, and stones need a second box.
-    if (['train', 'days', 'health', 'body'].includes(input.name)) renderInPlace(input.id);
+    // Some answers change which questions, days and boxes are offered.
+    if (['why', 'feel', 'train', 'days', 'health', 'habits'].includes(input.name)) renderInPlace(input.id);
   },
 });

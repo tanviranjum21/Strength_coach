@@ -13,6 +13,7 @@ import {
 import { countPelvicRounds, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
 import { getWeekGoal } from '../../domain/training.js';
 import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
+import { markKept } from '../../services/steps.js';
 import { state } from '../../services/store.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
@@ -128,6 +129,7 @@ function finish() {
   if (run.kind === 'yoga') chime();
   else buzz(2);
   run.savedKey = logPractice({ kind: run.kind, program: run.program, seconds: run.active });
+  if (run.kind === 'pelvic') markKept('kegels');
   render();
   window.scrollTo(0, 0);
 }

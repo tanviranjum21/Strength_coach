@@ -1,81 +1,81 @@
-/** Shown once, when a new plan has been made. */
-import { GOALS } from '../../content/options.js';
+/** Shown once, when a new plan has been made: what it is for, and the first small step. */
+import { formatList } from '../../content/format.js';
+import { WHYS } from '../../content/start.js';
+import { HABIT_TEXT } from '../../content/steps.js';
 import { describeWeek } from '../../content/training.js';
 import { getHoldReason } from '../../domain/health.js';
-import { buildWeek } from '../../domain/schedule.js';
-import { doesYoga } from '../../domain/training.js';
-import { account } from '../../services/account.js';
+import { getHabitKeys } from '../../domain/steps.js';
+import { doesLift, getWeekGoal } from '../../domain/training.js';
 import { getName, getProfile } from '../../services/selectors.js';
-import { userId } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { fold } from '../components/fold.js';
 import { healthChanges, holdNotice } from '../components/health.js';
 import { goalTargets, weekOverview } from '../components/plan-summary.js';
 import { html } from '../html.js';
 
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
+
 export const readyView = {
-  tab: 'plan',
+  tab: 'today',
   render() {
     const profile = getProfile();
-    const week = buildWeek(profile);
     const name = getName();
+    const habits = getHabitKeys(profile);
+    const isLifting = doesLift(profile);
+    const isOnHold = getHoldReason(profile);
     return html`
       <section class="hero">
         <div class="container hero__grid">
           <div class="hero__copy">
             <h1>${name ? `${name}, your` : 'Your'} plan is ready</h1>
             <p class="lead">
-              ${GOALS[profile.focus].name}, ${describeWeek(profile).toLowerCase()}. First up is
-              ${week[0].name}.
+              It is for ${WHYS[profile.why].goal}. Each day I show you one small step, then the next.
             </p>
             <div class="cluster">
+              <a class="button button--accent button--large" href="#today">Start day one</a>
               ${
-                !getHoldReason(profile) &&
-                html`
-                  <button
-                    type="button"
-                    class="button button--accent button--large"
-                    data-action="workout:start"
-                  >
-                    Start first workout
-                  </button>
-                `
+                isLifting &&
+                !isOnHold &&
+                html`<button
+                  type="button"
+                  class="button button--ghost button--large"
+                  data-action="workout:start"
+                >
+                  Go straight to a workout
+                </button>`
               }
-              <a class="button button--ghost button--large" href="#today">Go to Today</a>
             </div>
           </div>
-          ${barbell(0, profile.days, { labels: week.map((_, i) => String(i + 1)) })}
+          ${barbell(0, habits.length + 1)}
         </div>
       </section>
       ${holdNotice(profile)}
       <section class="container section">
-        <h2>What you are aiming for</h2>
-        ${goalTargets(profile)}
+        <h2>What we agreed</h2>
+        <ul class="list">
+          <li>
+            <b>Every day:</b>
+            ${lowerFirst(formatList(habits.map((key) => lowerFirst(HABIT_TEXT[key].name))))}.
+          </li>
+          ${getWeekGoal(profile).total > 0 && html`<li><b>Every week:</b> ${lowerFirst(describeWeek(profile))}.</li>`}
+          <li><b>On a rough day:</b> one gentle thing, or rest. Both count.</li>
+        </ul>
+        ${
+          profile.why === 'private' &&
+          html`<div class="panel ready__private">
+            <h3>Your own short plan</h3>
+            <p>A few private questions make it fit you. Today is a good day for them, or tomorrow.</p>
+            <a class="button" href="#kegels">Set up my exercises</a>
+          </div>`
+        }
       </section>
       ${healthChanges(profile)}
-      <section class="container section">
-        <h2>Your week</h2>
-        ${weekOverview(profile)}
-      </section>
       ${
-        doesYoga(profile) &&
-        html`
-          <section class="container section">
-            <h2>Your yoga</h2>
-            <p>Three short questions fit it to you. It is different for men and women.</p>
-            <a class="button" href="#yoga">Set up my yoga</a>
-          </section>
-        `
-      }
-      ${
-        account &&
-        !userId &&
-        html`
-          <section class="container section">
-            <h2>Keep it on every device</h2>
-            <p>Right now your plan is only on this device. A free account saves it.</p>
-            <a class="button button--primary" href="#account">Create a free account</a>
-          </section>
-        `
+        isLifting &&
+        html`<div class="container folds">
+          ${fold({ id: 'targets', title: 'Your training targets', note: 'Cardio and protein', body: goalTargets(profile) })}
+          ${fold({ id: 'week', title: 'Your workouts', note: describeWeek(profile), body: weekOverview(profile) })}
+        </div>`
       }
     `;
   },

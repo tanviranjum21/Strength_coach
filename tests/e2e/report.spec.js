@@ -97,7 +97,7 @@ test('says what to do when there is nothing to report, and prints with a useful 
   await expect(page.getByText('Nothing logged in this time yet')).toBeVisible();
   await expect(page.locator('[data-action="report:print"]')).toHaveCount(0);
 
-  await goTo(page, 'today');
+  await goTo(page, 'log');
   await openRow(page, 'cardio-log');
   await page.fill('#cardio-minutes', '20');
   await page.locator('#cardio button').click();

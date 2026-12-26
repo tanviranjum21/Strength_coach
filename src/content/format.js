@@ -57,3 +57,9 @@ export function formatClock(seconds) {
   const minutes = Math.floor((seconds % 3600) / 60);
   return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
 }
+
+/** "22:30" becomes "10:30pm", and "07:00" becomes "7am". */
+export function formatClockTime(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return `${hours % 12 || 12}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}${hours < 12 ? 'am' : 'pm'}`;
+}
