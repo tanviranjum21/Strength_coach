@@ -9,12 +9,19 @@ import {
   POSITIONS,
   RELAX_NOTE,
 } from '../../content/practice.js';
+import {
+  ERECTION_CHECK,
+  FOCUS_TEXT,
+  KEGEL_TEXT,
+  getKegelTips,
+  needsErectionCheck,
+} from '../../content/kegels.js';
+import { KEGELS, getKegelNeeds, getKegelSteps, getKegelsFor } from '../../domain/kegels.js';
 import { getHoldReason } from '../../domain/health.js';
 import {
   PELVIC_ROUNDS_A_DAY,
   countPelvicRounds,
   getPelvicLevels,
-  getPelvicSteps,
   getStepsSeconds,
   isWaitingForTeam,
 } from '../../domain/practice.js';
@@ -25,7 +32,8 @@ import { careForm, careSummary, isAskingCare, stageNotice } from '../components/
 import { drawFigure } from '../components/figure.js';
 import { fold } from '../components/fold.js';
 import { checkList, holdNotice } from '../components/health.js';
-import { pelvisDemo, playPelvisDemo } from '../components/pelvis.js';
+import { kegelDemo, moveThumbnail, playKegelDemo } from '../components/kegel-demo.js';
+import { milestones, openKegelGuide } from '../components/kegel-guide.js';
 import { rounds } from '../components/rounds.js';
 import { onActions } from '../events.js';
 import { html } from '../html.js';
@@ -45,7 +53,7 @@ function roundsToday() {
 
 function startButton(plan) {
   if (countPelvicRounds(state.practice, today()) >= PELVIC_ROUNDS_A_DAY) return null;
-  const minutes = Math.max(1, Math.round(getStepsSeconds(getPelvicSteps(plan)) / 60));
+  const minutes = Math.max(1, Math.round(getStepsSeconds(getKegelSteps(plan)) / 60));
   return html`
     <button
       type="button"
@@ -73,14 +81,63 @@ const levelRow = (level, i, current) => html`
   </li>
 `;
 
+const moveRow = (id, note) => html`
+  <li>
+    <button type="button" class="kegel-row" data-action="kegels:guide" data-id="${id}">
+      ${moveThumbnail(id)}
+      <span><b>${KEGEL_TEXT[id].name}</b><span class="small muted">${note}</span></span>
+      <span class="kegel-row__how">How to</span>
+    </button>
+  </li>
+`;
+
+/** People from before these questions keep their plan, and are asked once. */
+const betterFitOffer = () =>
+  !getCare().age &&
+  html`
+    <section class="container section">
+      <div class="panel" id="kegel-offer">
+        <h2>Make this plan yours</h2>
+        <p>Your age and what you notice now decide which exercises you get.</p>
+        <button type="button" class="button button--primary" data-action="care:edit">
+          Answer a few questions
+        </button>
+      </div>
+    </section>
+  `;
+
+function dose(id, plan) {
+  const reps = KEGELS[id].reps(plan);
+  if (id === 'long') return `Hold ${plan.hold} s, ${reps} times`;
+  return id === 'relax' ? pluralize(plan.mode === 'relax' ? 12 : reps, 'slow breath') : `${reps} times`;
+}
+
+function allMoves(profile, { level }) {
+  return html`
+    <ul class="kegel-list">
+      ${getKegelsFor(profile).map((id) =>
+        moveRow(
+          id,
+          KEGELS[id].fromLevel > level ? `From level ${KEGELS[id].fromLevel}` : KEGEL_TEXT[id].helps,
+        ),
+      )}
+    </ul>
+    <p class="small muted">The third exercise changes every round, so you meet them all.</p>
+  `;
+}
+
 function kegelRound(profile) {
   const { care } = profile;
   const plan = getPelvic();
   const isRelax = plan.mode === 'relax';
-  const tips = [...(care.aims ?? []), care.stage].map((key) => PELVIC_TIPS[key]).filter(Boolean);
+  const focus = getKegelNeeds(care).map((need) => FOCUS_TEXT[need])[0];
+  const tips = [
+    ...(isRelax ? [] : getKegelTips(care)),
+    ...[...(care.aims ?? []), care.stage].map((key) => PELVIC_TIPS[key]).filter(Boolean),
+  ];
   return html`
+    ${betterFitOffer()}
     <section class="container section practice-top">
-      <div>${pelvisDemo(plan.mode, care.sex)}</div>
       <div>
         <h1 class="heading-large">${isRelax ? 'Pelvic floor breathing' : 'Kegels'}</h1>
         ${
@@ -88,14 +145,29 @@ function kegelRound(profile) {
             ? html`<p><b>${RELAX_NOTE.title}.</b> ${RELAX_NOTE.body}</p>`
             : html`
                 <p class="lead" id="kegel-plan">
-                  Level ${plan.level}: hold ${plan.hold} s, ${plan.reps} times, then ${plan.quick} quick
-                  squeezes.
+                  Level ${plan.level} of 4${focus && html`. Your focus is ${focus}`}.
                 </p>
               `
         }
-        ${roundsToday()} ${startButton(plan)}
+        ${roundsToday()}
+        <ul class="kegel-list" id="kegel-round">
+          ${plan.moves.map((id) => moveRow(id, dose(id, plan)))}
+        </ul>
+        ${startButton(plan)}
       </div>
+      <div>${kegelDemo(plan.moves[0], care.sex)}</div>
     </section>
+    ${
+      needsErectionCheck(care) &&
+      html`
+        <section class="container section">
+          <div class="panel" id="erection-check">
+            <h2>${ERECTION_CHECK.title}</h2>
+            <p>${ERECTION_CHECK.body}</p>
+          </div>
+        </section>
+      `
+    }
     <div class="container folds">
       ${
         !isRelax &&
@@ -105,6 +177,18 @@ function kegelRound(profile) {
             title: 'Find the right muscles',
             note: 'First time',
             body: checkList(HOW_TO_FIND[care.sex]),
+          })}
+          ${fold({
+            id: 'moves',
+            title: 'All exercises',
+            note: `${getKegelsFor(profile).length} to learn`,
+            body: allMoves(profile, plan),
+          })}
+          ${fold({
+            id: 'achieve',
+            title: 'What you can achieve',
+            note: 'Week by week',
+            body: milestones(care),
           })}
           ${fold({
             id: 'levels',
@@ -149,10 +233,11 @@ export const kegelsView = {
       </p>
     `;
   },
-  mount: playPelvisDemo,
+  mount: playKegelDemo,
 };
 
 onActions({
+  'kegels:guide': ({ dataset }) => openKegelGuide(dataset.id, getCare().sex),
   'kegels:stop'() {
     const undo = saveCare({ ...getCare(), kegels: false });
     navigate('today');

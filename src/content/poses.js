@@ -362,6 +362,15 @@ export const POSE_TEXT = {
   },
 };
 
+const SIT_TO_STAND = still(
+  { h: [88, 112], t: 82, f: [124, 146], a: [116, 106] },
+  { h: [120, 77], t: 90, f: [124, 146], a: [138, 74] },
+  { props: [['bench', 64, 119, 46]] },
+);
+
+/** The pelvic floor exercises that move the whole body, by the names in domain/kegels.js. */
+export const KEGEL_MOVEMENTS = { bridge: POSE_TEXT.bridge.movement, stand: SIT_TO_STAND };
+
 /** Where a round of Kegels is done, by the names in domain/practice.js. */
 export const POSITION_MOVEMENTS = {
   lying: still({ ...ON_BACK, a: [115, 147] }, { ...ON_BACK, a: [115, 147] }),
@@ -376,6 +385,7 @@ export const POSITION_MOVEMENTS = {
     { h: [100, 112], t: 90, f: [134, 146], a: [130, 108] },
     { props: [['bench', 76, 119, 46]] },
   ),
+  chair: SIT_TO_STAND,
   standing: still({ ...STAND, j: ARMS_DOWN }, { ...STAND, j: ARMS_DOWN }),
   moving: still(
     {

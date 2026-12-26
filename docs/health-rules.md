@@ -97,6 +97,14 @@ answers, and checks that no pose breaks these rules:
 | Catheter in                                               | No yoga and no pelvic floor exercises until it is out                                             |
 | Pelvic pain, or trouble starting to pee                   | No squeezes. Breathing that lets the pelvic floor go, and a GP                                    |
 | Anything that puts lifting on hold                        | Yoga and pelvic floor work wait too                                                               |
+| New numbness around the genitals, bottom or inner thighs  | Nothing opens, and the app says to go to A&E or call 999                                          |
+
+A round of Kegels has long holds, quick lifts, one more exercise that changes every round, and belly breathing. The
+rules are in [`src/domain/kegels.js`](../src/domain/kegels.js). Age, what somebody notices about their erections, and
+when they leak choose that third exercise, the tips and the results shown. Which exercise suits which need is our own
+reasoning from what each one trains, not a tested protocol. Nobody pregnant or in the first six months after a birth or
+prostate surgery gets the bridge, and sore knees rule out sit to stand. Rare erections, or few in the morning, always
+come with advice to see a GP.
 
 Pelvic floor training starts at 3 seconds, 5 times, plus 5 quick squeezes, up to three rounds a day, and builds to 10
 seconds, 10 times, over 42 days of practice. The rest is never shorter than the squeeze. When a round fades early, the
@@ -113,6 +121,11 @@ physiotherapist or a GP should review this section before it is relied on.
 - Men: [North Bristol NHS](https://nbt.nhs.uk/our-services/a-z-services/physiotherapy/physiotherapy-patient-information/pelvic-floor-exercises-men/printable/print),
   [Gloucestershire Hospitals](https://www.gloshospitals.nhs.uk/documents/24093/Pelvic_floor_exercises_for_men_GHPI0322_07_25.pdf),
   [Prostate Cancer UK](https://prostatecanceruk.org/prostate-information/living-with-prostate-cancer/pelvic-floor-muscle-exercises/)
+- Erections: [Dorey 2004](https://pubmed.ncbi.nlm.nih.gov/15527607/), 55 men: 40% normal, 35.5% better and 24.5% no better
+  after 6 months. [NHS](https://www.nhs.uk/conditions/erection-problems-erectile-dysfunction/) on causes and when to see a GP
+- Finishing too soon: [Pastore 2014](https://pubmed.ncbi.nlm.nih.gov/24883105/), 40 men, 33 gained control in 12 weeks, with
+  electrical stimulation and biofeedback as well
+- Leaks: [Cochrane 2018](https://www.cochrane.org/CD005654), women only, 67% against 29% cured or improved
 - Women: [Cambridge University Hospitals](https://cuh.nhs.uk/patient-information/female-pelvic-floor-muscle-exercises),
   [NICE QS77](https://www.nice.org.uk/guidance/qs77/chapter/Quality-statement-4-Supervised-pelvic-floor-muscle-training)
 - Tight or painful pelvic floor: [St George's](https://www.stgeorges.nhs.uk/wp-content/uploads/2025/05/PHP_PFR.pdf),

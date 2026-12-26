@@ -88,6 +88,7 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
   await expect(page.locator('.hero [data-action="workout:start"]')).toHaveText('Lift instead');
   await page.clock.install();
   await page.click('.hero [data-action="practice:yoga"]');
+  await expect(page.locator('#player-words h1')).toBeVisible();
   await page.clock.fastForward(400_000);
   await page.click('[data-action="practice:end"]');
   await expect(page.locator('.rounds')).toContainText('1 of 2 this week');
@@ -134,10 +135,15 @@ test('Kegels appear only for somebody with a reason', async ({ page }) => {
   await choose(page, 'sex', 'm');
   await next(page, 'care');
   await next(page, 'care');
-  await page.check('#care-agree');
+  await expect(page.locator('#care-error')).toContainText('Choose one');
+  await choose(page, 'age', 'a30');
+  await next(page, 'care');
   await next(page, 'care');
   await expect(page.locator('#care-error')).toContainText('at least one reason');
   await choose(page, 'aims', 'advised');
+  await next(page, 'care');
+  await next(page, 'care');
+  await page.check('#care-agree');
   await next(page, 'care');
   await expect(page.locator('#kegel-plan')).toBeVisible();
   expect(await tabNames(page)).toEqual(['Today', 'Progress', 'Plan', 'Yoga', 'Kegels']);

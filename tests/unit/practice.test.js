@@ -18,12 +18,12 @@ import {
   countPelvicRounds,
   getFlowSeconds,
   getPelvicPlan,
-  getPelvicSteps,
   getProgrammes,
   getStepsSeconds,
   getYogaSteps,
   suggestProgramme,
 } from '../../src/domain/practice.js';
+import { getKegelSteps } from '../../src/domain/kegels.js';
 import { TODAY, byId, createProfile, createSession, daysAgo } from './helpers.js';
 
 const care = (changes = {}) => ({ sex: 'm', stage: 'none', signs: [], aims: [], ...changes });
@@ -218,7 +218,7 @@ describe('pelvic floor training', () => {
     for (const sex of ['m', 'f', 'x']) {
       const plan = getPelvicPlan(withCare({ sex, signs: ['pain'] }), rounds(50));
       assert.equal(plan.mode, 'relax');
-      assert.deepEqual([...new Set(getPelvicSteps(plan).map(({ type }) => type))], ['in', 'out']);
+      assert.deepEqual([...new Set(getKegelSteps(plan).map(({ type }) => type))], ['in', 'out']);
     }
     assert.equal(getPelvicPlan(withCare({ stage: 'cath' }), {}).mode, 'wait');
     assert.equal(getPelvicPlan(withCare({ stage: 'cath', signs: ['pain'] }), {}).mode, 'wait');
@@ -232,8 +232,8 @@ describe('pelvic floor training', () => {
     for (const days of [0, 7, 21, 42]) {
       const plan = getPelvicPlan(withCare(), rounds(days));
       assert.ok(POSITIONS[plan.position]);
-      for (const { type, seconds } of getPelvicSteps(plan)) assert.ok(PHASES[type] && seconds > 0);
-      assert.ok(getStepsSeconds(getPelvicSteps(plan)) < 6 * 60);
+      for (const { type, seconds } of getKegelSteps(plan)) assert.ok(PHASES[type] && seconds > 0);
+      assert.ok(getStepsSeconds(getKegelSteps(plan)) < 7 * 60);
     }
     for (const sex of ['m', 'f', 'x']) assert.equal(HOW_TO_FIND[sex].length, 3);
   });

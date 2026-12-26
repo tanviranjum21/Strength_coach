@@ -23,6 +23,7 @@ export const getStageOptions = forSex({
 
 export const getSignOptions = forSex({
   pain: { name: 'Pelvic pain, or trouble starting to pee' },
+  numb: { name: 'New numbness around my genitals, bottom or inner thighs' },
   eye: { name: 'Glaucoma, or another problem with eye pressure' },
   bone: { name: 'Osteoporosis, or bones that break easily' },
 });
@@ -38,6 +39,7 @@ const YOGA_AIMS = {
 const KEGEL_AIMS = {
   leaks: { name: 'Bladder leaks' },
   erect: { name: 'Erections', only: 'm' },
+  finish: { name: 'Finishing too soon', only: 'm' },
   advised: { name: 'My GP, midwife or physio told me to' },
   strong: { name: 'To keep them strong', detail: 'In pregnancy, after a birth or as I get older' },
 };
@@ -84,6 +86,10 @@ export const STAGE_NOTES = {
     title: 'Ask your surgical team before you lift',
     body: 'They will say when heavy lifting is safe again. Gentle yoga and pelvic floor work can start before that if they agree.',
   },
+  numb: {
+    title: 'Get medical help now',
+    body: 'New numbness around your genitals or bottom can mean a nerve in your back is being pressed. Go to A&E or call 999, above all with back pain, weak legs, or a change in how you pee or poo. Change your answers here once a doctor has cleared you.',
+  },
   cath: {
     title: 'Wait until your catheter is out',
     body: 'Pelvic floor exercises and yoga open here once it is. Change your answers then, and ask your team when you can lift.',
@@ -119,6 +125,7 @@ export const PELVIC_RULES = [
 export const POSITIONS = {
   lying: 'Lying down with your knees bent',
   side: 'Lying on your side with a pillow between your knees',
+  chair: 'Sitting near the front of a firm chair',
   sitting: 'Sitting tall with your feet flat',
   standing: 'Standing with your feet apart',
   moving: 'Standing, or on a slow walk',
@@ -126,9 +133,7 @@ export const POSITIONS = {
 
 /** Extra lines for what somebody asked for, by aim, then by stage. */
 export const PELVIC_TIPS = {
-  leaks: 'Squeeze just before you cough, sneeze, laugh or lift. It helps stop a leak.',
-  erect:
-    'Stronger pelvic floor muscles can help with erections. See your GP as well, because trouble with erections can be an early sign of heart disease.',
+  erect: 'See your GP about your erections as well. Trouble with them can be an early sign of heart disease.',
   preg: 'These are safe in pregnancy, and make leaks less likely afterwards.',
   baby6: 'Start when it feels comfortable, and only once any catheter is out.',
   meno: 'Leaks are common around menopause, and training helps at any age.',
@@ -145,12 +150,25 @@ export const RELAX_NOTE = {
 
 /** What the player says in each part: the instruction, then a reminder. */
 export const PHASES = {
-  ready: ['Get ready', 'Breathe out and let everything soften.'],
+  ready: ['Get ready', ''],
   squeeze: ['Squeeze and lift', 'Keep breathing.'],
   'let-go': ['Let go', 'Let it drop all the way.'],
-  breathe: ['Rest', 'Breathe slowly.'],
   quick: ['Quick squeeze', 'Strong and short.'],
   'quick-rest': ['Let go', 'All the way.'],
+  half: ['Lift halfway and hold', 'Light and steady. Keep breathing.'],
+  'half-rest': ['Let go', 'Let it drop all the way.'],
+  brace: ['Squeeze', 'Quick and strong.'],
+  cough: ['Cough', 'Keep the lift.'],
+  'cough-rest': ['Let go', 'Take a breath.'],
+  up1: ['First step', 'Only a little.'],
+  up2: ['Second step', 'A bit more.'],
+  up3: ['Third step', 'All the way up.'],
+  loose: ['Let go', 'Nothing left to hold.'],
+  down: ['Lower slowly', 'Stay in control.'],
+  'bridge-up': ['Squeeze, then hips up', 'Breathe out as you lift.'],
+  'bridge-down': ['Hips down, then let go', 'Slowly.'],
+  rise: ['Squeeze and stand up', 'Breathe out as you rise.'],
+  sit: ['Sit down, then let go', 'Slowly.'],
   in: ['Breathe in', 'Let your belly and pelvic floor widen.'],
   out: ['Breathe out', 'No pushing and no squeezing.'],
 };

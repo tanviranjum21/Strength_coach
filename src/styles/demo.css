@@ -222,6 +222,35 @@
   stroke: var(--color-muscle);
 }
 
+.pelvis__lens {
+  fill: var(--color-surface);
+  stroke: var(--color-line-strong);
+  stroke-width: 2;
+}
+
+/* How strong the squeeze is over time */
+.effort {
+  display: block;
+  width: 100%;
+}
+
+.effort__rest {
+  stroke: var(--color-line-strong);
+  stroke-dasharray: 4 5;
+}
+
+.effort__line {
+  fill: none;
+  stroke: var(--color-muscle);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.effort__dot {
+  fill: var(--color-ink);
+}
+
 /* The player around the figure */
 .demo {
   overflow: hidden;

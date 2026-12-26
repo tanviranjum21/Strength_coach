@@ -9,16 +9,39 @@ import {
   test,
 } from './helpers.js';
 
-/** Answers the three questions behind yoga and Kegels. */
-async function answerCare(page, { view = 'yoga', sex, stage = 'none', signs = [], aims = [] }) {
+/** Answers the questions behind yoga or Kegels. */
+async function answerCare(page, answers) {
+  const { view = 'yoga', sex, stage = 'none', signs = [], aims = [] } = answers;
   const next = page.locator('[data-form=care] .button--primary');
   await goTo(page, view);
   await choose(page, 'sex', sex);
   await next.click();
+  if (view === 'kegels') {
+    const { age = 'a40', now = 'fade', morning = 'yes', leak = 'cough' } = answers;
+    await choose(page, 'age', age);
+    await next.click();
+    for (const aim of aims) await choose(page, 'aims', aim);
+    await next.click();
+    if (aims.includes('erect')) {
+      await choose(page, 'now', now);
+      await next.click();
+      await choose(page, 'morning', morning);
+      await next.click();
+    }
+    if (aims.includes('leaks')) {
+      await choose(page, 'leak', leak);
+      await next.click();
+    }
+    await expect(page.locator('#care-question')).toHaveText('What you can achieve');
+    await expect(page.locator('.milestones li')).toHaveCount(5);
+    await next.click();
+  }
   await choose(page, 'stage', stage);
   for (const sign of signs) await choose(page, 'signs', sign);
-  await next.click();
-  for (const aim of aims) await choose(page, 'aims', aim);
+  if (view === 'yoga') {
+    await next.click();
+    for (const aim of aims) await choose(page, 'aims', aim);
+  }
   await page.check('#care-agree');
   await next.click();
 }
@@ -123,7 +146,9 @@ test('Kegels run a whole round, count it, and ease off when asked', async ({ pag
   test.slow();
   await page.clock.install();
   await open(page, { view: 'kegels', sex: 'm', aims: ['leaks'] });
-  await expect(page.locator('#kegel-plan')).toContainText('hold 3 s, 5 times');
+  await expect(page.locator('#kegel-plan')).toContainText('no leaks when you cough');
+  await expect(page.locator('#kegel-round')).toContainText('Hold 3 s, 5 times');
+  await expect(page.locator('#kegel-round')).toContainText('Squeeze before a cough');
   await openRow(page, 'find');
   await expect(page.locator('#fold-find')).toContainText('testicles');
   for (let round = 1; round <= 3; round++) {
@@ -137,7 +162,7 @@ test('Kegels run a whole round, count it, and ease off when asked', async ({ pag
     await page.clock.runFor(800);
     expect(await floor.getAttribute('d')).not.toBe(start);
     // The first runs to its end. Half a round is enough for the others.
-    await page.clock.runFor(round === 1 ? 80_000 : 30_000);
+    for (let second = 0; second < (round === 1 ? 170 : 75); second++) await page.clock.fastForward(1000);
     if (round > 1) await page.click('[data-action="practice:end"]');
     await page.click('#feel-hard');
     await expect(page.locator('#feel-hard')).toHaveAttribute('aria-pressed', 'true');
@@ -227,4 +252,45 @@ test('Kegels have their own screen, with a moving picture that can be paused', a
   await expect(page.locator('.site-nav a[href="#kegels"]')).toBeHidden();
   await page.locator('#toast button').click();
   await expect(page.locator('.site-nav a[href="#kegels"]')).toBeVisible();
+});
+
+test('erection answers shape the plan, and every exercise shows how and what to avoid', async ({ page }) => {
+  await open(page, { view: 'kegels', sex: 'm', age: 'a50', aims: ['erect'], now: 'rare', morning: 'no' });
+  expect((await getSaved(page)).profile.care).toMatchObject({ age: 'a50', now: 'rare', morning: 'no' });
+  await expect(page.locator('#kegel-plan')).toContainText('with your GP');
+  await expect(page.locator('#erection-check')).toContainText('heart disease');
+  await expect(page.locator('#kegel-round li')).toHaveCount(4);
+
+  await page.locator('#kegel-round [data-id="half"]').click();
+  const guide = page.locator('#dialog');
+  await expect(guide).toContainText('How to do it');
+  await expect(guide.locator('.mistakes li')).toHaveCount(3);
+  const floor = guide.locator('.pelvis__floor');
+  const first = await floor.getAttribute('d');
+  await expect.poll(() => floor.getAttribute('d')).not.toBe(first);
+  await page.click('[data-action="dialog:close"]');
+
+  await openRow(page, 'achieve');
+  await expect(page.locator('#fold-achieve')).toContainText('40 in 100');
+  await openRow(page, 'moves');
+  await expect(page.locator('#fold-moves li')).toHaveCount(8);
+  await page.locator('#fold-moves [data-id="bridge"]').click();
+  await expect(guide.locator('.pelvis__lens')).toBeVisible();
+  await expect(guide).toContainText('Arching your lower back');
+  await expectNoSidewaysScroll(page);
+  await page.click('[data-action="dialog:close"]');
+
+  // A skip goes to the next exercise, not to the next squeeze.
+  await page.click('[data-action="practice:pelvic"]');
+  await expect(page.locator('#player-words')).toContainText('Exercise 1 of 4');
+  await page.click('[data-action="practice:skip"]');
+  await expect(page.locator('#player-words h1')).toHaveText('Quick lifts');
+  await page.click('[data-action="practice:back"]');
+  await expect(page.locator('#player-words h1')).toHaveText('Long hold');
+});
+
+test('new numbness opens nothing and says where to go', async ({ page }) => {
+  await open(page, { view: 'kegels', sex: 'm', aims: ['strong'], signs: ['numb'] });
+  await expect(page.locator('#stage-note')).toContainText('999');
+  await expect(page.locator('[data-action^="practice:"]')).toHaveCount(0);
 });

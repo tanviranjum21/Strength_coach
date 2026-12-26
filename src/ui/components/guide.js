@@ -7,9 +7,10 @@ import { html } from '../html.js';
 import { demoPlayer, demoThumbnail } from './demo.js';
 import { icon } from './icons.js';
 
-export const mistakeList = (id) => html`
+/** @param {[mistake: string, fix: string][]} items */
+export const mistakes = (items) => html`
   <ol class="mistakes">
-    ${MISTAKES[id].map(
+    ${items.map(
       ([mistake, fix]) => html`
         <li>
           <p class="mistakes__wrong">${icon('cross')}<b>${mistake}</b></p>
@@ -19,6 +20,8 @@ export const mistakeList = (id) => html`
     )}
   </ol>
 `;
+
+export const mistakeList = (id) => mistakes(MISTAKES[id]);
 
 export function openGuide(id, footer = null) {
   const { name, cue } = EXERCISE_BY_ID[id];

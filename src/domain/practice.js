@@ -3,6 +3,7 @@
  * `sex` (m, f, or x for both), `stage`, `signs`, `aims`. Finished sessions are in the `practice` collection.
  * The reasons and sources are in docs/health-rules.md. Keep the two in step.
  */
+import { getRoundMoves } from './kegels.js';
 import { addDays } from './dates.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { hasCondition, needsGentlePlan } from './health.js';
@@ -83,7 +84,8 @@ export const PROGRAMMES = {
 /** Stages where only one gentle programme fits. */
 const STAGE_PROGRAMME = { preg: 'pregnancy', baby6: 'recovery', pros: 'recovery' };
 /** Nothing at all until the hospital team says so. */
-export const isWaitingForTeam = (care) => care?.stage === 'cath';
+/** With a catheter in, or numbness that needs a doctor today, nothing opens. */
+export const isWaitingForTeam = (care) => care?.stage === 'cath' || Boolean(care?.signs?.includes('numb'));
 
 /** An easier pose that does the same job, tried before a pose is left out. */
 const STAND_INS = {
@@ -284,13 +286,13 @@ export const countPelvicRounds = (practice, today) =>
 
 /**
  * Squeezing makes a tight or painful pelvic floor worse, so those people get letting go instead.
- * @returns {{ mode: 'wait'|'relax'|'squeeze', level?: number, hold?: number, rest?: number, reps?: number,
+ * @returns {{ mode: 'wait'|'relax'|'squeeze', moves?: string[], level?: number, hold?: number, rest?: number, reps?: number,
  *   quick?: number, position?: string, daysToNext?: number }}
  */
 export function getPelvicPlan(profile, practice) {
   const { care } = profile;
   if (isWaitingForTeam(care)) return { mode: 'wait' };
-  if (care.signs?.includes('pain')) return { mode: 'relax' };
+  if (care.signs?.includes('pain')) return { mode: 'relax', moves: ['relax'] };
   const done = Object.values(practice)
     .filter((entry) => isPelvic(entry) && entry.program === 'squeeze')
     .sort((a, b) => a.at - b.at);
@@ -302,6 +304,7 @@ export function getPelvicPlan(profile, practice) {
   const next = PELVIC_LEVELS[earned + 1];
   return {
     mode: 'squeeze',
+    moves: getRoundMoves(profile, { level: level + 1, roundsDone: done.length }),
     level: level + 1,
     hold,
     // Letting go fully matters as much as the squeeze.
@@ -311,33 +314,6 @@ export function getPelvicPlan(profile, practice) {
     position,
     daysToNext: next ? next.fromDays - days : 0,
   };
-}
-
-const RELAX_BREATHS = 12;
-
-/** @returns {{ type: string, seconds: number, count?: number, of?: number }[]} */
-export function getPelvicSteps(plan) {
-  if (plan.mode === 'relax') {
-    return Array.from({ length: RELAX_BREATHS }, (_, i) => [
-      { type: 'in', seconds: 4, count: i + 1, of: RELAX_BREATHS },
-      { type: 'out', seconds: 6, count: i + 1, of: RELAX_BREATHS },
-    ]).flat();
-  }
-  const slow = Array.from({ length: plan.reps }, (_, i) => [
-    { type: 'squeeze', seconds: plan.hold, count: i + 1, of: plan.reps },
-    { type: 'let-go', seconds: plan.rest, count: i + 1, of: plan.reps },
-  ]).flat();
-  const quick = Array.from({ length: plan.quick }, (_, i) => [
-    { type: 'quick', seconds: 1, count: i + 1, of: plan.quick },
-    { type: 'quick-rest', seconds: 2, count: i + 1, of: plan.quick },
-  ]).flat();
-  return [
-    { type: 'ready', seconds: 10 },
-    ...slow,
-    { type: 'breathe', seconds: 8 },
-    ...quick,
-    { type: 'breathe', seconds: 10 },
-  ];
 }
 
 export const getStepsSeconds = (steps) => steps.reduce((total, { seconds }) => total + seconds, 0);

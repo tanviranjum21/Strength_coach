@@ -1,15 +1,18 @@
 /** The player: one pose or one squeeze at a time, with nothing else on the screen. */
 import { formatClock, pluralize } from '../../content/format.js';
+import { KEGEL_TEXT } from '../../content/kegels.js';
 import { POSE_TEXT, POSITION_MOVEMENTS } from '../../content/poses.js';
 import { PELVIC_NAMES, PHASES, POSITIONS, PROGRAMME_TEXT, describePractice } from '../../content/practice.js';
-import { getPelvicSteps, getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
+import { KEGELS, getKegelSteps } from '../../domain/kegels.js';
+import { getStepsSeconds, getYogaSteps, needsSugarNearby } from '../../domain/practice.js';
 import { getWeekGoal } from '../../domain/training.js';
 import { getPelvic, logPractice, ratePractice } from '../../services/practice.js';
 import { getProfile } from '../../services/selectors.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
-import { drawPelvis, getPelvisMoment, pelvisKey } from '../components/pelvis.js';
+import { drawKegelMove } from '../components/kegel-demo.js';
+import { pelvisKey } from '../components/pelvis.js';
 import { rounds } from '../components/rounds.js';
 import { icon } from '../components/icons.js';
 import { onActions } from '../events.js';
@@ -29,6 +32,8 @@ const MOVE_SECONDS = 3;
 const ENOUGH = 0.5;
 
 const wantsStillness = matchMedia('(prefers-reduced-motion: reduce)');
+/** The parts that ask for something. Letting go stays silent. */
+const BUZZES = new Set(['squeeze', 'quick', 'half', 'brace', 'up1', 'up2', 'up3', 'bridge-up', 'rise', 'in']);
 const ease = (share) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, share)))) / 2;
 
 /**
@@ -74,7 +79,7 @@ export function stopPractice() {
 
 /** Pelvic floor rounds only buzz, so they can be done anywhere without anyone hearing. */
 function signal({ type }) {
-  if (run.kind === 'pelvic') return ['squeeze', 'quick', 'in'].includes(type) ? buzz() : undefined;
+  if (run.kind === 'pelvic') return BUZZES.has(type) ? buzz() : undefined;
   if (type === 'hold') shortBeep();
   else announce();
 }
@@ -120,10 +125,20 @@ function tick() {
   else showTime();
 }
 
+/** Skips a whole exercise. Going back starts this one again, or the one before if it has only just begun. */
+function findExercise(direction) {
+  const { steps, index } = run;
+  const starts = steps.flatMap(({ type }, i) => (type === 'ready' ? [i] : []));
+  if (!starts.length) return index + direction;
+  return direction > 0
+    ? (starts.find((start) => start > index) ?? steps.length)
+    : (starts.findLast((start) => start < index) ?? 0);
+}
+
 /** Poses are skipped whole: getting ready and holding belong together. */
 function findNeighbour(direction) {
   const { steps, index, kind } = run;
-  if (kind === 'pelvic') return index + direction;
+  if (kind === 'pelvic') return findExercise(direction);
   if (direction > 0) {
     const next = steps.findIndex(({ type }, i) => i > index && type === 'settle');
     return next < 0 ? steps.length : next;
@@ -152,14 +167,16 @@ function drawPose() {
   $('#player-figure').innerHTML = `<g ${mirror}>${drawFigure(movement, muscles, getShare(step))}</g>`;
 }
 
+const getPosition = (move) => KEGELS[move].position ?? run.position;
+
 /** The position first, then the muscles themselves. */
 function drawKegel() {
-  const { type } = run.steps[run.index];
-  const movement = POSITION_MOVEMENTS[run.position];
+  const { type, move } = run.steps[run.index];
+  const movement = POSITION_MOVEMENTS[getPosition(move)];
   const isGettingReady = type === 'ready' && movement;
   $('#player-figure').innerHTML = isGettingReady
     ? drawFigure(movement, [], wantsStillness.matches ? 0 : ease(1 - Math.abs((run.time % 2) - 1)))
-    : drawPelvis(getPelvisMoment(type, run.time), run.sex);
+    : drawKegelMove(move, type, run.time, run.sex);
   // Hidden, but its space stays, so nothing jumps.
   $('#player-key').style.visibility = isGettingReady ? 'hidden' : '';
 }
@@ -183,9 +200,16 @@ const drawNow = () => (run.kind === 'pelvic' ? drawKegel() : drawPose());
 
 function getWords(step) {
   if (run.kind === 'pelvic') {
+    const { name, short } = KEGEL_TEXT[step.move];
+    if (step.type === 'ready') {
+      return {
+        title: name,
+        detail: `${POSITIONS[getPosition(step.move)]}. ${short}`,
+        count: `Exercise ${step.count} of ${step.of}`,
+      };
+    }
     const [title, detail] = PHASES[step.type];
-    const position = step.type === 'ready' && run.position ? `${POSITIONS[run.position]}. ` : '';
-    return { title, detail: `${position}${detail}`, count: step.of && `${step.count} of ${step.of}` };
+    return { title, detail, count: `${name}, ${step.count} of ${step.of}` };
   }
   const { name, how } = POSE_TEXT[step.pose];
   const side = step.side && (step.side === 1 ? 'First side' : 'Other side');
@@ -358,7 +382,7 @@ onActions({
       program: plan.mode,
       name: PELVIC_NAMES[plan.mode],
       position: plan.position,
-      steps: getPelvicSteps(plan),
+      steps: getKegelSteps(plan),
     });
   },
   'practice:voice'(button) {
