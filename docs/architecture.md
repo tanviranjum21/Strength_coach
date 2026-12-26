@@ -38,6 +38,15 @@ Each saved item is one row in `public.entries`:
 > Field names such as `eq`, `rem` or `ex` are short because they are already stored in people's logs. Renaming one
 > needs a migration, so give it a clear name in code and leave the stored one alone.
 
+## Accounts
+
+- People sign in with a password, and nothing else. A link in an email confirms an address or lets somebody
+  choose a new password, but it never signs anyone in. Sessions in the address are not used.
+- What was logged without an account moves into one only after signing in with a password on that device.
+- A page belongs to whoever was signed in when it opened. When that changes in another tab, it saves nothing
+  more and starts afresh.
+- The database checks that every row is filed under its owner, and limits the size of rows and accounts.
+
 ## Working without signal
 
 The app installs from the browser (`manifest.webmanifest`) and opens with no connection.

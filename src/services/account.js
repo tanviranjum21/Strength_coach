@@ -1,16 +1,18 @@
 /** Sign-in and the person's rows in Supabase. `account` is null when config.js has no project. */
 import { config } from '../config.js';
-import { removeLocal } from './storage.js';
+import { readLocal, removeLocal, writeLocal } from './storage.js';
 
 const SESSION_KEY = 'coach-auth';
 const PAGE_SIZE = 1000;
 const RETRY_MS = 10_000;
 
+const OFFLINE = /fetch|network/i;
 const FRIENDLY_ERRORS = [
   [/invalid login/i, 'That email and password do not match.'],
   [/already registered/i, 'That email already has an account. Sign in instead.'],
   [/not confirmed/i, 'Confirm your email first. Check your inbox for the link.'],
-  [/fetch|network/i, 'No connection. Try again when you are online.'],
+  [/session|token|jwt/i, 'That link no longer works. Ask for a new one.'],
+  [OFFLINE, 'No connection. Try again when you are online.'],
 ];
 
 const toFriendlyMessage = ({ message }) =>
@@ -25,8 +27,39 @@ function getRememberedUser() {
   }
 }
 
-function createAccount(client) {
+/** The address inside a token, only to show whose password is about to change. */
+function readEmail(token) {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).email ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * What a link in an email brought along. It never signs anybody in: anyone can send a link to their own
+ * account, and the log on this device would then go to them. People always sign in with a password.
+ * @returns {{ message: string, tokens?: { access_token: string, refresh_token: string } } | null}
+ */
+function takeLink() {
+  const found = new URLSearchParams(location.hash.slice(1));
+  const [token, refreshToken] = [found.get('access_token'), found.get('refresh_token')];
+  if (!token && !found.has('error')) return null;
+  history.replaceState(null, '', `${location.pathname}#account`);
+  if (!token) return { message: 'That link no longer works. Ask for a new one.' };
+  if (found.get('type') === 'recovery' && refreshToken) {
+    return { message: '', tokens: { access_token: token, refresh_token: refreshToken } };
+  }
+  return { message: getRememberedUser() ? '' : 'Your email is confirmed. Sign in to go on.' };
+}
+
+/** @param {() => object} createRecoveryClient Makes a client that remembers nothing. */
+function createAccount(client, createRecoveryClient) {
   const siteUrl = location.origin + location.pathname;
+  const link = takeLink();
+  /** Whose page this is. Another tab can sign out, or sign somebody else in, while this one is open. */
+  const userAtStart = getRememberedUser()?.id ?? null;
+  const isSamePerson = () => (getRememberedUser()?.id ?? null) === userAtStart;
   const listeners = [];
   let rows = null;
   let saveCount = 0;
@@ -63,6 +96,7 @@ function createAccount(client) {
     } finally {
       isLoading = false;
     }
+    if (!isSamePerson()) return leaveIfChanged();
     // Outside the try: a fault in the page must be reported, not mistaken for a lost connection.
     for (const listener of listeners) listener(rows);
   }
@@ -71,6 +105,25 @@ function createAccount(client) {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh();
   });
+
+  /** Starts afresh when this page no longer belongs to whoever is signed in. Unsent changes are kept. */
+  function leaveIfChanged() {
+    if (account.isBusy || isSamePerson()) return;
+    removeLocal(`data:${userAtStart}`, `drafts:${userAtStart}`, 'rest');
+    location.reload();
+  }
+
+  function assertSamePerson() {
+    if (!isSamePerson()) throw new Error('Someone else is signed in now.');
+  }
+
+  /** Only signing in here, with a password, may move what was logged without an account into one. */
+  function adoptLocalEntries({ session, user }) {
+    if (!session) return false;
+    writeLocal('adopt', user.id);
+    removeLocal('drafts:local');
+    return true;
+  }
 
   async function run(request) {
     const { data, error } = await request;
@@ -81,18 +134,23 @@ function createAccount(client) {
   /** Clears this person's copy, so the next person on a shared device does not see it. */
   async function endSession(userId) {
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
-    removeLocal(`data:${userId}`, `dirty:${userId}`, 'last', 'drafts', 'rest');
+    removeLocal(`data:${userId}`, `dirty:${userId}`, `drafts:${userId}`, 'last', 'rest');
+    // They had moved into this account, even if it was never reached to say so.
+    if (readLocal('adopt') === userId) removeLocal('data:local', 'dirty:local', 'adopt');
     localStorage.removeItem(SESSION_KEY);
   }
 
-  const userAtStart = getRememberedUser()?.id;
   const account = {
     /** True after a password reset link was opened. */
-    isRecovering: false,
+    isRecovering: Boolean(link?.tokens),
+    recoveringEmail: link?.tokens ? readEmail(link.tokens.access_token) : '',
+    /** What to say about a link that was opened, or an empty string. */
+    linkMessage: link?.message ?? '',
     /** True while a form is being sent, so the page does not reload underneath it. */
     isBusy: false,
 
-    getUserId: () => getRememberedUser()?.id ?? null,
+    isSamePerson,
+    getUserId: () => userAtStart,
     getEmail: () => getRememberedUser()?.email || '',
     getName: () => String(getRememberedUser()?.user_metadata?.name || ''),
 
@@ -103,68 +161,68 @@ function createAccount(client) {
       else refresh();
     },
     async saveRow(path, data) {
+      assertSamePerson();
       const { error } = await client
         .from('entries')
-        .upsert({ user_id: account.getUserId(), path, data, updated_at: new Date().toISOString() });
+        .upsert({ user_id: userAtStart, path, data, updated_at: new Date().toISOString() });
       saveCount++;
       if (error) throw error;
       rows?.set(path, data);
     },
     async deleteRow(path) {
-      const { error } = await client
-        .from('entries')
-        .delete()
-        .eq('user_id', account.getUserId())
-        .eq('path', path);
+      assertSamePerson();
+      const { error } = await client.from('entries').delete().eq('user_id', userAtStart).eq('path', path);
       saveCount++;
       if (error) throw error;
       rows?.delete(path);
     },
 
-    signIn: (email, password) => run(client.auth.signInWithPassword({ email, password })),
+    async signIn(email, password) {
+      adoptLocalEntries(await run(client.auth.signInWithPassword({ email, password })));
+    },
     /** Resolves to true when signed in at once, false when the email must be confirmed first. */
     async signUp(email, password, name) {
       const options = { emailRedirectTo: siteUrl, data: { name } };
-      const { session } = await run(client.auth.signUp({ email, password, options }));
-      return Boolean(session);
+      return adoptLocalEntries(await run(client.auth.signUp({ email, password, options })));
     },
-    sendPasswordReset: (email) => run(client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl })),
-    setPassword: (password) => run(client.auth.updateUser({ password })),
+    /** Only a lost connection is an error: any other answer would tell whether the email has an account. */
+    async sendPasswordReset(email) {
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl });
+      if (error && OFFLINE.test(error.message)) throw new Error(toFriendlyMessage(error));
+    },
+    /** Finishes a password reset, and signs that account out everywhere. */
+    async setPassword(password) {
+      const { auth } = createRecoveryClient();
+      await run(auth.setSession(link.tokens));
+      await run(auth.updateUser({ password }));
+      await auth.signOut({ scope: 'global' }).catch(() => {});
+      account.isRecovering = false;
+    },
     /** Runs a function in the database. */
     call: (name) => run(client.rpc(name)),
-    signOut: () => endSession(account.getUserId()),
+    signOut: () => endSession(userAtStart),
     async deleteAccount() {
-      const userId = account.getUserId();
+      assertSamePerson();
       await account.call('delete_my_account');
-      await endSession(userId);
+      await endSession(userAtStart);
     },
   };
 
-  client.auth.onAuthStateChange((event) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      account.isRecovering = true;
-      location.hash = 'account';
-      dispatchEvent(new Event('hashchange'));
-      return;
-    }
-    // A confirmation link signs the person in after the page has opened.
-    const signedInByLink = event === 'SIGNED_IN' && !userAtStart && !account.isBusy && getRememberedUser();
-    if (signedInByLink) {
-      setTimeout(() => {
-        if (!account.isRecovering) location.replace(siteUrl);
-      }, 300);
-    }
-  });
+  client.auth.onAuthStateChange(leaveIfChanged);
+  addEventListener('storage', ({ key }) => key === SESSION_KEY && leaveIfChanged());
 
   return account;
 }
 
 const isConfigured = Boolean(config.supabaseUrl && config.supabaseKey && globalThis.supabase);
 
+const createClient = (auth) =>
+  globalThis.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
+    auth: { detectSessionInUrl: false, ...auth },
+  });
+
 export const account = isConfigured
-  ? createAccount(
-      globalThis.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
-        auth: { storageKey: SESSION_KEY },
-      }),
+  ? createAccount(createClient({ storageKey: SESSION_KEY }), () =>
+      createClient({ storageKey: `${SESSION_KEY}-reset`, persistSession: false, autoRefreshToken: false }),
     )
   : null;

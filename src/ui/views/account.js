@@ -1,7 +1,7 @@
 /** Signing in, creating an account, and account settings. */
 import { getFinishedSessions } from '../../domain/schedule.js';
 import { account } from '../../services/account.js';
-import { turnOffPush } from '../../services/push.js';
+import { forgetSubscription, turnOffPush } from '../../services/push.js';
 import { getName } from '../../services/selectors.js';
 import { cancelScheduledSaves, countPending, sendPending, state, userId } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
@@ -12,11 +12,13 @@ import { $, html } from '../html.js';
 import { navigate, render } from '../router.js';
 
 const MIN_PASSWORD = 8;
+const RESET_PAUSE_MS = 60_000;
 
 /** @type {'in'|'up'|null} Chosen tab, or null to pick the likelier one. */
-let mode = null;
+let mode = account?.linkMessage ? 'in' : null;
 let typedEmail = '';
-let message = '';
+let message = account?.linkMessage ?? '';
+let resetAllowedAt = 0;
 
 const getMode = () => mode ?? (state.profile ? 'up' : 'in');
 
@@ -70,7 +72,10 @@ const messageLine = () => html`<p class="form-message" id="account-message" role
 const COPY = {
   in: {
     title: 'Welcome back',
-    lead: () => 'Your plan, streak and progress are where you left them.',
+    lead: () =>
+      state.profile
+        ? 'What is logged on this device moves into the account you sign in to.'
+        : 'Your plan, streak and progress are where you left them.',
     button: 'Sign in',
   },
   up: {
@@ -157,6 +162,7 @@ function signInScreen() {
 const newPasswordScreen = () => html`
   <section class="container container--narrow section">
     <h1>Choose a new password</h1>
+    ${account.recoveringEmail && html`<p class="lead">For <b>${account.recoveringEmail}</b>.</p>`}
     <form class="stack" data-form="new-password">
       ${passwordField(`New password, at least ${MIN_PASSWORD} characters`, 'new-password')}
       <button class="button button--primary button--large">Save password</button>
@@ -248,8 +254,13 @@ onActions({
       return showMessage('Enter your email first, then choose Forgot your password.');
     }
     return submit(async () => {
-      await account.sendPasswordReset(input.value.trim());
-      showMessage('If that email has an account, a reset link is on its way.');
+      if (Date.now() >= resetAllowedAt) {
+        await account.sendPasswordReset(input.value.trim());
+        resetAllowedAt = Date.now() + RESET_PAUSE_MS;
+      }
+      showMessage(
+        'If that email has an account, a reset link is on its way. It can take a few minutes. Then you can ask again.',
+      );
     });
   },
   'account:sign-out': signOut,
@@ -277,7 +288,9 @@ onForms({
   'new-password': (form) =>
     submit(async () => {
       await account.setPassword(form.elements.password.value);
-      reopenAt('today');
+      mode = 'in';
+      message = 'Password saved. Sign in with it.';
+      render();
     }),
   'delete-account'(form) {
     if (form.elements.confirmation.value.trim() !== 'DELETE') {
@@ -286,6 +299,7 @@ onForms({
     return submit(async () => {
       cancelScheduledSaves();
       await account.deleteAccount();
+      await forgetSubscription();
       reopenAt('account');
     });
   },

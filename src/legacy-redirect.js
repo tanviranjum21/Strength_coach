@@ -18,5 +18,11 @@
     });
 
   if (hasUnsentEntries) document.documentElement.dataset.moved = 'my-strength-coach.vercel.app';
-  else location.replace(NEW_ADDRESS + location.hash);
+  else {
+    // Everything is in the account, so nobody's log or sign-in stays behind here.
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('coach:') || key.startsWith('coach-auth'))
+      .forEach((key) => localStorage.removeItem(key));
+    location.replace(NEW_ADDRESS + location.hash);
+  }
 })();

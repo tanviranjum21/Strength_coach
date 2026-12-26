@@ -24,6 +24,7 @@ async function pretendPush(page, { answer = 'granted' } = {}) {
     Object.defineProperty(Navigator.prototype, 'serviceWorker', {
       value: Object.assign(new EventTarget(), {
         ready: Promise.resolve({ pushManager }),
+        getRegistration: async () => ({ pushManager }),
         controller: null,
         register: () => Promise.reject(new Error('none in this test')),
       }),

@@ -140,7 +140,10 @@ describe('the push function', () => {
       delete process.env.VAPID_PRIVATE_KEY;
     });
     const forgotten = [];
+    let portions = 0;
     t.mock.method(globalThis, 'fetch', async (address, { body }) => {
+      if (address.endsWith('claim_pushes') && ++portions > 2) return Response.json([]);
+      if (address.endsWith('claim_pushes') && portions === 2) return Response.json([send('ok')]);
       if (address.endsWith('claim_pushes'))
         return Response.json([
           send('ok'),
@@ -150,12 +153,12 @@ describe('the push function', () => {
         ]);
       if (address.endsWith('forget_devices')) {
         forgotten.push(...JSON.parse(body).endpoints);
-        return new Response(null, { status: 204 });
+        return new Response(null, { status: 500 }); // Must not stop the rest.
       }
       return new Response(null, { status: { ok: 201, gone: 410, broken: 500 }[address.split('/').at(-1)] });
     });
     const answer = await (await ask(JSON.stringify({ token: 'a'.repeat(64) }))).json();
-    assert.deepEqual(answer, { sent: 1, gone: 2, failed: 1 });
+    assert.deepEqual(answer, { sent: 2, gone: 2, failed: 1 });
     assert.deepEqual(forgotten, ['https://fcm.googleapis.com/gone', 'https://evil.test/']);
   });
 

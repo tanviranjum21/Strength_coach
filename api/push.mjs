@@ -25,6 +25,7 @@ const HOURS_12 = 12 * 60 * 60;
 const KEEP_FOR_SECONDS = 60 * 60;
 const TIMEOUT_MS = 10_000;
 const AT_ONCE = 25;
+const WORK_MS = 15_000;
 const RECORD_SIZE = 4096;
 
 const encode = (value) => Buffer.from(value).toString('base64url');
@@ -120,20 +121,34 @@ async function send({ endpoint, p256dh, auth, title, body, url }, privateKey) {
   }
 }
 
+/** Tidying up. When it fails, the next reminder tries again, and this one still goes to everybody else. */
+async function forget(endpoints, token) {
+  try {
+    await callDatabase('forget_devices', { t: token, endpoints });
+  } catch (error) {
+    console.error(`Devices not forgotten: ${error.message}`);
+  }
+}
+
 export async function POST(request) {
   const { token } = (await request.json().catch(() => null)) ?? {};
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!TOKEN.test(token)) return Response.json({ error: 'No' }, { status: 403 });
   if (!privateKey) return Response.json({ error: 'VAPID_PRIVATE_KEY is not set' }, { status: 500 });
 
-  const messages = await callDatabase('claim_pushes', { t: token });
   const totals = { sent: 0, gone: 0, failed: 0 };
-  for (let i = 0; i < messages.length; i += AT_ONCE) {
-    const batch = messages.slice(i, i + AT_ONCE);
-    const results = await Promise.all(batch.map((message) => send(message, privateKey)));
-    for (const result of results) totals[result]++;
-    const gone = batch.filter((_, at) => results[at] === 'gone').map(({ endpoint }) => endpoint);
-    if (gone.length) await callDatabase('forget_devices', { t: token, endpoints: gone });
+  const stopAt = Date.now() + WORK_MS;
+  // In portions, so that a lost answer costs a few reminders and not all of them.
+  while (Date.now() < stopAt) {
+    const messages = await callDatabase('claim_pushes', { t: token });
+    if (!messages.length) break;
+    for (let i = 0; i < messages.length; i += AT_ONCE) {
+      const batch = messages.slice(i, i + AT_ONCE);
+      const results = await Promise.all(batch.map((message) => send(message, privateKey)));
+      for (const result of results) totals[result]++;
+      const gone = batch.filter((_, at) => results[at] === 'gone').map(({ endpoint }) => endpoint);
+      if (gone.length) await forget(gone, token);
+    }
   }
   return Response.json(totals);
 }

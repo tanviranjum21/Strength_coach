@@ -31,8 +31,9 @@ create table if not exists private.push_queue (
 -- Days with a finished workout or yoga. Kegels do not count. Same rule as getTrainedDays() in src/domain/training.js.
 create or replace function private.trained(uid uuid) returns date[]
 language sql stable set search_path = '' as $$
+  -- The last eight years are plenty, and keep the work small whatever somebody has saved.
   select coalesce(array_agg(distinct (data->>'date')::date), '{}') from public.entries
-  where user_id = uid and (
+  where user_id = uid and data->>'date' between (current_date - 3000)::text and (current_date + 1)::text and (
     (path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done')
     or (path like 'data/users/' || uid || '/lists/practice/%' and data->>'kind' = 'yoga'))
 $$;
@@ -59,6 +60,7 @@ create or replace function private.steps_kept(uid uuid) returns date[]
 language sql stable set search_path = '' as $$
   select coalesce(array_agg(distinct (data->>'date')::date), '{}') from public.entries
   where user_id = uid and path like 'data/users/' || uid || '/lists/days/%'
+    and data->>'date' between (current_date - 3000)::text and (current_date + 1)::text
     and jsonb_typeof(data->'kept') = 'object' and jsonb_path_exists(data, '$.kept.* ? (@ == true)')
 $$;
 
@@ -104,7 +106,10 @@ begin
   last_sent := case channel when 'push' then l.push_last_for else l.last_for end;
   select array_agg(distinct x::int) into days from jsonb_array_elements_text(r->'days') x where x ~ '^[0-6]$';
   if days is null then return; end if;
-  t := (r->>'time')::time; now_l := at at time zone (r->>'tz'); today := now_l::date; done := private.trained(uid);
+  t := (r->>'time')::time; now_l := at at time zone (r->>'tz'); today := now_l::date;
+  -- Most people are not due, so look at the clock before reading anybody's log.
+  if not exists (select 1 from unnest(array[today, today + 1]) x where now_l >= x + t - interval '30 minutes' and now_l < x + t + interval '15 minutes') then return; end if;
+  done := private.trained(uid);
   -- Three quiet weeks: stop writing until they train or switch reminders on again.
   if greatest((select max(x) from unnest(done) x), on_at::date) < today - 21 then return; end if;
   n := private.day_streak(uid, r, today);
@@ -259,11 +264,15 @@ end $$;
 
 -- The "stop" link in each email. Works without signing in, and says nothing about whether the code was real.
 create or replace function public.stop_reminders(t uuid) returns void
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+begin
   update private.reminder_log set stopped_at = now() where token = t;
-  update public.entries e set data = jsonb_set(e.data, '{rem,email}', 'false') from private.reminder_log g
-    where g.token = t and e.user_id = g.user_id and e.path = 'data/users/' || g.user_id || '/profile' and e.data ? 'rem';
-$$;
+  begin -- So the app shows it too. Stopping counts even when this cannot be saved.
+    update public.entries e set data = jsonb_set(e.data, '{rem,email}', 'false') from private.reminder_log g
+      where g.token = t and e.user_id = g.user_id and e.path = 'data/users/' || g.user_id || '/profile' and e.data ? 'rem';
+  exception when others then raise warning 'reminders stopped, but not shown in the app: %', sqlerrm;
+  end;
+end $$;
 revoke all on function public.stop_reminders(uuid) from public;
 grant execute on function public.stop_reminders(uuid) to anon, authenticated;
 
@@ -326,24 +335,26 @@ do $$ begin
   end if;
 end $$;
 
--- For api/push.mjs only: hands over what is waiting, once, to whoever holds the token.
+-- For api/push.mjs only: hands over what is waiting, once and in small portions, to whoever holds the token.
 create or replace function public.claim_pushes(t text)
 returns table (endpoint text, p256dh text, auth text, title text, body text, url text)
 language sql volatile security definer set search_path = '' as $$
-  with taken as (delete from private.push_queue where t = private.secret('push_token') returning *)
+  with taken as (delete from private.push_queue where id in (
+    select id from private.push_queue where t = private.secret('push_token') order by id limit 50 for update skip locked) returning *)
   select e.data->>'endpoint', e.data->>'p256dh', e.data->>'auth', q.title, q.body, './'
   from taken q cross join lateral (
     -- The newest ten, so that one account cannot hold up everybody else's reminders.
-    select data from public.entries where user_id = q.user_id and path like 'data/users/' || q.user_id || '/lists/devices/%'
+    select data from public.entries where user_id = q.user_id and path like 'data/users/' || q.user_id || '/lists/devices/%' and octet_length(data::text) < 4096
     order by updated_at desc limit 10
   ) e
 $$;
 
 -- Phones that removed the app or took back permission.
+create index if not exists entries_devices on public.entries using hash ((data->>'endpoint')) where path like 'data/users/%/lists/devices/%';
 create or replace function public.forget_devices(t text, endpoints text[]) returns void
 language sql security definer set search_path = '' as $$
   delete from public.entries where t = private.secret('push_token')
-    and path like 'data/users/' || user_id || '/lists/devices/%' and data->>'endpoint' = any (endpoints)
+    and path like 'data/users/%/lists/devices/%' and data->>'endpoint' = any (endpoints[1:200])
 $$;
 revoke all on function public.claim_pushes(text), public.forget_devices(text, text[]) from public;
 grant execute on function public.claim_pushes(text), public.forget_devices(text, text[]) to anon, authenticated;
@@ -358,9 +369,9 @@ declare me uuid := auth.uid();
 begin
   if me is null then return 'signed-out'; end if;
   if not exists (select 1 from public.entries where user_id = me and path like 'data/users/' || me || '/lists/devices/%') then return 'no-device'; end if;
-  if exists (select 1 from private.reminder_log where user_id = me and push_test_at > now() - interval '20 seconds') then return 'wait'; end if;
   insert into private.reminder_log as g (user_id, push_test_at) values (me, now())
-    on conflict (user_id) do update set push_test_at = excluded.push_test_at;
+    on conflict (user_id) do update set push_test_at = excluded.push_test_at where g.push_test_at is null or g.push_test_at <= now() - interval '20 seconds';
+  if not found then return 'wait'; end if;
   insert into private.push_queue (user_id, title, body) values (me, 'Notifications are working', 'This is how your coach will remind you.');
   perform private.call_push();
   return 'sent';

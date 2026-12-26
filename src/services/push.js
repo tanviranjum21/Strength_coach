@@ -65,12 +65,17 @@ export async function turnOnPush() {
   return 'on';
 }
 
+/** Whoever used this device before must not have their reminders shown to the next person. */
+export async function forgetSubscription() {
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+  await subscription?.unsubscribe().catch(() => {});
+}
+
 /** Stops notifications here and leaves other devices alone. */
 export async function turnOffPush() {
-  if (!getSavedDevice()) return;
-  remove(`devices/${getDeviceId()}`);
-  const subscription = await (await getPushManager()).getSubscription().catch(() => null);
-  await subscription?.unsubscribe().catch(() => {});
+  if (getSavedDevice()) remove(`devices/${getDeviceId()}`);
+  await forgetSubscription();
 }
 
 /** @returns {Promise<'sent'|'wait'|'no-device'|'signed-out'>} */
@@ -80,7 +85,8 @@ let wasChecked = false;
 
 /** Browsers change a device's address now and then, so look once each time the app opens. */
 export async function refreshPush() {
-  if (wasChecked || getPushState() !== 'on') return;
+  if (wasChecked) return;
   wasChecked = true;
+  if (getPushState() !== 'on') return forgetSubscription();
   await subscribe().catch(() => {});
 }

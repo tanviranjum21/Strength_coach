@@ -121,6 +121,102 @@ test('signing out waits for a change that is still being sent', async ({ browser
   expect(savedPaths(supabase)).toHaveLength(2);
 });
 
+async function openLink(page, link) {
+  await page.goto('about:blank');
+  await page.goto(`/${link}`);
+}
+
+test('a link signs nobody in, and takes nothing from this device', async ({ browser }) => {
+  const supabase = new FakeSupabase();
+  const other = await openDevice(browser, supabase);
+  await submitAccount(other, 'up', 'other@example.com', PASSWORD, 'Other');
+  const page = await openDevice(browser, supabase);
+  await completeSetup(page);
+  for (const type of ['signup', 'magiclink', 'recovery']) {
+    await openLink(page, supabase.linkFor('other@example.com', type));
+    await expect(page.locator('#main h1')).toBeVisible();
+    expect(page.url()).not.toContain('token');
+    expect(await page.evaluate(() => localStorage.getItem('coach-auth'))).toBeNull();
+  }
+  await expect(page.locator('#main')).toContainText('other@example.com');
+  expect(savedPaths(supabase, 'other@example.com')).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('coach:dirty:local'))).toContain('profile');
+});
+
+test('a reset link changes the password, and signing in follows', async ({ browser }) => {
+  const supabase = new FakeSupabase();
+  await submitAccount(await openDevice(browser, supabase), 'up', EMAIL, PASSWORD, 'Sam');
+  await expect.poll(() => supabase.users.size).toBe(1);
+  const page = await openDevice(browser, supabase);
+  await openLink(page, supabase.linkFor(EMAIL, 'recovery'));
+  await page.fill('#password', 'password2');
+  await page.click('[data-form="new-password"] .button--primary');
+  await expect(page.locator('#account-message')).toHaveText('Password saved. Sign in with it.');
+  await submitAccount(page, 'in', EMAIL, 'password2');
+  await expect(page.locator('#sign-in-button')).toHaveCount(0);
+});
+
+test('asking for a reset says the same whether or not the email has an account', async ({ browser }) => {
+  const supabase = new FakeSupabase();
+  await submitAccount(await openDevice(browser, supabase), 'up', EMAIL, PASSWORD, 'Sam');
+  await expect.poll(() => supabase.users.size).toBe(1);
+  const answers = [];
+  for (const email of [EMAIL, 'nobody@example.com']) {
+    const page = await openDevice(browser, supabase);
+    await goTo(page, 'account');
+    await page.click('#mode-in');
+    await page.fill('#email', email);
+    for (let i = 0; i < 2; i++) await page.click('[data-action="account:forgot"]');
+    await expect(page.locator('#account-message')).toContainText('on its way');
+    answers.push(await page.locator('#account-message').textContent());
+  }
+  expect(answers[0]).toBe(answers[1]);
+  expect(supabase.resetsAsked).toBe(2);
+});
+
+test('signing out in one tab empties the others, and the next person gets none of it', async ({
+  browser,
+}) => {
+  const supabase = new FakeSupabase();
+  const first = await openDevice(browser, supabase);
+  await completeSetup(first);
+  await submitAccount(first, 'up', EMAIL, PASSWORD, 'Sam');
+  await expect.poll(() => savedPaths(supabase).length).toBe(1);
+  await openToday(first);
+  const second = await first.context().newPage();
+  await second.goto('/');
+  await expect(second.locator('[data-action="step:keep"]')).toBeVisible();
+
+  await goTo(first, 'account');
+  await first.click('[data-action="account:sign-out"]');
+  await expect(first.locator('#email')).toBeVisible();
+  await expect(second.locator('[data-action="step:keep"]')).toHaveCount(0);
+  const kept = await second.evaluate(() => Object.keys(localStorage).join());
+  expect(kept).not.toContain('00000000-0000');
+
+  await submitAccount(first, 'up', 'two@example.com', PASSWORD, 'Two');
+  await expect(first.locator('#sign-in-button')).toHaveCount(0);
+  await expect(second.locator('#sign-in-button')).toHaveCount(0);
+  expect(savedPaths(supabase, 'two@example.com')).toEqual([]);
+});
+
+test('a damaged entry does not stop the app from opening', async ({ browser }) => {
+  const supabase = new FakeSupabase();
+  const page = await openDevice(browser, supabase);
+  await completeSetup(page);
+  await submitAccount(page, 'up', EMAIL, PASSWORD, 'Sam');
+  await expect.poll(() => savedPaths(supabase).length).toBe(1);
+  const base = savedPaths(supabase)[0].replace('profile', 'lists');
+  const rows = supabase.rowsOf(EMAIL);
+  rows.set(`${base}/sessions/a`, null);
+  rows.set(`${base}/sessions/b`, { date: '2026-01-01', status: 'done' });
+  rows.set(`${base}/days/c`, [1]);
+  rows.set(`${base}/weights/d`, 'x');
+  await page.reload();
+  for (const view of ['progress', 'today', 'account']) await goTo(page, view);
+  await expect(page.locator('[data-action="account:sign-out"]')).toBeVisible();
+});
+
 test('deleting an account erases its rows', async ({ browser }) => {
   const supabase = new FakeSupabase();
   const page = await openDevice(browser, supabase);

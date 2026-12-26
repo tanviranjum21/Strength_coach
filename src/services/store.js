@@ -5,7 +5,7 @@
  * Keys are `profile` or `collection/id`, such as `sessions/2026-12-25-ab12cd`.
  */
 import { account } from './account.js';
-import { readLocal, writeLocal } from './storage.js';
+import { readLocal, removeLocal, writeLocal } from './storage.js';
 
 const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings', 'devices', 'practice'];
 const SAVE_DELAY_MS = 500;
@@ -50,7 +50,9 @@ export const cancelScheduledSaves = () => [saveTimer, retryTimer].forEach(clearT
 
 const withDefaults = (saved) => ({ ...createEmptyState(), ...saved });
 
+/** Not after someone signed out in another tab: their log must not come back. */
 function persist() {
+  if (account && !account.isSamePerson()) return;
   const owner = userId || LOCAL_USER;
   writeLocal('last', owner);
   writeLocal(`data:${owner}`, state);
@@ -117,6 +119,17 @@ async function sendAll() {
   if (!failed && countPending()) scheduleSend(300);
 }
 
+const isDated = (data) => typeof data.date === 'string';
+const isSession = (data) =>
+  isDated(data) && Array.isArray(data.ex) && data.ex.every((entry) => Array.isArray(entry?.sets));
+
+/** A damaged row is left out, so that it cannot stop the whole app from opening. */
+function isUsable(collection, data) {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
+  if (collection === 'sessions') return isSession(data);
+  return collection === 'profile' || collection === 'devices' || isDated(data);
+}
+
 /** Builds the state from account rows, then lays unsent changes on top. */
 function readRows(rows) {
   const next = createEmptyState();
@@ -125,6 +138,7 @@ function readRows(rows) {
     if (!path.startsWith(base)) continue;
     const key = path.slice(base.length).replace(/^lists\//, '');
     const [collection, id] = key.split('/');
+    if (!isUsable(collection, data)) continue;
     if (id && COLLECTIONS.includes(collection)) next[collection][id] = structuredClone(data);
     else if (key === 'profile') next.profile = structuredClone(data);
   }
@@ -150,7 +164,8 @@ function openWithAccount(id) {
   pending = readLocal(`dirty:${id}`) || {};
 
   // Entries logged before signing in move into the account. Their plan does too, if it has none.
-  const localPending = readLocal(`dirty:${LOCAL_USER}`) || {};
+  const isAdopting = readLocal('adopt') === id;
+  const localPending = (isAdopting && readLocal(`dirty:${LOCAL_USER}`)) || {};
   const localProfile = localPending.profile?.v;
   for (const [key, entry] of Object.entries(localPending)) {
     if (!key.includes('/') || pending[key]) continue;
@@ -174,8 +189,7 @@ function openWithAccount(id) {
       pending.profile = { v: localProfile };
     }
     persist();
-    writeLocal(`dirty:${LOCAL_USER}`, {});
-    writeLocal(`data:${LOCAL_USER}`, null);
+    if (isAdopting) removeLocal(`dirty:${LOCAL_USER}`, `data:${LOCAL_USER}`, 'adopt');
     if (isReady) onChange('data');
     else open();
     sendPending();

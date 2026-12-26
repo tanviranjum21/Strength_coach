@@ -19,8 +19,15 @@ async function toPlaywright(response) {
 }
 
 test('visitors at the old address are sent to the new one', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!location.hostname.endsWith('github.io')) return;
+    localStorage.setItem('coach-auth', '{}');
+    localStorage.setItem('coach:data:one', '{}');
+  });
   await page.goto(`${OLD}#progress`).catch(() => {}); // The redirect interrupts the first load.
   await page.waitForURL(`${NEW}#progress`);
+  const { origins } = await page.context().storageState();
+  expect(origins.filter(({ origin }) => origin.includes('github.io'))).toEqual([]);
 });
 
 test('unsent entries at the old address are not left behind', async ({ page }) => {

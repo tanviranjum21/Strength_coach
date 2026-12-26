@@ -11,9 +11,11 @@ const decode = (text) => JSON.parse(Buffer.from(text, 'base64url'));
 
 function createSession({ id, email, name }) {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-  const token = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: id, exp: expiresAt, email }), 'x'].join(
-    '.',
-  );
+  const token = [
+    encode({ alg: 'HS256', typ: 'JWT' }),
+    encode({ sub: id, exp: expiresAt, email }),
+    'c2lnbmF0dXJl',
+  ].join('.');
   return {
     access_token: token,
     token_type: 'bearer',
@@ -29,11 +31,18 @@ export class FakeSupabase {
   rows = new Map();
   isOffline = false;
   stoppedTokens = [];
+  resetsAsked = 0;
   /** False before supabase/reminders.sql has been run. */
   isPushReady = true;
 
   constructor({ emailReminders = false, pushKey = '' } = {}) {
     this.config = { siteUrl: '/', supabaseUrl: HOST, supabaseKey: 'key', emailReminders, pushKey };
+  }
+
+  /** What Supabase adds to the address when a link in one of its emails is opened. */
+  linkFor(email, type) {
+    const { access_token: token, refresh_token: refresh } = createSession(this.users.get(email));
+    return `#access_token=${token}&refresh_token=${refresh}&expires_in=3600&token_type=bearer&type=${type}`;
   }
 
   rowsOf(email) {
@@ -78,6 +87,15 @@ export class FakeSupabase {
         const user = this.users.get(body.email);
         if (user?.password === body.password) return reply(200, createSession(user));
         return reply(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' });
+      }
+      case '/auth/v1/recover':
+        this.resetsAsked++;
+        return this.users.has(body.email) ? reply(429, { msg: 'Wait 60 seconds' }) : reply(200, {});
+      case '/auth/v1/user': {
+        const { email } = decode(request.headers().authorization.split('.')[1]);
+        const user = this.users.get(email);
+        if (request.method() === 'PUT') user.password = body.password;
+        return reply(200, createSession(user).user);
       }
       case '/auth/v1/logout':
         return reply(204);
