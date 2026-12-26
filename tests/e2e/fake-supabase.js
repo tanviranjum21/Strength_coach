@@ -1,5 +1,5 @@
 /** Enough of Supabase, in memory, to test accounts without a network. */
-const HOST = 'https://fake.supabase.co';
+const HOST = 'https://yqnocbdpjsdndtauyxvs.supabase.co'; // The security rules in vercel.json allow only this one. Nothing real is called.
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',

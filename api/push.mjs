@@ -121,7 +121,7 @@ async function send({ endpoint, p256dh, auth, title, body, url }, privateKey) {
 }
 
 export async function POST(request) {
-  const { token } = await request.json().catch(() => ({}));
+  const { token } = (await request.json().catch(() => null)) ?? {};
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!TOKEN.test(token)) return Response.json({ error: 'No' }, { status: 403 });
   if (!privateKey) return Response.json({ error: 'VAPID_PRIVATE_KEY is not set' }, { status: 500 });

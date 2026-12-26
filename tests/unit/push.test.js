@@ -158,4 +158,18 @@ describe('the push function', () => {
     assert.deepEqual(answer, { sent: 1, gone: 2, failed: 1 });
     assert.deepEqual(forgotten, ['https://fcm.googleapis.com/gone', 'https://evil.test/']);
   });
+
+  it('turns away a call without a proper token, whatever its shape', async () => {
+    for (const body of ['null', '[]', '{}', 'x', '{"token":null}', '{"token":"abc"}']) {
+      const response = await POST(new Request('https://example.com', { method: 'POST', body }));
+      assert.equal(response.status, 403, body);
+    }
+  });
+
+  it('may be reached by the page, because the security rules name the same database', async () => {
+    const { headers } = JSON.parse(await readFile(new URL('../../vercel.json', import.meta.url), 'utf8'));
+    const rules = headers[0].headers.find(({ key }) => key === 'Content-Security-Policy').value;
+    assert.ok(rules.includes(`connect-src 'self' ${config.supabaseUrl};`));
+    assert.match(rules, /script-src 'self';/);
+  });
 });

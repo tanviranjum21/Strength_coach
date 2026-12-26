@@ -61,21 +61,18 @@ export const getSaved = (page, owner = 'local') =>
 /** Opens the app as someone who already has a log in this browser. */
 export async function openWithLog(page, { profile, build }) {
   await page.goto('/privacy.html');
-  await page.evaluate(
-    async ([savedProfile, buildSource]) => {
-      const [dates, schedule, { EXERCISE_BY_ID }] = await Promise.all(
-        ['dates', 'schedule', 'exercises'].map((name) => import(`/src/domain/${name}.js`)),
-      );
-      const state = { profile: savedProfile, sessions: {}, cardio: {}, weights: {}, days: {} };
-      new Function('state', 'lib', `(${buildSource})(state, lib)`)(state, {
-        ...dates,
-        ...schedule,
-        EXERCISE_BY_ID,
-      });
-      localStorage.setItem('coach:data:local', JSON.stringify(state));
-    },
-    [profile, build.toString()],
-  );
+  await page.evaluate(async () => {
+    const [dates, schedule, { EXERCISE_BY_ID }] = await Promise.all(
+      ['dates', 'schedule', 'exercises'].map((name) => import(`/src/domain/${name}.js`)),
+    );
+    window.lib = { ...dates, ...schedule, EXERCISE_BY_ID };
+  });
+  // Sent as text, because the security rules stop the page itself from turning text into code.
+  await page.evaluate(`{
+    const state = { profile: ${JSON.stringify(profile)}, sessions: {}, cardio: {}, weights: {}, days: {} };
+    (${build})(state, window.lib);
+    localStorage.setItem('coach:data:local', JSON.stringify(state));
+  }`);
   await page.goto('/');
 }
 

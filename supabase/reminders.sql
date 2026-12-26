@@ -71,7 +71,7 @@ begin
   on_at := least(to_timestamp((r->>case channel when 'push' then 'pushAt' else 'at' end)::bigint / 1000.0), at);
   if channel = 'email' and l.stopped_at >= on_at then return; end if;
   last_sent := case channel when 'push' then l.push_last_for else l.last_for end;
-  select array_agg(x::int) into days from jsonb_array_elements_text(r->'days') x;
+  select array_agg(distinct x::int) into days from jsonb_array_elements_text(r->'days') x where x ~ '^[0-6]$';
   if days is null then return; end if;
   t := (r->>'time')::time; now_l := at at time zone (r->>'tz'); today := now_l::date; done := private.trained(uid);
   -- Three quiet weeks: stop writing until they train or switch reminders on again.
@@ -224,7 +224,11 @@ returns table (endpoint text, p256dh text, auth text, title text, body text, url
 language sql volatile security definer set search_path = '' as $$
   with taken as (delete from private.push_queue where t = private.secret('push_token') returning *)
   select e.data->>'endpoint', e.data->>'p256dh', e.data->>'auth', q.title, q.body, './'
-  from taken q join public.entries e on e.user_id = q.user_id and e.path like 'data/users/' || q.user_id || '/lists/devices/%'
+  from taken q cross join lateral (
+    -- The newest ten, so that one account cannot hold up everybody else's reminders.
+    select data from public.entries where user_id = q.user_id and path like 'data/users/' || q.user_id || '/lists/devices/%'
+    order by updated_at desc limit 10
+  ) e
 $$;
 
 -- Phones that removed the app or took back permission.

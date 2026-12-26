@@ -89,6 +89,7 @@ test('men and women get different yoga, and need to agree first', async ({ page 
 });
 
 test('a session plays, pauses, can be skipped through, and is logged', async ({ page }) => {
+  test.slow(); // It plays a whole session, which nearly fills the usual time on a busy computer.
   await page.clock.install();
   await open(page, { sex: 'm', aims: ['hips'] });
   await page.click('#yoga-minutes-5');

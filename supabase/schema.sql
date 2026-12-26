@@ -16,6 +16,29 @@ drop policy if exists "own rows" on public.entries;
 create policy "own rows" on public.entries for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
+-- Far more than anyone needs, and little enough that one account cannot fill the database for everybody.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create or replace function private.check_entries_limit() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (
+    select 1 from (select distinct user_id from new_rows) n
+    cross join lateral (
+      select count(*) as amount, sum(pg_column_size(e.data)) as bytes from public.entries e where e.user_id = n.user_id
+    ) used
+    where used.amount > 20000 or used.bytes > 20 * 1024 * 1024
+  ) then raise exception 'This account is full' using errcode = 'check_violation'; end if;
+  return null;
+end $$;
+revoke all on function private.check_entries_limit() from public, anon, authenticated;
+drop trigger if exists entries_limit_insert on public.entries;
+create trigger entries_limit_insert after insert on public.entries
+  referencing new table as new_rows for each statement execute function private.check_entries_limit();
+drop trigger if exists entries_limit_update on public.entries;
+create trigger entries_limit_update after update on public.entries
+  referencing new table as new_rows for each statement execute function private.check_entries_limit();
+
 -- Lets a signed-in person delete their own account. Their rows go with it.
 create or replace function public.delete_my_account() returns void
 language sql security definer set search_path = '' as
