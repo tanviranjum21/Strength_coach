@@ -56,7 +56,9 @@ export function describePlan(plan, checkIn) {
     lines.push('You had a big meal, so your first big lifts get one extra set. It is good fuel, not a debt.');
   }
   if (plan.hasShortRests) lines.push('Rests are shorter, so expect a rep or two fewer.');
-  if (plan.ease === 'day')
+  if (plan.isStarter)
+    lines.push('The weight is lighter, because the warm-up is short. It will not count against you.');
+  else if (plan.ease === 'day')
     lines.push(
       `Less weight and fewer sets while ${checkIn.feel === 'tired' ? 'you are tired' : 'your blood sugar is high'}. It will not count against you.`,
     );

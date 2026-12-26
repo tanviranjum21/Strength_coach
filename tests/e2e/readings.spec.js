@@ -34,14 +34,14 @@ test('a high blood pressure reading closes workouts until a lower one', async ({
   expect((await getSaved(page)).profile).toMatchObject({ hold: true, check: { bp: 'high' } });
 
   await goTo(page, 'today');
-  await expect(page.locator('[data-action="workout:start"]')).toHaveCount(0);
+  await expect(page.locator('#sizes, [data-action="workout:start"]')).toHaveCount(0);
   await page.getByRole('link', { name: 'Log a new reading' }).click();
   await expect(page.locator('[name=agree]')).toHaveCount(0);
   await logPressure(page, 138, 85);
   await expect(page.getByRole('heading', { name: 'Fine to train' })).toBeVisible();
   await openToday(page);
   await page.click('#step-train');
-  await expect(page.locator('[data-action="workout:start"]')).toBeVisible();
+  await expect(page.locator('#sizes')).toBeVisible();
 });
 
 test('a normal reading does not overrule another reason to wait', async ({ page }) => {

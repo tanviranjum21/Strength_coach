@@ -14,11 +14,13 @@ import { accountView } from './ui/views/account.js';
 import { breatheView } from './ui/views/breathe.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
+import { habitsView } from './ui/views/habits.js';
 import { healthView } from './ui/views/health.js';
 import { installView } from './ui/views/install.js';
 import { journeyView } from './ui/views/journey.js';
 import { kegelsView } from './ui/views/kegels.js';
 import { logView } from './ui/views/log.js';
+import { patternView } from './ui/views/pattern.js';
 import { planView } from './ui/views/plan.js';
 import { isPlaying, isPractising, practiceView, stopPractice } from './ui/views/practice.js';
 import { profileView } from './ui/views/profile.js';
@@ -42,6 +44,8 @@ registerViews(
     ready: readyView,
     today: todayView,
     log: logView,
+    habits: habitsView,
+    pattern: patternView,
     journey: journeyView,
     breathe: breatheView,
     support: supportView,

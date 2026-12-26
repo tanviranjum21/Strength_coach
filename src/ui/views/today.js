@@ -1,26 +1,39 @@
 /** Today: one small step at a time, and nothing else to decide. Everything else is in log.js. */
+import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
 import { formatClockTime, pluralize } from '../../content/format.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
 import {
   GENTLE,
-  HABIT_TEXT,
   JOURNEY_TEXT,
   KEPT_REPLIES,
   MOODS,
   MOOD_REPLIES,
-  SHORT_NAMES,
   SKIPPED_REPLIES,
   SKIPPED_REPLY,
+  getHabitName,
+  getShortName,
   getStepText,
 } from '../../content/steps.js';
+import { FEWEST_REASONS } from '../../domain/barriers.js';
 import { estimateMinutes, getPace } from '../../domain/check-in.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { getHoldReason } from '../../domain/health.js';
 import { getFlowSeconds } from '../../domain/practice.js';
 import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
-import { getHabitKeys, getWhys } from '../../domain/steps.js';
+import { getSizes } from '../../domain/sizes.js';
+import { getHabitKeys, getWhys, isAboutLastNight } from '../../domain/steps.js';
 import { doesLift, doesYoga } from '../../domain/training.js';
+import {
+  getMyPattern,
+  getSuggestedSize,
+  giveReason,
+  isKeepingReasons,
+  noteAsked,
+  setAskWhy,
+  shouldAskWhy,
+} from '../../services/barriers.js';
+import { getCheckIn, planToday } from '../../services/check-in.js';
 import { setDraft } from '../../services/drafts.js';
 import { getSuggestion } from '../../services/practice.js';
 import { getActiveSession, getName, getProfile, today } from '../../services/selectors.js';
@@ -30,12 +43,14 @@ import {
   getCurrentStreak,
   getDaysAway,
   getDaysShownUp,
+  getExtras,
   getHabitOffer,
   getMood,
   getProgress,
   getSteps,
   getTimes,
   needsATalk,
+  pickForToday,
   postponeHabit,
   setMood,
 } from '../../services/steps.js';
@@ -49,7 +64,7 @@ import { icon } from '../components/icons.js';
 import { installCard } from '../components/install-card.js';
 import { nameForm } from '../components/name-form.js';
 import { pushCard } from '../components/push-card.js';
-import { flame } from '../components/streak.js';
+import { flame, weekRow } from '../components/streak.js';
 import { trainingOffer } from '../components/training-choice.js';
 import { onActions } from '../events.js';
 import { $, html } from '../html.js';
@@ -62,6 +77,17 @@ let selected = null;
 /** Shows the gentle choices in place of the workout. */
 let wantsLighter = false;
 let isFreshPlate = false;
+/** The step that was just skipped, and why once they said so. @type {{ key: string, undo: () => void, reason?: string }|null} */
+let skipped = null;
+/** Choosing something for today, in place of `insteadOf` or on top. @type {{ insteadOf?: string }|null} */
+let picking = null;
+
+function resetCard() {
+  selected = null;
+  wantsLighter = false;
+  skipped = null;
+  picking = null;
+}
 
 const button = (action, label, { value = '', kind = 'accent', id = '' } = {}) => html`
   <button
@@ -121,22 +147,49 @@ function getCoachLine(steps, mood) {
 
 /* The card for each kind of step */
 
+/** The same workout in up to three sizes. The one that usually gets done is marked, and all are on offer. */
+function sizeList(index, workout) {
+  const minutes = estimateMinutes(workout.slots, { pace: getPace(state.sessions) });
+  const sizes = getSizes(getProfile(), minutes);
+  const suggested = getSuggestedSize();
+  return html`
+    <div class="tap-list" id="sizes">
+      ${sizes.map(({ key, time }) => {
+        const isSuggested = suggested?.size === key;
+        const { slots } = planToday(index, { ...getCheckIn(), time });
+        return html`
+          <button
+            type="button"
+            class="tap-list__item ${isSuggested ? 'tap-list__item--suggested' : ''}"
+            id="size-${key}"
+            data-action="workout:size"
+            data-value="${time}"
+          >
+            <b>${SIZES[key]}</b>
+            <span
+              >${time === 'full' ? `About ${minutes}` : time} minutes,
+              ${pluralize(slots.length, 'exercise')}</span
+            >
+            ${isSuggested && html`<small>${SIZE_REASONS[suggested.reason]}</small>`}
+          </button>
+        `;
+      })}
+    </div>
+  `;
+}
+
 function liftCard(profile, isMix) {
   const week = buildWeek(profile);
   const workout = week[getNextWorkoutIndex(profile, state.sessions) % profile.days];
-  const minutes = estimateMinutes(workout.slots, { pace: getPace(state.sessions) });
   const isLighter = isLighterWeek(profile, state.sessions);
   const detail =
     getMood() === 'tired'
       ? 'We make it lighter and shorter. Turning up is the part that counts.'
-      : `${workout.slots.length} exercises, about ${minutes} minutes.${isLighter ? ' It is a lighter week.' : ''}`;
+      : `How much do you want to do? Every size counts.${isLighter ? ' It is a lighter week.' : ''}`;
   return card(
     `Today is ${workout.name}`,
     detail,
-    html`
-      <div class="cluster">${button('workout:start', 'Start workout', { kind: 'primary' })}</div>
-      ${otherWays(isMix && ['Yoga instead', 'go:yoga'])}
-    `,
+    html` ${sizeList(week.indexOf(workout), workout)} ${otherWays(isMix && ['Yoga instead', 'go:yoga'])} `,
   );
 }
 
@@ -156,7 +209,10 @@ function yogaCard(profile, isMix) {
   return card(
     `Today is yoga: ${PROGRAMME_TEXT[id].name.toLowerCase()}`,
     `About ${Math.round(getFlowSeconds(flow) / 60)} minutes.${isMix ? ' Your muscles get a rest from lifting.' : ''}`,
-    html`<div class="cluster">${button('practice:yoga', 'Start yoga', { kind: 'primary' })}</div>
+    html`<div class="cluster">
+        ${button('practice:yoga', 'Start yoga', { kind: 'primary' })}
+        ${button('step:gentle', 'Just five minutes', { value: 'yoga', kind: 'secondary', id: 'yoga-small' })}
+      </div>
       ${other}`,
   );
 }
@@ -180,7 +236,7 @@ function trainCard(profile) {
 function trainAnyway(profile) {
   if (getHoldReason(profile)) return null;
   const options = [
-    doesLift(profile) && ['workout:start', 'Do my workout', 'Lighter and shorter, and you can stop any time'],
+    doesLift(profile) && ['workout:start', 'Do my workout', 'With less weight, in any size you like'],
     doesYoga(profile) && !profile.care && ['go:yoga', 'Do yoga', 'Three short questions fit it to you'],
   ].filter(Boolean);
   if (!options.length) return null;
@@ -237,6 +293,7 @@ function habitCard(key) {
             : button('step:breathe', 'Start', { kind: 'primary', id: 'start-breathing' })
         }
         ${button('step:skip', no ?? 'Not today', { value: key, kind: no ? 'secondary' : 'link' })}
+        ${!isAboutLastNight(key) && button('step:swap', 'Swap it', { value: key, kind: 'link' })}
       </div>
     `,
   );
@@ -255,6 +312,110 @@ function stepCard({ key }) {
     </div>`,
   );
 }
+
+/* After "not today" */
+
+function reasonCard() {
+  return card(
+    'What got in the way?',
+    'One tap. No wrong answer.',
+    html`
+      <div class="tap-list tap-list--pairs">
+        ${Object.entries(REASON_TEXT).map(
+          ([value, name]) => html`
+            <button
+              type="button"
+              class="tap-list__item"
+              id="reason-${value}"
+              data-action="reason:give"
+              data-value="${value}"
+            >
+              <b>${name}</b>
+            </button>
+          `,
+        )}
+      </div>
+      ${
+        !isKeepingReasons() &&
+        html`<label class="check-line">
+          <input type="checkbox" id="keep-reasons" />
+          <span>Remember my answers, to show me what gets in my way. You can erase them any time.</span>
+        </label>`
+      }
+      <div class="cluster">
+        ${button('reason:pass', 'Skip this', { kind: 'link' })}
+        ${button('reason:back', 'Go back', { kind: 'link' })}
+        ${button('reason:never', 'Stop asking me', { kind: 'link' })}
+      </div>
+    `,
+  );
+}
+
+/** What fits the reason for not training. Leaving it is always one of the answers. */
+function getAlternatives(reason) {
+  const profile = getProfile();
+  const small = doesLift(profile) && [
+    'workout:size',
+    getSizes(profile, Infinity)[0].time,
+    SIZES.small,
+    `${getSizes(profile, Infinity)[0].time} minutes, and you can stop any time`,
+  ];
+  const gentle = (key) => ['step:gentle', key, GENTLE[key].name, GENTLE[key].detail];
+  const yoga = doesYoga(profile) && profile.care && getSuggestion() && gentle('yoga');
+  const around = doesLift(profile) && [
+    'workout:start',
+    '',
+    'Train around it',
+    'Say what is sore and it is left out',
+  ];
+  const lists = {
+    tired: [yoga, gentle('breathe'), small],
+    stress: [gentle('breathe'), gentle('outside'), small],
+    time: [small, yoga, gentle('breathe')],
+    pain: [around, gentle('breathe')],
+    fancy: [yoga, gentle('outside'), small],
+    other: [small, yoga, gentle('outside')],
+  };
+  return lists[reason].filter(Boolean);
+}
+
+function alternativesCard({ reason }) {
+  const [title, words] = REASON_REPLIES[reason];
+  return card(
+    title,
+    words,
+    html`
+      <div class="tap-list" id="alternatives">
+        ${getAlternatives(reason).map(
+          ([action, value, name, detail]) => html`
+            <button type="button" class="tap-list__item" data-action="${action}" data-value="${value}">
+              <b>${name}</b><span>${detail}</span>
+            </button>
+          `,
+        )}
+      </div>
+      <div class="cluster">
+        ${button('reason:pass', 'Leave it today', { kind: 'secondary', id: 'leave-it' })}
+        ${reason === 'stress' && html`<a href="#support">I would like to talk to somebody</a>`}
+      </div>
+    `,
+  );
+}
+
+const pickCard = () =>
+  card(
+    picking.insteadOf ? 'What would you rather do?' : 'Pick something for today',
+    'It is for today only.',
+    html`
+      ${optionList(
+        'step:pick',
+        getExtras().map((key) => [key, getHabitName(key, getProfile())]),
+      )}
+      <div class="cluster">
+        ${button('step:unpick', 'Back', { kind: 'link' })} <a href="#habits">Change my habits</a>
+      </div>
+    `,
+  );
 
 const moodCard = () => card('How are you today?', null, optionList('mood:choose', Object.entries(MOODS)));
 
@@ -324,11 +485,25 @@ const stepList = (steps, current) => html`
               aria-current="${key === current?.key ? 'step' : 'false'}"
             >
               <span class="day-steps__mark">${status === 'done' && icon('check')}</span>
-              <span>${SHORT_NAMES[key]}<span class="visually-hidden">, ${STATUS_NAMES[status]}</span></span>
+              <span class="day-steps__name"
+                >${getShortName(key, getProfile())}<span class="visually-hidden"
+                  >, ${STATUS_NAMES[status]}</span
+                ></span
+              >
             </button>
           </li>
         `,
       )}
+      ${
+        steps[0]?.key !== 'gentle' &&
+        getExtras().length > 0 &&
+        html`<li>
+          <button type="button" class="day-steps__item" id="step-add" data-action="step:add">
+            <span class="day-steps__mark day-steps__mark--add" aria-hidden="true">+</span>
+            <span>Add</span>
+          </button>
+        </li>`
+      }
     </ol>
   </section>
 `;
@@ -360,7 +535,7 @@ function habitOffer() {
       </p>
       ${optionList(
         'habit-offer:add',
-        options.map((key) => [key, HABIT_TEXT[key].name]),
+        options.map((key) => [key, getHabitName(key, getProfile())]),
       )}
       ${button('habit-offer:later', 'Stay as I am', { kind: 'link' })}
     </section>
@@ -389,6 +564,17 @@ const getOffer = () =>
   installCard() ||
   (!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`);
 
+const patternLink = () =>
+  getMyPattern().total >= FEWEST_REASONS && html`<a href="#pattern">What gets in my way</a>`;
+
+function getMainCard({ active, isAskingMood, steps, current }) {
+  if (active) return activeCard(active);
+  if (isAskingMood) return moodCard();
+  if (picking) return pickCard();
+  if (skipped) return skipped.reason ? alternativesCard(skipped) : reasonCard();
+  return current ? stepCard(current) : doneCard(steps);
+}
+
 const talkNotice = () =>
   needsATalk() &&
   html`
@@ -415,13 +601,7 @@ export const todayView = {
     const plates =
       !isAskingMood && !active && barbell(done, steps.length, { animate: isFreshPlate ? 'last' : null });
     isFreshPlate = false;
-    const main = active
-      ? activeCard(active)
-      : isAskingMood
-        ? moodCard()
-        : current
-          ? stepCard(current)
-          : doneCard(steps);
+    const main = getMainCard({ active, isAskingMood, steps, current });
     const line = active ? null : getCoachLine(steps, mood);
     return html`
       <section class="hero hero--today">
@@ -443,8 +623,10 @@ export const todayView = {
         ${holdNotice(profile)} ${talkNotice()} ${!isAskingMood && !active && stepList(steps, current)}
         ${!active && !isAskingMood && done > 0 && getOffer()}
         <section class="container section today__links">
-          ${journeyLine()}
+          ${!isAskingMood && !active && weekRow()} ${journeyLine()}
           <div class="cluster cluster--apart">
+            <a href="#habits">My habits</a>
+            ${patternLink()}
             <a href="#log">Log and extras</a>
             ${mood && !active && open.length > 0 && button('mood:change', 'I feel different now', { kind: 'link' })}
           </div>
@@ -457,15 +639,22 @@ export const todayView = {
 
 /** Moves on to the next step, and says so to people who cannot see the plate slide on. */
 function moveOn(message, undo) {
-  selected = null;
-  wantsLighter = false;
+  resetCard();
   renderInPlace(null);
   window.scrollTo(0, 0);
   $('#next-step h2')?.focus({ preventScroll: true });
   showToast(message, () => {
     undo();
+    resetCard();
     renderInPlace();
   });
+}
+
+/** Shows another card in the same place. */
+function showCard() {
+  renderInPlace(null);
+  window.scrollTo(0, 0);
+  $('#next-step h2')?.focus({ preventScroll: true });
 }
 
 export function keep(key) {
@@ -482,16 +671,19 @@ function startBreathing(step) {
   navigate('breathe');
 }
 
+/** A question left half answered is not still there on the way back. It runs before the page is drawn. */
+addEventListener('hashchange', resetCard);
+
 onActions({
   'mood:choose'({ dataset }) {
     setMood(dataset.value);
-    selected = null;
-    wantsLighter = false;
+    resetCard();
     renderInPlace(null);
     $('#next-step h2')?.focus({ preventScroll: true });
   },
   'mood:change'() {
     setMood(null);
+    resetCard();
     renderInPlace(null);
     window.scrollTo(0, 0);
     $('#next-step h2')?.focus({ preventScroll: true });
@@ -499,13 +691,64 @@ onActions({
   'step:keep': ({ dataset }) => keep(dataset.value),
   'step:skip'({ dataset }) {
     const undo = answerStep(dataset.value, false);
+    if (shouldAskWhy(dataset.value)) {
+      // The way back is on the card, because a message would cover its answers.
+      resetCard();
+      skipped = { key: dataset.value, undo };
+      return showCard();
+    }
     moveOn(SKIPPED_REPLIES[dataset.value] ?? SKIPPED_REPLY, undo);
   },
   'step:open'({ dataset }) {
+    resetCard();
     selected = dataset.value;
-    wantsLighter = false;
     renderInPlace();
     window.scrollTo(0, 0);
+  },
+  'reason:give'({ dataset: { value } }) {
+    giveReason(skipped.key, value, $('#keep-reasons')?.checked);
+    // Only training has another way to do it. A small habit is simply left.
+    skipped = skipped.key === 'train' ? { ...skipped, reason: value } : null;
+    showCard();
+  },
+  'reason:pass'() {
+    noteAsked();
+    skipped = null;
+    showCard();
+  },
+  'reason:back'() {
+    const { key, undo } = skipped;
+    undo();
+    resetCard();
+    selected = key;
+    showCard();
+  },
+  'reason:never'() {
+    setAskWhy(false);
+    skipped = null;
+    showCard();
+    showToast('I will not ask again. The menu has it under What gets in my way.');
+  },
+  'step:add'() {
+    resetCard();
+    picking = {};
+    showCard();
+  },
+  'step:swap'({ dataset }) {
+    resetCard();
+    picking = { insteadOf: dataset.value };
+    showCard();
+  },
+  'step:unpick'() {
+    picking = null;
+    showCard();
+  },
+  'step:pick'({ dataset: { value } }) {
+    const { insteadOf } = picking;
+    const undo = pickForToday(value, insteadOf);
+    moveOn(insteadOf ? 'Swapped for today.' : 'Added for today.', undo);
+    selected = value;
+    showCard();
   },
   'step:breathe': () => startBreathing('breathe'),
   'step:lighter'() {

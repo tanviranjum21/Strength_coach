@@ -6,10 +6,24 @@ import { addDays, daysBetween, weekdayOf } from './dates.js';
 import { getHoldReason, hasCondition } from './health.js';
 
 /** In the order they come up in a day. `bed` and `up` ask about the night before. */
-export const HABIT_KEYS = ['bed', 'up', 'water', 'breathe', 'walk', 'protein', 'veg'];
+export const HABIT_KEYS = [
+  'bed',
+  'up',
+  'phone',
+  'water',
+  'breathe',
+  'stretch',
+  'walk',
+  'outside',
+  'protein',
+  'veg',
+];
 export const MOST_AT_START = 3;
-const MOST_HABITS = 5;
-const ASKED_NEXT_MORNING = ['bed', 'up'];
+export const MOST_HABITS = 5;
+/** Habits somebody wrote themselves, in `profile.own`. */
+export const MOST_OWN = 3;
+const ASKED_NEXT_MORNING = ['bed', 'up', 'phone'];
+export const isAboutLastNight = (key) => ASKED_NEXT_MORNING.includes(key);
 /** Days to show up before one more habit is offered: two habits need 7, three need 21, four need 45. */
 const DAYS_BEFORE_NEXT = { 1: 3, 2: 7, 3: 21, 4: 45 };
 const DAYS_BETWEEN_OFFERS = 7;
@@ -67,7 +81,7 @@ function combineHabits(answers) {
 /** Some people with heart trouble are told to drink less, and nobody on hold should be told to exert themselves. */
 export function isHabitSafe(key, profile) {
   if (key === 'water') return !hasCondition(profile, 'heart');
-  if (key === 'walk') return !getHoldReason(profile);
+  if (['walk', 'outside', 'stretch'].includes(key)) return !getHoldReason(profile);
   return true;
 }
 
@@ -101,7 +115,9 @@ export function suggestStart(answers) {
 }
 
 export const getHabitKeys = (profile) =>
-  HABIT_KEYS.filter((key) => (profile.habits ?? DEFAULT_HABITS).includes(key) && isHabitSafe(key, profile));
+  [...HABIT_KEYS, ...(profile.own ?? []).map(({ id }) => id)].filter(
+    (key) => (profile.habits ?? DEFAULT_HABITS).includes(key) && isHabitSafe(key, profile),
+  );
 
 const getStatus = (answer) => (answer === undefined ? 'open' : answer ? 'done' : 'skipped');
 
@@ -118,13 +134,14 @@ export function isTrainingDay(profile, trained, today) {
 /**
  * @typedef {{ key: string, status: 'open'|'done'|'skipped' }} DayStep
  * @param {object} options
- * @param {{ mood?: string, kept?: Record<string, boolean> }} options.day
+ * @param {{ mood?: string, kept?: Record<string, boolean>, extra?: string[], dropped?: string[] }} options.day
+ *   `extra` was picked for today only, and `dropped` was swapped for something else.
  * @param {'todo'|'done'|null} options.training Null on a rest day or on hold.
  * @param {{ done: number, rounds: number }|null} options.kegels
  * @returns {DayStep[]}
  */
 export function getDaySteps({ profile, day = {}, training = null, kegels = null, today }) {
-  const { kept = {}, mood } = day;
+  const { kept = {}, mood, extra = [], dropped = [] } = day;
   // One gentle thing is the whole of a rough day.
   if (mood === 'rough')
     return [{ key: 'gentle', status: training === 'done' ? 'done' : getStatus(kept.gentle) }];
@@ -135,12 +152,16 @@ export function getDaySteps({ profile, day = {}, training = null, kegels = null,
       !(isFirstDay && ASKED_NEXT_MORNING.includes(key)) &&
       !(profile.newHabit?.key === key && profile.newHabit.from > today),
   );
+  const added = extra.filter((key) => !habits.includes(key) && isHabitSafe(key, profile));
+  habits = [...habits, ...added].filter((key) => !dropped.includes(key));
   if (!training && !kegels && !habits.length) habits = ['breathe'];
 
   const steps = habits.map((key) => ({ key, status: getStatus(kept[key]) }));
   if (training) {
     const status = training === 'done' || kept.gentle ? 'done' : getStatus(kept.train);
-    const lastSmall = steps.findLastIndex(({ key }) => ['bed', 'up', 'water', 'breathe'].includes(key));
+    const lastSmall = steps.findLastIndex(({ key }) =>
+      ['bed', 'up', 'phone', 'water', 'breathe'].includes(key),
+    );
     steps.splice(lastSmall + 1, 0, { key: 'train', status });
   }
   if (kegels) {

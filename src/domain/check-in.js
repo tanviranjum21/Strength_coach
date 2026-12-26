@@ -19,10 +19,16 @@ const SORE_MUSCLES = {
   legs: ['Quads', 'Hamstrings', 'Glutes', 'Calves'],
   upper: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps'],
 };
-export const TIME_LIMITS = [10, 20, 40];
+/** Five minutes is one lift, with less weight because the warm-up is short. */
+const STARTER_MINUTES = 5;
+export const TIME_LIMITS = [STARTER_MINUTES, 10, 20, 40];
+
+/** With high blood pressure or heart disease the long rests stay, and five minutes has no room for them. */
+export const getTimeLimits = (profile) =>
+  TIME_LIMITS.filter((limit) => limit !== STARTER_MINUTES || !needsGentlePlan(profile));
 
 /** Longest rest between sets when time is short: big lifts, then small ones. */
-const SHORT_RESTS = { 10: [90, 45], 20: [90, 45], 40: [120, 60] };
+const SHORT_RESTS = { 5: [60, 45], 10: [90, 45], 20: [90, 45], 40: [120, 60] };
 const FEWEST_SETS = 2;
 const FUELLED_LIFTS = 2;
 
@@ -161,8 +167,10 @@ function fitTime(slots, { profile, sessions, checkIn, pace, today }) {
     const fewest = Math.min(FEWEST_SETS, slot.sets);
     const cost = secondsFor(slot, fewest, pace);
     if (i > 0 && cost > secondsLeft) return;
-    sets.set(slot.key, fewest);
-    secondsLeft -= cost;
+    // The first one always goes in, so in five minutes it may have to be a single set.
+    const isTooLong = time === STARTER_MINUTES && cost > secondsLeft;
+    sets.set(slot.key, isTooLong ? 1 : fewest);
+    secondsLeft -= isTooLong ? secondsFor(slot, 1, pace) : cost;
   });
   for (const slot of ranked) {
     const cost = secondsFor(slot, 1, pace);
@@ -222,7 +230,8 @@ export function fitWorkout({
 }) {
   const pace = getPace(sessions);
   const context = { profile, sessions, checkIn, pace, today };
-  const ease = isLighter ? 'week' : isEasyDay ? 'day' : null;
+  const isStarter = checkIn.time === STARTER_MINUTES;
+  const ease = isLighter ? 'week' : isEasyDay || isStarter ? 'day' : null;
   const eased = (slot) => (ease ? { ...slot, sets: Math.max(1, slot.sets - 1) } : slot);
 
   // Some weeks ask for a movement twice in a day, and each time should be another exercise.
@@ -248,6 +257,8 @@ export function fitWorkout({
   return {
     slots: chosen.map((slot) => (ease ? { ...slot, sets: slot.sets + 1 } : slot)),
     ease,
+    /** Light only because it is so short. */
+    isStarter: ease === 'day' && !isEasyDay,
     minutes: estimateMinutes(chosen, { pace, time: checkIn.time }),
     swapped: chosen.filter((slot) => slot.insteadOf),
     leftOut: workout.slots.filter(({ key }) => !chosen.some((slot) => slot.key === key)).map(({ ex }) => ex),

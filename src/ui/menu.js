@@ -15,6 +15,8 @@ const menuContent = () => {
       <p><b>${name || 'Your profile'}</b>${email && html`<br /><span class="small muted">${email}</span>`}</p>
     </div>
     <a href="#profile">Profile and next steps</a>
+    <a href="#habits">My habits</a>
+    <a href="#pattern">What gets in my way</a>
     <a href="#journey">Your journey</a>
     <a href="#log">Log and extras</a>
     <a href="#reminders">Days and reminders</a>

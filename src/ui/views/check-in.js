@@ -10,7 +10,7 @@ import {
 import { READING_TYPES } from '../../content/readings.js';
 import { TREAT_OPTIONS } from '../../content/treats.js';
 import { formatList, pluralize } from '../../content/format.js';
-import { SORE_JOINTS, TIME_LIMITS, getRecurringSoreness, getUsualDay } from '../../domain/check-in.js';
+import { SORE_JOINTS, getRecurringSoreness, getTimeLimits, getUsualDay } from '../../domain/check-in.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, hasCondition, needsGentlePlan } from '../../domain/health.js';
 import { getNextTarget } from '../../domain/progression.js';
@@ -39,10 +39,12 @@ const toOptions = (record) => Object.entries(record).map(([value, label]) => ({ 
 function timeOptions(selected) {
   const { minutes } = planToday(getIndex(), getUsualDay(getProfile()));
   return [
-    ...TIME_LIMITS.filter((limit) => limit < minutes || limit === selected).map((limit) => ({
-      value: limit,
-      label: `${limit} min`,
-    })),
+    ...getTimeLimits(getProfile())
+      .filter((limit) => limit < minutes || limit === selected)
+      .map((limit) => ({
+        value: limit,
+        label: `${limit} min`,
+      })),
     { value: 'full', label: `All of it, about ${minutes} min` },
   ];
 }
@@ -235,6 +237,10 @@ onInputs({
 
 onActions({
   'workout:start': () => navigate('check-in'),
+  'workout:size'({ dataset: { value } }) {
+    keepCheckIn({ ...getCheckIn(), time: value === 'full' ? value : Number(value) });
+    navigate('check-in');
+  },
   'check-in:start'() {
     const checkIn = getCheckIn();
     startWorkout(getIndex(), planToday(getIndex(), checkIn), checkIn);

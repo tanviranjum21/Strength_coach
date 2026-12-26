@@ -34,12 +34,33 @@ function describeStreak(count, kept) {
     : 'You missed yesterday, and that is fine. One small step today keeps it.';
 }
 
+/** This week, a mark for each day somebody showed up. */
+export function weekRow() {
+  const kept = getKeptDays(state);
+  const monday = mondayOf(today());
+  return html`
+    <ol class="streak__week" aria-label="This week">
+      ${WEEKDAYS_FROM_MONDAY.map((weekday, i) => {
+        const day = addDays(monday, i);
+        const status = getDayStatus(day, kept);
+        return html`
+          <li class="${day === today() ? 'is-today' : ''}">
+            ${WEEKDAYS[weekday].slice(0, 3)}
+            <span class="streak__day" data-status="${status}" role="img" aria-label="${status}">
+              ${status === 'kept' && icon('check')}
+            </span>
+          </li>
+        `;
+      })}
+    </ol>
+  `;
+}
+
 export function streakPanel() {
   const profile = getProfile();
   const { rem: reminder } = profile;
   const kept = getKeptDays(state);
   const count = getStreak(state, reminder, today());
-  const monday = mondayOf(today());
   const isTraining = getWeekGoal(profile).total > 0;
   return html`
     <section class="container section streak" aria-label="Your streak">
@@ -48,20 +69,7 @@ export function streakPanel() {
         <p><span class="figure">${count}</span> <b>${count === 1 ? 'day' : 'days'} in a row</b></p>
       </div>
       <div>
-        <ol class="streak__week">
-          ${WEEKDAYS_FROM_MONDAY.map((weekday, i) => {
-            const day = addDays(monday, i);
-            const status = getDayStatus(day, kept);
-            return html`
-              <li class="${day === today() ? 'is-today' : ''}">
-                ${WEEKDAYS[weekday].slice(0, 3)}
-                <span class="streak__day" data-status="${status}" role="img" aria-label="${status}">
-                  ${status === 'kept' && icon('check')}
-                </span>
-              </li>
-            `;
-          })}
-        </ol>
+        ${weekRow()}
         <p>${describeStreak(count, kept)}</p>
         ${
           isTraining &&

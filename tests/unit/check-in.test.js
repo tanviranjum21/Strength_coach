@@ -6,6 +6,7 @@ import {
   getHabits,
   getPace,
   getRecurringSoreness,
+  getTimeLimits,
   getUsualDay,
 } from '../../src/domain/check-in.js';
 import { EXERCISE_BY_ID } from '../../src/domain/exercises.js';
@@ -32,7 +33,7 @@ function* everyDay() {
           for (const focus of ['muscle', 'fit']) {
             const profile = createProfile({ level, eq, days, health, focus });
             for (let index = 0; index < days; index++)
-              for (const time of [10, 20, 40, 'full'])
+              for (const time of [...getTimeLimits(profile), 'full'])
                 for (const place of ['g', 'd', 'b'])
                   for (const feel of ['strong', 'ok', 'tired'])
                     for (const sore of subsets(['knee', 'back', 'shoulder', 'legs']))

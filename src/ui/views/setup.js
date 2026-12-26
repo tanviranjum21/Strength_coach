@@ -5,7 +5,7 @@
 import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS, LEVELS, SORE_AREAS } from '../../content/options.js';
 import { AGES, FEELS, LIVES, WHYS, getReply, getTrainHint } from '../../content/start.js';
-import { HABIT_TEXT } from '../../content/steps.js';
+import { getHabitName } from '../../content/steps.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import {
   DEFAULT_TIMES,
@@ -218,7 +218,11 @@ const timeField = (name, label, value, isShown) => html`
 `;
 
 function habitFields(answers) {
-  const options = rankHabits(answers).map((value) => ({ value, label: HABIT_TEXT[value].name }));
+  const own = (answers.own ?? []).map(({ id }) => id);
+  const options = [...rankHabits(answers), ...own].map((value) => ({
+    value,
+    label: getHabitName(value, answers),
+  }));
   const { habits, bedAt, upAt } = answers;
   return html`
     ${choices('habits', options, habits, { type: 'checkbox', large: true })}

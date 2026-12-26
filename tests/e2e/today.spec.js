@@ -52,8 +52,11 @@ test('a day is one small step after another, and ends', async ({ page }) => {
 
   await expect(card(page)).toContainText('Today is Full body A');
   await expectNoSidewaysScroll(page);
-  for (let i = 0; i < 4 && (await page.locator('[data-action="step:skip"]').count()); i++)
+  for (let i = 0; i < 4 && (await page.locator('[data-action="step:skip"]').count()); i++) {
     await page.click('[data-action="step:skip"]');
+    const pass = page.locator('[data-action="reason:pass"]');
+    if (await pass.count()) await pass.click();
+  }
   await expect(card(page)).toContainText('You are done for today');
   expect((await getToday(page)).kept).toMatchObject({ water: true, train: false });
 });

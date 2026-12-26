@@ -4,19 +4,39 @@ import { formatClockTime } from './format.js';
 export const HABIT_TEXT = {
   bed: { name: 'Go to bed on time', short: 'Bedtime' },
   up: { name: 'Get up on time', short: 'Morning' },
+  phone: { name: 'No phone in bed', short: 'Phone' },
   water: { name: 'Drink more water', short: 'Water' },
   breathe: { name: 'Breathe slowly for two minutes', short: 'Breathe' },
+  stretch: { name: 'Stretch for two minutes', short: 'Stretch' },
   walk: { name: 'Walk for ten minutes', short: 'Walk' },
+  outside: { name: 'Get five minutes of daylight', short: 'Outside' },
   protein: { name: 'Protein with one meal', short: 'Protein' },
   veg: { name: 'Add one fruit or veg', short: 'Veg' },
 };
 
-export const SHORT_NAMES = {
+/** What a habit is tied to. Keys are stored in `profile.cues`, so never rename them. */
+export const CUES = {
+  wake: 'After I wake up',
+  teeth: 'After I brush my teeth',
+  breakfast: 'After breakfast',
+  lunch: 'After lunch',
+  work: 'After work',
+  dinner: 'After dinner',
+  bed: 'Before I get into bed',
+};
+
+const getOwnName = (key, { own = [] }) => own.find(({ id }) => id === key)?.name ?? 'My own habit';
+
+export const getHabitName = (key, profile) => HABIT_TEXT[key]?.name ?? getOwnName(key, profile);
+
+const SHORT_NAMES = {
   ...Object.fromEntries(Object.entries(HABIT_TEXT).map(([key, { short }]) => [key, short])),
   train: 'Train',
   kegels: 'Kegels',
   gentle: 'Your choice',
 };
+
+export const getShortName = (key, profile) => SHORT_NAMES[key] ?? getOwnName(key, profile);
 
 /** @type {Record<string, (profile: object) => { title: string, detail: string, yes?: string, no?: string }>} */
 const STEP_TEXT = {
@@ -31,6 +51,22 @@ const STEP_TEXT = {
     detail: 'The same time each day makes mornings easier.',
     yes: 'Yes',
     no: 'Not today',
+  }),
+  phone: () => ({
+    title: 'Did you keep the phone out of bed last night?',
+    detail: 'Charging it across the room makes this one easy.',
+    yes: 'Yes',
+    no: 'Not last night',
+  }),
+  stretch: () => ({
+    title: 'Stretch for two minutes',
+    detail: 'Neck, shoulders, hips. Slow, and never into pain.',
+    yes: 'Done',
+  }),
+  outside: () => ({
+    title: 'Get five minutes of daylight',
+    detail: 'Stand outside, or take your tea to the doorstep.',
+    yes: 'Done',
   }),
   water: () => ({
     title: 'Drink a glass of water',
@@ -57,7 +93,15 @@ const STEP_TEXT = {
     detail: 'Sit down. In for four, out for six. I will count.',
   }),
 };
-export const getStepText = (key, profile) => STEP_TEXT[key](profile);
+export function getStepText(key, profile) {
+  const text = STEP_TEXT[key]?.(profile) ?? {
+    title: getOwnName(key, profile),
+    detail: 'The small thing you chose yourself.',
+    yes: 'Done',
+  };
+  const cue = CUES[profile.cues?.[key]];
+  return cue ? { ...text, detail: `${cue}. ${text.detail}` } : text;
+}
 
 /** What the coach answers. Skipping is part of life, so it is never told off. */
 export const KEPT_REPLIES = [
@@ -69,6 +113,7 @@ export const KEPT_REPLIES = [
 export const SKIPPED_REPLIES = {
   bed: 'It happens. Tonight is a new go.',
   up: 'It happens. Tomorrow is a new go.',
+  phone: 'It happens. Tonight is a new go.',
 };
 export const SKIPPED_REPLY = 'That is fine. Not every day has room for it.';
 

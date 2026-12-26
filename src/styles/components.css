@@ -468,6 +468,22 @@ aside.panel + aside.panel {
   padding-block: 0 var(--space-1);
 }
 
+/* A tick box with a sentence next to it. The whole line can be tapped. */
+.check-line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--tap-target);
+  cursor: pointer;
+}
+
+.check-line input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--color-primary);
+}
+
 .check-list {
   margin-bottom: var(--space-4);
   font-size: var(--text-lead);
@@ -1049,6 +1065,20 @@ aside.panel + aside.panel {
 
 .tap-list__item:active {
   background: var(--color-surface);
+}
+
+/* The one that usually works. The others are just as easy to tap. */
+.tap-list__item--suggested {
+  border: 2.5px solid var(--color-primary);
+}
+
+.tap-list__item small {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.tap-list--pairs {
+  grid-template-columns: 1fr 1fr;
 }
 
 @media (min-width: 641px) {

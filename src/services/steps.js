@@ -4,12 +4,15 @@ import { isWaitingForTeam, countPelvicRounds } from '../domain/practice.js';
 import { getHoldReason } from '../domain/health.js';
 import {
   DEFAULT_TIMES,
+  MOST_HABITS,
   getDaySteps,
   getHabitKeys,
   getJourney,
   getNextHabits,
+  isAboutLastNight,
   isHavingAHardTime,
   isTrainingDay,
+  rankHabits,
 } from '../domain/steps.js';
 import { getKeptDays, getStreak } from '../domain/streak.js';
 import { getTrainedDays, wantsKegels } from '../domain/training.js';
@@ -128,3 +131,61 @@ export function addHabit(key) {
 }
 
 export const postponeHabit = () => save('profile', { ...getProfile(), habitsAsked: today() });
+
+/** Things that can still be picked for today. Last night is over, so those are left out. */
+export function getExtras() {
+  const shown = getSteps().map(({ key }) => key);
+  const profile = getProfile();
+  return [...rankHabits(profile), ...(profile.own ?? []).map(({ id }) => id)].filter(
+    (key) => !shown.includes(key) && !isAboutLastNight(key),
+  );
+}
+
+/** For today only, on top of the usual steps or in place of one. @returns {() => void} Undo. */
+export function pickForToday(key, insteadOf) {
+  const date = today();
+  const before = state.days[date];
+  const extra = [...(before?.extra ?? []).filter((other) => other !== key), key];
+  const dropped = (before?.dropped ?? []).filter((other) => other !== key);
+  if (insteadOf) dropped.push(insteadOf);
+  save(`days/${date}`, { ...before, date, extra, dropped });
+  return () => restore(`days/${date}`, before);
+}
+
+const saveHabits = (changes) => save('profile', { ...getProfile(), ...changes });
+
+/** @returns {'many'|'last'|null} Why it was not possible, or null. */
+export function toggleHabit(key, isOn) {
+  const habits = getHabitKeys(getProfile());
+  if (isOn && habits.length >= MOST_HABITS) return 'many';
+  if (!isOn && habits.length === 1) return 'last';
+  saveHabits({
+    habits: isOn ? [...habits, key] : habits.filter((other) => other !== key),
+    // Nobody can say yet how last night went with something chosen just now.
+    ...(isOn && isAboutLastNight(key) && { newHabit: { key, from: addDays(today(), 1) } }),
+  });
+  return null;
+}
+
+export const setCue = (key, cue) => saveHabits({ cues: { ...getProfile().cues, [key]: cue || undefined } });
+
+export const setHabitTime = (field, time) => saveHabits({ [field]: time });
+
+/** @returns {boolean} Whether it fits in the day already. */
+export function addOwnHabit(name) {
+  const { own = [] } = getProfile();
+  const habits = getHabitKeys(getProfile());
+  const id = `own-${Date.now().toString(36)}`;
+  const isOn = habits.length < MOST_HABITS;
+  saveHabits({ own: [...own, { id, name }], habits: isOn ? [...habits, id] : habits });
+  return isOn;
+}
+
+/** @returns {(() => void) | null} Undo, or null when it is the only habit. */
+export function removeOwnHabit(id) {
+  const before = getProfile();
+  const habits = getHabitKeys(before).filter((key) => key !== id);
+  if (!habits.length) return null;
+  saveHabits({ own: before.own.filter((habit) => habit.id !== id), habits });
+  return () => save('profile', before);
+}

@@ -7,6 +7,7 @@ import { daysBetween, weekdayOf } from '../domain/dates.js';
 import { getSugarNow } from '../domain/readings.js';
 import { buildWeek, getFinishedSessions, isLighterWeek } from '../domain/schedule.js';
 import { getStreak } from '../domain/streak.js';
+import { getSizeTime } from '../domain/sizes.js';
 import { isWellFuelled } from '../domain/treats.js';
 import { clearDrafts, getDraft, setDraft } from './drafts.js';
 import { getProfile, today } from './selectors.js';
@@ -17,7 +18,8 @@ const DRAFT = 'check-in';
 export function getCheckIn() {
   const profile = getProfile();
   const draft = getDraft(DRAFT);
-  const usual = { ...getUsualDay(profile), ...getHabits(profile, state.sessions) };
+  const chosen = profile.size && { time: getSizeTime(profile, profile.size) };
+  const usual = { ...getUsualDay(profile), ...getHabits(profile, state.sessions), ...chosen };
   return draft?.date === today() ? { ...usual, ...draft.answers } : usual;
 }
 
@@ -66,7 +68,9 @@ export function getOpener() {
 
 /** Says so when an answer was filled in from habit. */
 export function describeHabit() {
-  const { time, place } = getHabits(getProfile(), state.sessions);
+  const { size } = getProfile();
+  const { time: usualTime, place } = getHabits(getProfile(), state.sessions);
+  const time = !size && usualTime;
   const parts = [time && `${time} minutes`, place && 'different equipment'].filter(Boolean);
   if (!parts.length) return null;
   return `You usually pick ${formatList(parts)} on a ${WEEKDAYS[weekdayOf(today())]}, so that is filled in.`;

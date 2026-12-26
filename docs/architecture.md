@@ -94,6 +94,16 @@ Kegels for those who do them. `ui/views/today.js` shows one step at a time. Ever
 - A day with one step kept counts. The streak forgives one missed day, and two in a row start it again. The number of
   days shown up never goes down, and the journey is measured with it.
 
+### Sizes, reasons and choices
+
+- `domain/sizes.js` offers one workout in three sizes and suggests one, from the mood, days away, recent skips and which
+  sizes were finished. It never chooses. `profile.size` is a size somebody set as their usual. Five minutes means one
+  lift with less weight, and people on a gentle plan get ten minutes in its place.
+- `days/<date>.reasons` holds why a step was skipped, only with `profile.reasonsAgreed`. `profile.noReasons` turns the
+  question off. `domain/barriers.js` finds the pattern: the usual reason, the hardest weekday and what brings somebody back.
+- `profile.own` holds habits somebody wrote, `profile.cues` what each habit is tied to, and `days/<date>.extra` and
+  `dropped` what was added or swapped out for one day.
+
 ## During a workout
 
 `ui/rest-timer.js` counts down rests and held sets, and `ui/workout-clock.js` shows the time left or spent. Both work

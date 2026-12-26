@@ -162,11 +162,49 @@
 
 .day-steps {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
 .day-steps li {
-  flex: 1;
+  flex: 1 1 4rem;
+  min-width: 0;
+  max-width: 7rem;
+}
+
+/* Somebody's own habit can have a long name. */
+.day-steps__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.day-steps__mark--add {
+  border-style: dashed;
+  font-size: var(--text-title);
+  line-height: 1;
+}
+
+.reason-bars,
+.habit-rows {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.habit-row {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.habit-row__setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-left: var(--space-6);
 }
 
 .day-steps__item {

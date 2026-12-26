@@ -27,6 +27,11 @@ workout. It also asks about your health first, and changes the plan if it needs 
   you like. Your answers, your age and how life is now decide what it suggests.
 - **Builds a habit, one small step at a time.** Today shows a single thing to do: a glass of water, a walk, bed on time, or
   your workout. On a rough day you choose to train, do one gentle thing or rest, and all of them count.
+- **Three sizes of every workout.** Just start (five minutes), short or all of it. It learns which one you finish and
+  marks it, and all three are always there.
+- **Learns what gets in your way.** Tap why you skipped, get something that fits, and see your own pattern over time.
+- **Your habits, your way.** Choose from ten or write your own, tie each to something you already do, and swap or add a
+  step on any day.
 - **Fits the workout to the day.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout
   around it, and every change comes with its reason. [How it adapts](#how-it-adapts-to-your-day)
 - **Plans your week** around five goals, two to five training days, and a gym, dumbbells or only your body.

@@ -1,7 +1,7 @@
 /** Shown once, when a new plan has been made: what it is for, and the first small step. */
 import { formatList } from '../../content/format.js';
 import { describeWhys } from '../../content/start.js';
-import { HABIT_TEXT } from '../../content/steps.js';
+import { getHabitName } from '../../content/steps.js';
 import { describeWeek } from '../../content/training.js';
 import { getHoldReason } from '../../domain/health.js';
 import { getHabitKeys, getWhys } from '../../domain/steps.js';
@@ -55,7 +55,7 @@ export const readyView = {
         <ul class="list">
           <li>
             <b>Every day:</b>
-            ${lowerFirst(formatList(habits.map((key) => lowerFirst(HABIT_TEXT[key].name))))}.
+            ${lowerFirst(formatList(habits.map((key) => lowerFirst(getHabitName(key, profile)))))}.
           </li>
           ${getWeekGoal(profile).total > 0 && html`<li><b>Every week:</b> ${lowerFirst(describeWeek(profile))}.</li>`}
           <li><b>On a rough day:</b> you choose. Training, one gentle thing or rest all count.</li>
