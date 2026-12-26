@@ -8,6 +8,7 @@ import { addDays, toDateKey } from './dates.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { hasCondition, needsGentlePlan } from './health.js';
 import { POSES } from './poses.js';
+import { getWhys } from './steps.js';
 
 /** Time to read the next pose and get into it. */
 export const SETTLE_SECONDS = 8;
@@ -236,6 +237,9 @@ export function getRecentFocus(sessions, today) {
   return lower * 2 >= muscles.length ? 'lower' : 'upper';
 }
 
+/** The yoga that answers a reason for coming. */
+const WHY_NEEDS = { calm: ['sleep'], flexible: ['hips', 'back'] };
+
 /**
  * Today's programme: what was trained comes first, then what the person asked for, then whatever is due.
  * @returns {{ id: string, reason: 'stage'|'lower'|'upper'|'aim'|'turn' } | null}
@@ -260,7 +264,11 @@ export function suggestProgramme(profile, { sessions, practice }, today) {
   const afterTraining = need && programmes.filter((id) => helps(id, need) && isFresh(id));
   if (afterTraining?.length) return { id: leastRecent(afterTraining), reason: focus };
   // Balance and leg strength matter more from menopause, when bones get thinner.
-  const aims = [...(profile.care.aims ?? []), ...(profile.care.stage === 'meno' ? ['balance'] : [])];
+  const aims = [
+    ...(profile.care.aims ?? []),
+    ...getWhys(profile).flatMap((why) => WHY_NEEDS[why] ?? []),
+    ...(profile.care.stage === 'meno' ? ['balance'] : []),
+  ];
   const wanted = programmes.filter((id) => helps(id, ...aims));
   if (wanted.length) return { id: leastRecent(wanted), reason: 'aim' };
   return { id: leastRecent(programmes), reason: 'turn' };

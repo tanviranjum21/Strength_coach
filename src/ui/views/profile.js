@@ -1,8 +1,9 @@
-import { WHYS } from '../../content/start.js';
+import { describeWhys } from '../../content/start.js';
 import { EQUIPMENT_SUMMARY, GOALS, LEVELS } from '../../content/options.js';
 import { convertWeight } from '../../domain/loads.js';
 import { getTopGains } from '../../domain/progression.js';
 import { getFinishedSessions } from '../../domain/schedule.js';
+import { getWhys } from '../../domain/steps.js';
 import { TRAINING_TEXT, describeWeek } from '../../content/training.js';
 import { doesLift, getYogaDates, wantsKegels } from '../../domain/training.js';
 import { account } from '../../services/account.js';
@@ -29,10 +30,10 @@ import { journeyLine } from './today.js';
 
 function getHeadline() {
   const total = getDaysShownUp().size;
-  const { why } = getProfile();
+  const whys = getWhys(getProfile());
   if (!total) return 'Your first small step is waiting on Today.';
   const shown = `${pluralize(total, 'day')} you showed up`;
-  return WHYS[why] ? `${shown}, for ${WHYS[why].goal}.` : `${shown}.`;
+  return whys.length ? `${shown}, for ${describeWhys(whys)}.` : `${shown}.`;
 }
 
 const nextSteps = () => html`

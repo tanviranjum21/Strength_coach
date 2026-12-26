@@ -1,8 +1,8 @@
 /** The long view: the streak, this week, and a path of milestones that a break never takes back. */
 import { pluralize } from '../../content/format.js';
-import { WHYS } from '../../content/start.js';
+import { describeWhys } from '../../content/start.js';
 import { JOURNEY_TEXT } from '../../content/steps.js';
-import { JOURNEY_DAYS } from '../../domain/steps.js';
+import { JOURNEY_DAYS, getWhys } from '../../domain/steps.js';
 import { getProfile } from '../../services/selectors.js';
 import { getDaysShownUp, getProgress } from '../../services/steps.js';
 import { progressBar } from '../components/fields.js';
@@ -44,14 +44,14 @@ export const journeyView = {
   tab: 'today',
   render() {
     const total = getDaysShownUp().size;
-    const { why } = getProfile();
+    const whys = getWhys(getProfile());
     return html`
       <section class="hero">
         <div class="container container--narrow section">
           <h1>${total ? `You showed up ${pluralize(total, 'day')}` : 'Your journey starts today'}</h1>
           <p class="lead">
-            ${WHYS[why] ? `All of it for ${WHYS[why].goal}.` : 'Every one of them counts.'} A break never
-            takes a day away from you.
+            ${whys.length ? `All of it for ${describeWhys(whys)}.` : 'Every one of them counts.'} A break
+            never takes a day away from you.
           </p>
         </div>
       </section>

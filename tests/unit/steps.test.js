@@ -6,6 +6,8 @@ import {
   getDaySteps,
   getJourney,
   getNextHabits,
+  getMainWhy,
+  getWhys,
   isHavingAHardTime,
   isTrainingDay,
   rankHabits,
@@ -33,6 +35,33 @@ describe('the start', () => {
       assert.equal(habits.length, 2);
     }
     assert.equal(suggestStart({ why: 'private' }).train, 'none');
+  });
+
+  it('builds one plan around several reasons', () => {
+    const start = (...whys) => suggestStart({ whys });
+    assert.deepEqual(start('strong', 'calm'), {
+      train: 'mix',
+      focus: 'both',
+      days: 3,
+      habits: ['water', 'breathe'],
+    });
+    assert.equal(start('strong', 'weight').focus, 'fat');
+    assert.equal(start('strong', 'weight').days, 3);
+    assert.equal(start('calm', 'flexible').train, 'yoga');
+    assert.equal(start('strong', 'private').train, 'lift');
+    assert.equal(suggestStart({ whys: ['strong', 'calm'], life: 'family' }).days, 2);
+    assert.deepEqual(suggestStart({ whys: ['weight'] }), suggestStart({ why: 'weight' }));
+  });
+
+  it('reads old profiles, and keeps a private reason out of reminders where it can', () => {
+    assert.deepEqual(getWhys({ why: 'calm' }), ['calm']);
+    assert.deepEqual(getWhys({}), []);
+    assert.equal(getMainWhy(['private', 'calm']), 'calm');
+    assert.equal(getMainWhy(['private']), 'private');
+    assert.equal(
+      startWords.describeWhys(['strong', 'weight', 'private']),
+      'getting your strength back and losing weight',
+    );
   });
 
   it('asks for less from somebody with little to spare', () => {

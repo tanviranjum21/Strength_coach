@@ -1,3 +1,5 @@
+import { formatList } from './format.js';
+
 /** Step 0: why somebody is here, in their own situation. The keys are stored in profiles, so never rename them. */
 export const WHYS = {
   healthy: { name: 'Build a healthier life', goal: 'a healthier life' },
@@ -7,6 +9,12 @@ export const WHYS = {
   flexible: { name: 'Move without feeling stiff', goal: 'moving freely' },
   private: { name: 'Erections, leaks or pelvic floor', goal: 'the thing you came for' },
 };
+
+/** Such as "losing weight and moving freely". A private reason is not named next to others. */
+export function describeWhys(whys) {
+  const open = whys.filter((why) => why !== 'private');
+  return formatList((open.length ? open : whys).map((why) => WHYS[why].goal));
+}
 
 export const AGES = {
   a18: '18 to 29',
@@ -42,6 +50,12 @@ const WHY_REPLIES = {
   private: 'You are not the only one, and it can be trained. It stays between you and this app.',
 };
 
+const getWhyReply = (whys) => {
+  if (whys.length < 2) return WHY_REPLIES[whys[0]];
+  const stays = whys.includes('private') ? ' What is private stays between you and this app.' : '';
+  return `Good. These go well together, so your plan covers all of them.${stays}`;
+};
+
 const LIFE_REPLIES = {
   desk: 'Then a short walk is worth a lot to you.',
   feet: 'Then we save your legs and keep it short.',
@@ -60,10 +74,10 @@ const FEEL_REPLIES = {
 };
 
 /** What the coach says above each question, picking up the last answer. */
-export function getReply(stepId, { why, name, life, feel, train }) {
+export function getReply(stepId, { whys, name, life, feel, train }) {
   const replies = {
     why: 'Hello. I am your coach. A few taps, and you have a plan that fits you.',
-    you: WHY_REPLIES[why],
+    you: getWhyReply(whys),
     life: name ? `Good to meet you, ${name}.` : 'Good to meet you.',
     feel: LIFE_REPLIES[life],
     train: FEEL_REPLIES[feel],
@@ -79,9 +93,11 @@ export function getReply(stepId, { why, name, life, feel, train }) {
   return replies[stepId] ?? '';
 }
 
-export const TRAIN_HINTS = {
-  lift: 'For your goal I would start with strength. Pick what you will enjoy. You can change it any day.',
-  mix: 'For your goal I would start with a mix. Pick what you will enjoy. You can change it any day.',
-  yoga: 'For your goal I would start with yoga. Pick what you will enjoy. You can change it any day.',
-  none: 'The pelvic floor exercises are their own short plan, and come next. Add training only if you want it.',
-};
+const START_WITH = { lift: 'strength', mix: 'a mix', yoga: 'yoga' };
+
+export function getTrainHint(train, whys) {
+  if (train === 'none')
+    return 'The pelvic floor exercises are their own short plan, and come next. Add training only if you want it.';
+  const goals = whys.length > 1 ? 'goals' : 'goal';
+  return `For your ${goals} I would start with ${START_WITH[train]}. Pick what you will enjoy. You can change it any day.`;
+}

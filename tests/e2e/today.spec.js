@@ -170,8 +170,9 @@ test('people from before the questions are asked once, one at a time', async ({ 
   await openToday(page);
   await page.click('[data-action="step:keep"]');
   await page.click('#personal-offer a');
-  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 4');
+  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 6');
   await choose(page, 'why', 'calm');
+  await choose(page, 'why', 'strong');
   await next(page);
   await expect(page.locator('#step-life')).toBeVisible();
   await choose(page, 'age', 'a40');
@@ -179,10 +180,21 @@ test('people from before the questions are asked once, one at a time', async ({ 
   await next(page);
   await choose(page, 'feel', 'skip');
   await next(page);
+  await expect(page.locator('#train-mix')).toBeChecked();
+  await next(page);
+  await expect(page.locator('#days-3')).toBeChecked();
+  await next(page);
   await next(page);
   await expect(page).toHaveURL(/#today/);
   const { profile } = await getSaved(page);
-  expect(profile).toMatchObject({ why: 'calm', life: 'shifts', train: 'lift', days: 3, name: 'Mia' });
+  expect(profile).toMatchObject({
+    whys: ['strong', 'calm'],
+    life: 'shifts',
+    train: 'mix',
+    days: 3,
+    yogaDays: 2,
+    name: 'Mia',
+  });
   expect(profile.habits).toContain('breathe');
 });
 

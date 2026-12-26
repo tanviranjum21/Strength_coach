@@ -17,14 +17,58 @@ const startButtons = (page) => page.locator('[data-action="workout:start"]');
 test('the landing page asks one question and carries the answer into setup', async ({ page }) => {
   await page.goto('/');
   await page.click('#why-calm');
-  await expect(page.locator('#step-you')).toBeVisible();
-  await expect(page.locator('.setup-progress')).toContainText('Step 2 of');
-  await page.click('[data-action="setup:back"]');
+  await expect(page.locator('.setup-progress')).toContainText('Step 1 of');
   await expect(page.locator('input#why-calm')).toBeChecked();
   // A stiff person and a calm-seeker get other suggestions than somebody who wants to be strong.
   await expect(page.locator('input#train-yoga')).toBeChecked();
   await choose(page, 'why', 'strong');
+  await expect(page.locator('input#train-mix')).toBeChecked();
+  await choose(page, 'why', 'calm');
   await expect(page.locator('input#train-lift')).toBeChecked();
+  await choose(page, 'why', 'strong');
+  await next(page);
+  await expect(page.locator('#error-why')).toContainText('at least one');
+});
+
+test('several reasons shape one plan, and changing them changes the training', async ({ page }) => {
+  await page.goto('/');
+  await goTo(page, 'setup');
+  for (const why of ['strong', 'weight', 'calm']) await choose(page, 'why', why);
+  await next(page);
+  await expect(page.locator('.setup-progress')).toContainText('covers all of them');
+  await next(page);
+  await choose(page, 'age', 'a30');
+  await choose(page, 'life', 'time');
+  await next(page);
+  await choose(page, 'feel', 'skip');
+  await next(page);
+  await expect(page.locator('#step-train')).toContainText('For your goals I would start with a mix');
+  await expect(page.locator('#train-mix')).toBeChecked();
+  await next(page);
+  await choose(page, 'health', 'none');
+  await next(page);
+  await choose(page, 'sym', 'no');
+  for (let i = 0; i < 4; i++) await next(page);
+  await expect(page.locator('.hero')).toContainText(
+    'getting your strength back, losing weight and feeling calmer',
+  );
+  const whys = ['strong', 'weight', 'calm'];
+  expect((await getSaved(page)).profile).toMatchObject({
+    whys,
+    why: 'strong',
+    train: 'mix',
+    focus: 'fat',
+    days: 3,
+  });
+
+  await goTo(page, 'setup');
+  await choose(page, 'why', 'weight');
+  await choose(page, 'why', 'calm');
+  await expect(page.locator('#train-lift')).toBeChecked();
+  await expect(page.locator('#focus-both')).toBeChecked();
+  await next(page);
+  await expect(page).toHaveURL(/#plan/);
+  expect((await getSaved(page)).profile).toMatchObject({ whys: ['strong'], train: 'lift', focus: 'both' });
 });
 
 test('setup asks for an answer about health, and none and a condition exclude each other', async ({

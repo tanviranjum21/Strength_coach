@@ -1,10 +1,10 @@
 /** Shown once, when a new plan has been made: what it is for, and the first small step. */
 import { formatList } from '../../content/format.js';
-import { WHYS } from '../../content/start.js';
+import { describeWhys } from '../../content/start.js';
 import { HABIT_TEXT } from '../../content/steps.js';
 import { describeWeek } from '../../content/training.js';
 import { getHoldReason } from '../../domain/health.js';
-import { getHabitKeys } from '../../domain/steps.js';
+import { getHabitKeys, getWhys } from '../../domain/steps.js';
 import { doesLift, getWeekGoal } from '../../domain/training.js';
 import { getName, getProfile } from '../../services/selectors.js';
 import { barbell } from '../components/barbell.js';
@@ -29,7 +29,7 @@ export const readyView = {
           <div class="hero__copy">
             <h1>${name ? `${name}, your` : 'Your'} plan is ready</h1>
             <p class="lead">
-              It is for ${WHYS[profile.why].goal}. Each day I show you one small step, then the next.
+              It is for ${describeWhys(getWhys(profile))}. Each day I show you one small step, then the next.
             </p>
             <div class="cluster">
               <a class="button button--accent button--large" href="#today">Start day one</a>
@@ -61,7 +61,7 @@ export const readyView = {
           <li><b>On a rough day:</b> one gentle thing, or rest. Both count.</li>
         </ul>
         ${
-          profile.why === 'private' &&
+          getWhys(profile).includes('private') &&
           html`<div class="panel ready__private">
             <h3>Your own short plan</h3>
             <p>A few private questions make it fit you. Today is a good day for them, or tomorrow.</p>

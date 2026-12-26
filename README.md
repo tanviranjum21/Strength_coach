@@ -23,8 +23,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
 
 ## What it does
 
-- **Starts with why you came.** Strength, weight, calm, stiffness, a private problem or just a healthier life: your answer,
-  your age and how life is now decide what it suggests.
+- **Starts with why you came.** Strength, weight, calm, stiffness, a private problem or just a healthier life: pick as many as
+  you like. Your answers, your age and how life is now decide what it suggests.
 - **Builds a habit, one small step at a time.** Today shows a single thing to do: a glass of water, a walk, bed on time, or
   your workout. On a rough day it asks for one gentle thing, and rest counts.
 - **Fits the workout to the day.** Ten minutes, a hotel room, a sore knee or a bad night: a few taps rebuild the workout

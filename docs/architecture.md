@@ -85,7 +85,9 @@ nudge never mentions health, mood or a private reason for coming.
 Kegels for those who do them. `ui/views/today.js` shows one step at a time. Everything else that can be logged is in
 `ui/views/log.js`.
 
-- `profile.why`, `age`, `life` and `feel` come from setup and decide only what is suggested first. `profile.habits`,
+- `profile.whys` (every reason for coming), `age`, `life` and `feel` come from setup and decide only what is suggested
+  first. Several reasons are combined in `suggestTraining()`. `profile.why` is the main one, which reminders read, and is
+  the only one in profiles from before several could be chosen. `profile.habits`,
   `bedAt` and `upAt` are what somebody agreed to.
 - `days/<date>.kept` holds the answer for each step: `true` for kept, `false` for not today.
 - `days/<date>.mood` is saved only with `profile.selfAgreed`. Otherwise it lives in a draft until the day is over.

@@ -157,6 +157,16 @@ describe('today’s programme', () => {
     assert.notEqual(suggest(withCare(), { practice: yoga(1, 'm-hips') }).id, 'm-hips');
   });
 
+  it('takes turns between the reasons somebody came for', () => {
+    const profile = { ...withCare(), whys: ['strong', 'calm', 'flexible'] };
+    const first = suggest(profile);
+    const second = suggest(profile, { practice: yoga(1, first.id) });
+    assert.equal(first.reason, 'aim');
+    assert.equal(second.reason, 'aim');
+    assert.notEqual(first.id, second.id);
+    assert.equal(suggest({ ...withCare(), whys: ['calm'] }).id, 'sleep');
+  });
+
   it('gives women their own answer, and favours balance from menopause', () => {
     const legs = { sessions: byId(createSession(0, 'bsq', [[60, 8]])) };
     assert.equal(suggest(withCare({ sex: 'f' }), legs).id, 'w-hips');

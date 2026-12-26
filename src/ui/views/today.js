@@ -19,7 +19,7 @@ import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { getHoldReason } from '../../domain/health.js';
 import { getFlowSeconds } from '../../domain/practice.js';
 import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
-import { getHabitKeys } from '../../domain/steps.js';
+import { getHabitKeys, getWhys } from '../../domain/steps.js';
 import { doesLift, doesYoga } from '../../domain/training.js';
 import { setDraft } from '../../services/drafts.js';
 import { getSuggestion } from '../../services/practice.js';
@@ -341,7 +341,7 @@ function habitOffer() {
 
 /** People from before the app asked why they are here. */
 const personalOffer = () =>
-  !getProfile().why &&
+  !getWhys(getProfile()).length &&
   html`
     <section class="container section" id="personal-offer">
       <h2>Make this yours</h2>

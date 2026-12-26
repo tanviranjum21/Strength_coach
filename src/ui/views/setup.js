@@ -4,16 +4,19 @@
  */
 import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS, LEVELS, SORE_AREAS } from '../../content/options.js';
-import { AGES, FEELS, LIVES, TRAIN_HINTS, WHYS, getReply } from '../../content/start.js';
+import { AGES, FEELS, LIVES, WHYS, getReply, getTrainHint } from '../../content/start.js';
 import { HABIT_TEXT } from '../../content/steps.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import {
   DEFAULT_TIMES,
   MOST_AT_START,
+  getMainWhy,
+  getWhys,
   isHabitSafe,
   rankHabits,
   suggestHabits,
   suggestStart,
+  suggestTraining,
 } from '../../domain/steps.js';
 import { doesLift, doesYoga, getWeekGoal, getYogaDayOptions, getYogaDays } from '../../domain/training.js';
 import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
@@ -183,7 +186,7 @@ function personFields(answers) {
 }
 
 /** How somebody feels, and a pelvic problem, are health details, so both need a yes. */
-const needsSelfAgreement = ({ why, feel }) => why === 'private' || (feel && feel !== 'skip');
+const needsSelfAgreement = ({ whys, feel }) => whys.includes('private') || (feel && feel !== 'skip');
 
 const selfAgreeBox = (id, { selfAgree }) => html`
   <label class="consent">
@@ -230,19 +233,20 @@ const STEPS = [
     id: 'why',
     isNew: true,
     title: 'What brings you here?',
-    hint: 'Pick the one that matters most. The rest can come later.',
+    hint: () =>
+      `Pick as many as you like. ${isTalking() ? 'Your training is built around all of them.' : 'The training below changes to suit them.'}`,
     fields: (answers) => html`
       ${choices(
         'why',
         Object.entries(WHYS).map(([value, { name }]) => ({ value, label: name })),
-        answers.why,
-        { large: true },
+        answers.whys,
+        { type: 'checkbox', large: true },
       )}
-      ${answers.why === 'private' && selfAgreeBox('why-agree', answers)}
+      ${answers.whys.includes('private') && selfAgreeBox('why-agree', answers)}
     `,
-    getError({ why, selfAgree }) {
-      if (!why) return 'Pick one to go on.';
-      return why === 'private' && !selfAgree ? AGREE_ERROR : '';
+    getError({ whys, selfAgree }) {
+      if (!whys.length) return 'Pick at least one to go on.';
+      return whys.includes('private') && !selfAgree ? AGREE_ERROR : '';
     },
   },
   { id: 'you', title: 'What should I call you?', fields: personFields },
@@ -261,7 +265,7 @@ const STEPS = [
     fields: (answers) => html`
       ${choices('feel', toOptions(FEELS), answers.feel, { large: true })}
       ${answers.feel === 'low' && html`<p class="question">If it feels like too much, <a href="https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/" target="_blank" rel="noopener">the NHS has people you can talk to today</a>, or call Samaritans free on 116 123.</p>`}
-      ${answers.why !== 'private' && needsSelfAgreement(answers) && selfAgreeBox('feel-agree', answers)}
+      ${!answers.whys.includes('private') && needsSelfAgreement(answers) && selfAgreeBox('feel-agree', answers)}
     `,
     getError(answers) {
       if (!answers.feel) return 'Pick one to go on.';
@@ -271,7 +275,7 @@ const STEPS = [
   {
     id: 'train',
     title: 'How do you want to move?',
-    hint: (answers) => TRAIN_HINTS[suggestStart(answers).train],
+    hint: (answers) => getTrainHint(suggestTraining(answers).train, answers.whys),
     fields: ({ train }) => choices('train', TRAINING_OPTIONS, train, { large: true }),
   },
   {
@@ -345,9 +349,10 @@ const isCatchingUp = () => Boolean(getProfile()) && location.hash === '#start';
 
 const getSteps = (answers) =>
   STEPS.filter(({ id, isAsked, isNew }) => {
-    if (isCatchingUp()) return isNew;
+    // What they came for changes the training too, so they see that before it is saved.
+    if (isCatchingUp()) return isNew || (['train', 'week'].includes(id) && (!isAsked || isAsked(answers)));
     // Somebody from before these questions can change their setup without answering them.
-    if (isNew && id !== 'habits' && getProfile() && !getProfile().why) return false;
+    if (isNew && id !== 'habits' && getProfile() && !getWhys(getProfile()).length) return false;
     return !isAsked || isAsked(answers);
   });
 const getStep = () => Math.min(getDraft('step') || 0, getSteps(getAnswers()).length - 1);
@@ -361,7 +366,8 @@ function getAnswers() {
     age: profile.age ?? profile.care?.age,
     selfAgree: Boolean(profile.selfAgreed),
   };
-  return { ...DEFAULTS, ...saved, ...getDraft('setup') };
+  const answers = { ...DEFAULTS, ...saved, ...getDraft('setup') };
+  return { ...answers, whys: getWhys(answers) };
 }
 
 const isShown = (id) => !$(`#step-${id}`)?.hidden;
@@ -376,7 +382,7 @@ function readForm() {
   );
   return {
     name: form.get('name').trim(),
-    why: form.get('why') ?? undefined,
+    whys: form.getAll('why'),
     age: form.get('age') ?? undefined,
     life: form.get('life') ?? undefined,
     feel: form.get('feel') ?? undefined,
@@ -492,10 +498,13 @@ function saveProfile({ none: _none, agree: _agree, selfAgree, ...answers }) {
   const next = { ...answers, yogaDays: getYogaDays(answers), check };
   const isAgreed = selfAgree && needsSelfAgreement(answers);
   if (!isAgreed) {
-    if (next.why === 'private') next.why = 'healthy';
+    next.whys = next.whys.filter((why) => why !== 'private');
+    if (answers.whys.length && !next.whys.length) next.whys = ['healthy'];
     next.feel = answers.feel && 'skip';
     if (previous?.selfAgreed) forgetFeelings();
   }
+  if (next.whys.length) next.why = getMainWhy(next.whys);
+  else delete next.whys;
   // Changes made by hand only make sense while the week keeps its shape.
   const keepsChanges =
     previous &&
@@ -523,9 +532,11 @@ function saveProfile({ none: _none, agree: _agree, selfAgree, ...answers }) {
 
 /** The first question is asked on the landing page too. */
 export function startWith(why) {
-  setDraft('setup', { ...getDraft('setup'), why, ...suggestStart({ ...getDraft('setup'), why }) });
-  // Something private needs its tick first.
-  setDraft('step', why === 'private' ? 0 : 1);
+  const draft = getDraft('setup');
+  const whys = [...new Set([...(draft?.whys ?? []), why])];
+  setDraft('setup', { ...draft, whys, ...suggestStart({ ...draft, whys }) });
+  // It opens on the same question, so more reasons can be added.
+  setDraft('step', 0);
   navigate('setup');
 }
 
@@ -562,9 +573,17 @@ onInputs({
       }
     }
     const answers = readForm();
+    const { train: trainBefore } = answers;
     // Until the plan exists, each answer about the person moves the suggestions after it.
     if (!getProfile() && ['why', 'life', 'feel', 'age'].includes(input.name))
       Object.assign(answers, suggestStart(answers));
+    // Later on, only what they came for changes the training, and the days they chose stay.
+    if (getProfile() && input.name === 'why' && answers.whys.length) {
+      const { train, focus } = suggestTraining(answers);
+      Object.assign(answers, { train, focus });
+    }
+    // Another kind of training starts from its own usual yoga days, whichever reason was ticked first.
+    if (input.name === 'why' && answers.train !== trainBefore) answers.yogaDays = undefined;
     // A health answer can rule out something suggested earlier.
     if (!getProfile() && !answers.habits.every((key) => isHabitSafe(key, answers)))
       answers.habits = suggestHabits(answers);

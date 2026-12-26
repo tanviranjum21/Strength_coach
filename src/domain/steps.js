@@ -27,6 +27,43 @@ const SUGGESTIONS = {
 };
 export const WHY_KEYS = Object.keys(SUGGESTIONS);
 
+/** Every reason somebody gave. Profiles from before several could be chosen have only `why`. */
+export const getWhys = ({ whys, why }) => {
+  const chosen = whys ?? [why];
+  return WHY_KEYS.filter((key) => chosen.includes(key));
+};
+
+/** The one reason that reminders may use. A private one is kept out of them while there is another. */
+export const getMainWhy = (whys) => whys.find((key) => key !== 'private') ?? whys[0];
+
+/** One kind of training that serves every reason. Lifting for one and yoga for another make a mix. */
+function combineTraining(suggestions) {
+  const kinds = [...new Set(suggestions.map(({ train }) => train))].filter((train) => train !== 'none');
+  if (!kinds.length) return 'none';
+  return kinds.length === 1 ? kinds[0] : 'mix';
+}
+
+/** Losing fat needs the most cardio and still has lifting, so it goes first. */
+const FOCUS_ORDER = ['fat', 'both', 'health'];
+
+/** The training that suits every reason together. */
+export function suggestTraining(answers) {
+  const whys = getWhys(answers);
+  const suggestions = (whys.length ? whys : ['healthy']).map((why) => SUGGESTIONS[why]);
+  return {
+    train: combineTraining(suggestions),
+    focus: FOCUS_ORDER.find((key) => suggestions.some(({ focus }) => focus === key)),
+    days: Math.max(...suggestions.map(({ days }) => days)),
+  };
+}
+
+/** The best habit for each reason, then the second best for each, and so on. */
+function combineHabits(answers) {
+  const whys = getWhys(answers);
+  const lists = (whys.length ? whys : ['healthy']).map((why) => SUGGESTIONS[why].habits);
+  return lists[0].flatMap((_, i) => lists.map((habits) => habits[i]));
+}
+
 /** Some people with heart trouble are told to drink less, and nobody on hold should be told to exert themselves. */
 export function isHabitSafe(key, profile) {
   if (key === 'water') return !hasCondition(profile, 'heart');
@@ -36,14 +73,13 @@ export function isHabitSafe(key, profile) {
 
 /** The habits that suit this person, best first. */
 export function rankHabits(profile) {
-  const { why = 'healthy', life, feel } = profile;
+  const { life, feel } = profile;
   const first = [
     life === 'desk' && 'walk',
     feel === 'low' && 'breathe',
     feel === 'tired' && life !== 'shifts' && 'bed',
   ].filter(Boolean);
-  const usual = (SUGGESTIONS[why] ?? SUGGESTIONS.healthy).habits;
-  const ranked = [...new Set([...first, ...usual, ...HABIT_KEYS])];
+  const ranked = [...new Set([...first, ...combineHabits(profile), ...HABIT_KEYS])];
   // The same bedtime every day makes little sense on shifts.
   const last = life === 'shifts' ? ranked.filter((key) => ASKED_NEXT_MORNING.includes(key)) : [];
   return [...ranked.filter((key) => !last.includes(key)), ...last].filter((key) => isHabitSafe(key, profile));
@@ -53,7 +89,7 @@ export const suggestHabits = (answers) => rankHabits(answers).slice(0, 2);
 
 /** What setup fills in, small enough to say yes to. */
 export function suggestStart(answers) {
-  const { train, focus, days } = SUGGESTIONS[answers.why] ?? SUGGESTIONS.healthy;
+  const { train, focus, days } = suggestTraining(answers);
   const needsLess =
     ['family', 'back'].includes(answers.life) || answers.feel === 'low' || answers.age === 'a60';
   return {
