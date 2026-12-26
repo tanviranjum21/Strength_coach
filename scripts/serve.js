@@ -36,4 +36,4 @@ async function handle(request, response) {
 
 createServer((request, response) => {
   handle(request, response).catch(() => response.writeHead(400).end('Bad request'));
-}).listen(PORT, () => console.log(`Strength Coach is at http://localhost:${PORT}`));
+}).listen(PORT, 'localhost', () => console.log(`Strength Coach is at http://localhost:${PORT}`));
