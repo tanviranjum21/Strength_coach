@@ -145,7 +145,9 @@ navigator.serviceWorker?.addEventListener('message', ({ data }) => {
 
 onUpdateChange(showUpdate);
 if (wasJustUpdated()) showToast('Updated. You have the newest version.');
-startOffline({ isBusy: () => isMidTask() || Boolean(account?.isBusy || account?.isRecovering) });
+startOffline({
+  isBusy: () => isMidTask() || Boolean($('#dialog')?.open || account?.isBusy || account?.isRecovering),
+});
 
 /** A phone may have closed the app during a set. It opens where somebody was, with their sets in sight. */
 function goBackToWork() {

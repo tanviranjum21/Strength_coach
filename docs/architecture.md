@@ -54,8 +54,9 @@ The app installs from the browser (`manifest.webmanifest`) and opens with no con
 - `scripts/build.js` lists every file, makes a version from their contents, and writes `service-worker.js` from
   `src/service-worker.js`. It keeps all of them on the device, fonts included. `npm start` serves the source without
   it, so local changes show at once. To try the real thing: `npm run build`, then `node scripts/serve.js out`.
-- A new version is fetched in the background. `services/offline.js` moves to it when the app is opened or returned to,
-  and never during a workout or while somebody is typing.
+- A new version is fetched in the background. `services/offline.js` moves to it when the app is opened, also
+  halfway through a workout, or returned to. It never does so under somebody's hands: during a set, in a dialog or while
+  typing.
 - `services/offline.js` also shows an **Update** button when a new version is waiting. The website and the app are the
   same files, so one release changes both.
 - What people log does not pass through the service worker. It is in browser storage, as described above.

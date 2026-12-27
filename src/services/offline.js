@@ -1,6 +1,7 @@
 /**
  * Installs the service worker, and moves to a new version. The website and the phone app are the same files,
  * so both change with each release. It happens by itself when that interrupts nobody, or at a tap on Update.
+ * Opening the app is always such a moment: everything logged is saved, also halfway through a workout.
  */
 
 /** A sign-in or password link is handled once, so do not reload over it. */
@@ -10,6 +11,8 @@ const UPDATED = 'coach:updated';
 
 let registration = null;
 let wasAsked = false;
+/** Nobody has touched the page since it opened, so starting again interrupts nothing. */
+let isJustOpened = true;
 let onChange = () => {};
 
 /** Resolves once this device can open the app without signal. Never resolves where it cannot. */
@@ -55,11 +58,11 @@ export function wasJustUpdated() {
   return isNew;
 }
 
-function watchForNewVersion() {
-  registration.addEventListener('updatefound', () => {
-    const worker = registration.installing;
-    worker.addEventListener('statechange', () => onChange());
-  });
+function watchForNewVersion(whenReady) {
+  const watch = () => registration.installing?.addEventListener('statechange', whenReady);
+  registration.addEventListener('updatefound', watch);
+  // The browser may have found it before this ran.
+  watch();
 }
 
 /** @param {{ isBusy: () => boolean }} options `isBusy` is true during a workout or while typing. */
@@ -67,9 +70,12 @@ export async function startOffline({ isBusy }) {
   // Only the built app has a service worker, so local changes always show at once.
   if (!navigator.serviceWorker || !('offline' in document.documentElement.dataset)) return;
 
+  for (const touch of ['pointerdown', 'keydown'])
+    addEventListener(touch, () => (isJustOpened = false), { capture: true, once: true });
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (wasAsked) sessionStorage.setItem(UPDATED, 'yes');
-    if (wasAsked || !isBusy()) location.reload();
+    if (wasAsked || isJustOpened || !isBusy()) location.reload();
   });
 
   try {
@@ -78,10 +84,13 @@ export async function startOffline({ isBusy }) {
     return; // Private windows may refuse. The app still works with a connection.
   }
 
-  watchForNewVersion();
   const moveWhenFree = () => {
-    if (!isBusy()) moveToNewVersion();
+    if (isJustOpened || !isBusy()) moveToNewVersion();
   };
+  watchForNewVersion(() => {
+    if (isJustOpened && !openedByLink && hasUpdate()) moveToNewVersion();
+    onChange();
+  });
   if (!openedByLink) moveWhenFree();
   onChange();
   document.addEventListener('visibilitychange', () => {

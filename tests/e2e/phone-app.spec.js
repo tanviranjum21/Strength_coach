@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FakeSupabase } from './fake-supabase.js';
 import {
+  closeFinish,
   finishEarly,
   completeSetup,
   expect,
@@ -114,6 +115,33 @@ test.describe('without signal', () => {
     expect(caches).toHaveLength(1);
   });
 
+  test('opening the app takes the new version, also halfway through a workout', async ({ page }) => {
+    await page.goto(`http://localhost:${port}/`);
+    await isKept(page);
+    await completeSetup(page, { weight: '75' });
+    await page.reload();
+    await startWorkout(page);
+    await page.fill('#w-0-0', '40');
+    await page.locator('.set-row__tick').first().click();
+    await release(page, folder);
+    expect(await isNew(page)).toBe('');
+
+    await page.goto('about:blank');
+    await page.goto(`http://localhost:${port}/`);
+    await expect.poll(() => isNew(page).catch(() => 'reloading')).toBe('yes');
+    await expect(page.locator('.set-row__tick[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.locator('#w-0-0')).toHaveValue('40');
+  });
+
+  test('a version that arrives before anybody touched the page is used at once', async ({ page }) => {
+    await page.goto(`http://localhost:${port}/`);
+    await isKept(page);
+    await completeSetup(page, { weight: '75' });
+    await page.reload();
+    await release(page, folder).catch(() => {}); // The page reloads itself, which cuts the question short.
+    await expect.poll(() => isNew(page).catch(() => 'reloading')).toBe('yes');
+  });
+
   test('offers an Update button when a new version is waiting', async ({ page }) => {
     const address = `http://localhost:${port}/`;
     await page.goto(address);
@@ -199,6 +227,7 @@ test('an iPhone is told how to add the app, and to sign in so the log comes too'
   await page.locator('[data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
   await finishEarly(page);
+  await closeFinish(page);
   await openToday(page);
   await page.click('[data-action="step:keep"]');
   await page.locator('#install-card a').click();

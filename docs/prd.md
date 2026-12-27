@@ -221,6 +221,21 @@ Yoga and Kegels keep their own closing page.
 - [x] Nothing moves for people who turned animations off.
 - [ ] Both testers say that the end of a workout feels like success.
 
+### 9. A new version is live, but the phone still shows the old one
+
+**What we heard.** The reward of point 8 was live, and a tester could not see it.
+
+**Cause.** The app fetched a new version in the background, and never moved to it while a workout was open. It also opens
+straight at an unfinished workout, so it could stay on the old version until the workout was over.
+
+**What changed.** Opening the app moves to the newest version on the phone, also halfway through a workout. A version that
+arrives before anybody touches the screen is used at once. Nothing changes under somebody's fingers.
+
+**Accepted when**
+
+- [x] After opening the app during a workout, the new version runs and the ticked sets are still there.
+- [ ] Both testers see a new version without doing anything for it.
+
 ## How we will know it worked
 
 Ask both testers after their next two workouts, without helping them:
