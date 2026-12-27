@@ -13,11 +13,13 @@ import { $, $$ } from './html.js';
 const views = {};
 let isEditingWorkout = () => false;
 let isPractising = () => false;
+let canShowCardio = () => false;
 
 export function registerViews(entries, options) {
   Object.assign(views, entries);
   isEditingWorkout = options.isEditingWorkout;
   isPractising = options.isPractising;
+  canShowCardio = options.canShowCardio;
 }
 
 const LIFTING_VIEWS = ['plan', 'exercises', 'check-in'];
@@ -37,6 +39,7 @@ export function getCurrentView() {
   if (!getProfile()) return requested === 'setup' || userId ? 'setup' : 'welcome';
   if (requested === 'workout' && !getActiveSession() && !isEditingWorkout()) return 'today';
   if (requested === 'practice' && !isPractising()) return doesYoga(getProfile()) ? 'yoga' : 'today';
+  if (requested === 'cardio' && !canShowCardio()) return 'today';
   if (LIFTING_VIEWS.includes(requested) && !doesLift(getProfile())) {
     return doesYoga(getProfile()) ? 'yoga' : 'today';
   }

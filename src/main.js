@@ -5,6 +5,7 @@ import { connect, isReady, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
 import { hasUpdate, onUpdateChange, startOffline, updateNow, wasJustUpdated } from './services/offline.js';
 import { refreshPush } from './services/push.js';
+import { getCardioRun } from './services/cardio-run.js';
 import { settleDay } from './services/steps.js';
 import { getActiveSession } from './services/selectors.js';
 import { listenForEvents, onActions } from './ui/events.js';
@@ -15,6 +16,7 @@ import { getCurrentView, navigate, registerViews, render } from './ui/router.js'
 import { showToast } from './ui/toast.js';
 import { accountView } from './ui/views/account.js';
 import { bodyView } from './ui/views/body.js';
+import { canShowCardio, cardioView, isCardioRunning, startCardioClock } from './ui/views/cardio.js';
 import { breatheView } from './ui/views/breathe.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
@@ -66,6 +68,7 @@ registerViews(
     support: supportView,
     'check-in': checkInView,
     workout: workoutView,
+    cardio: cardioView,
     summary: summaryView,
     progress: progressView,
     health: healthView,
@@ -80,7 +83,7 @@ registerViews(
     account: accountView,
     install: installView,
   },
-  { isEditingWorkout, isPractising },
+  { isEditingWorkout, isPractising, canShowCardio },
 );
 
 function showNotice() {
@@ -106,6 +109,7 @@ function isMidTask() {
   const isTyping = /^(INPUT|TEXTAREA|SELECT)$/.test(focused?.tagName) && $('#main').contains(focused);
   return (
     isPlaying() ||
+    (isCardioRunning() && Boolean($('.cardio-run'))) ||
     isTyping ||
     Boolean($('#breath')) ||
     (getCurrentView() === 'workout' && Boolean($('.exercise-card')))
@@ -116,9 +120,10 @@ onActions({ skip: () => $('#main').focus(), 'app:update': updateNow });
 listenForEvents();
 setUpMenu();
 startRestClock();
+startCardioClock();
 startWorkoutClock(
   () => (getCurrentView() === 'workout' && !isEditingWorkout() ? getActiveSession() : null),
-  isPlaying,
+  () => isPlaying() || isCardioRunning(),
 );
 
 addEventListener('hashchange', () => {
@@ -142,7 +147,21 @@ onUpdateChange(showUpdate);
 if (wasJustUpdated()) showToast('Updated. You have the newest version.');
 startOffline({ isBusy: () => isMidTask() || Boolean(account?.isBusy || account?.isRecovering) });
 
+/** A phone may have closed the app during a set. It opens where somebody was, with their sets in sight. */
+function goBackToWork() {
+  if (location.hash) return;
+  const session = getActiveSession();
+  // Also when the time ran out meanwhile: it still has to be saved.
+  if (getCardioRun()?.since) history.replaceState(null, '', '#cardio');
+  else if (session && !isLeftAlone(session, Date.now())) history.replaceState(null, '', '#workout');
+}
+
+let isFirst = true;
 connect((change) => {
+  if (change === 'data' && isFirst) {
+    isFirst = false;
+    goBackToWork();
+  }
   if (change === 'data') settleDay();
   if (change === 'notice') showNotice();
   else if (!isMidTask()) render();

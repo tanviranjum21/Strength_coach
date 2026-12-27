@@ -63,7 +63,7 @@ export function pauseCard(session) {
       'You did enough for it to count',
       `${describeSets(session)} Finish it, or do the last ones.`,
       html`<div class="cluster">
-        ${button('workout:finish', 'Finish workout', { kind: 'primary' })}
+        ${button('workout:finish', 'Finish today’s workout', { kind: 'primary' })}
         ${button('workout:resume', 'Do the rest', { kind: 'link' })}
       </div>`,
     );

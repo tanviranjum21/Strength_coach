@@ -23,6 +23,17 @@ export const mistakes = (items) => html`
 
 export const mistakeList = (id) => mistakes(MISTAKES[id]);
 
+/** The mistakes in three short lines, before the first set. A tap adds what to do about each. */
+export const avoidList = (id) => html`
+  <details class="avoid">
+    <summary>
+      <span class="avoid__title"><b>Avoid these 3 mistakes</b><u>How to fix them</u></span>
+      ${MISTAKES[id].map(([mistake]) => html`<span class="avoid__line">${icon('cross')}${mistake}</span>`)}
+    </summary>
+    ${mistakeList(id)}
+  </details>
+`;
+
 export function openGuide(id, footer = null) {
   const { name, cue } = EXERCISE_BY_ID[id];
   openDialog(

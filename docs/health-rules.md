@@ -94,6 +94,14 @@ scales are hidden.
   [calorie trackers go together with eating concerns](https://pubmed.ncbi.nlm.nih.gov/28214452/). They are never compared with
   food, and there is no target.
 
+## When an exercise hurts
+
+"It hurts" offers an exercise that does not load the same joints, and says when to get help. That text follows the NHS on
+[sprains and strains](https://www.nhs.uk/conditions/sprains-and-strains/): 111 for pain, swelling or bruising that gets
+worse, and 999 or A&E for a crack, numbness, tingling or a changed shape. The app adds chest pain, fainting and trouble
+breathing to the 999 list. How hard each exercise is, in `src/domain/alternatives.js`, is our own judgement. No
+physiotherapist has checked it.
+
 ## The daily check-in
 
 Before each workout people say how today is. These are common coaching practice, not medical limits.

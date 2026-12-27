@@ -98,7 +98,7 @@ import { todaysWeights } from '../components/todays-weights.js';
 import { trainingOffer } from '../components/training-choice.js';
 import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
-import { navigate, renderInPlace } from '../router.js';
+import { getCurrentView, navigate, renderInPlace } from '../router.js';
 import { stopRest } from '../rest-timer.js';
 import { showToast } from '../toast.js';
 import { chooseLightYoga, getChosenFlow } from './yoga.js';
@@ -844,7 +844,7 @@ function showCard() {
 }
 
 /** Says where the day stands after a step. */
-function celebrate(undo, kcal = null) {
+export function celebrate(undo, kcal = null) {
   isFreshPlate = true;
   const steps = getSteps();
   const left = steps.filter(isStepLeft).length;
@@ -1011,6 +1011,7 @@ onForms({
     const min = Math.round(parseNumber(form.elements.minutes.value) ?? 0);
     if (min < 1 || min > 1000) return showToast('Enter the minutes, from 1 to 1000.');
     const entry = getCardioEntry();
+    if (getCurrentView() !== 'today') navigate('today');
     celebrate(logCardio(entry), getCardioCalories(entry));
   },
 });

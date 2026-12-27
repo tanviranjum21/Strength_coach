@@ -109,7 +109,7 @@ test('cardio says what to do, how fast and what it uses', async ({ page }) => {
   await expect(page.locator('#cardio-watts')).toHaveText('50 watts');
   await page.fill('#cardio-step-minutes', '30');
   await expect(card.locator('h2')).toHaveText('Cardio, 30 minutes on the exercise bike');
-  await card.locator('.button--primary').click();
+  await page.click('#cardio-done');
   await expect(page.locator('#toast')).toContainText(/About \d+ calories used/);
   const { cardio } = await getSaved(page);
   expect(Object.values(cardio)[0]).toMatchObject({ type: 'Exercise bike', min: 30, set: { watts: 50 } });
@@ -163,7 +163,7 @@ test('Today says what to lift, and adds up the calories of the day', async ({ pa
   await page.click('[data-action="workout:finish-early"]');
   await goTo(page, 'today');
   await page.click('#step-cardio');
-  await page.click('[data-form="cardio-step"] .button--primary');
+  await page.click('#cardio-done');
   await expect.poll(() => getUsed(page)).toBeGreaterThan(lifted);
 
   const total = await getUsed(page);

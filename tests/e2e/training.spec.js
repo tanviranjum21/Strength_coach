@@ -93,7 +93,10 @@ test('swapping an exercise changes the workout and the plan', async ({ page }) =
   await completeSetup(page);
   await startWorkout(page);
   await page.click('#rail-1');
-  const [name] = await page.selectOption('#swap-1', { index: 1 });
+  await page.click('#problem-hard-1');
+  const other = page.locator('#dialog [data-action="change:use"]').first();
+  const name = await other.getAttribute('data-value');
+  await other.click();
   const { profile: saved, sessions } = await getSaved(page);
   expect(Object.values(saved.swaps)).toEqual([name]);
   expect(Object.values(sessions)[0].ex[1].id).toBe(name);
@@ -198,7 +201,7 @@ test('finishing an exercise loads a plate and leads to the next one', async ({ p
   await page.goto('/');
   await completeSetup(page);
   await startWorkout(page);
-  await expect(page.locator('.mistakes li')).toHaveCount(3);
+  await expect(page.locator('.avoid__line')).toHaveCount(3);
   await page.fill('#w-0-0', '40');
   const ticks = page.locator('.exercise-card .set-row__tick');
   for (let i = 0; i < (await ticks.count()); i++) await ticks.nth(i).click();
@@ -267,5 +270,5 @@ test('a message stays on the screen it belongs to, and never covers the next one
   await startWorkout(page);
   await page.click('[data-action="workout:discard"]');
   await expect(page.locator('.hero--today')).toBeVisible();
-  await expect(page.locator('#toast')).toContainText('Workout discarded');
+  await expect(page.locator('#toast')).toContainText('Workout deleted');
 });

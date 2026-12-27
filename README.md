@@ -49,6 +49,9 @@ workout. It also asks about your health first, and changes the plan if it needs 
   which muscles come first. Swap, add or remove any exercise.
 - **Tells you what to do, even on day one.** Your size, age, sex and experience give a first weight for every exercise, and a
   kind of cardio with its speed. Tap plus or minus to change it. It estimates the calories you use, set by set and day by day, unless you turn that off.
+- **Has a way out of every exercise.** Not available, too hard or it hurts: it asks what you can use and offers the best
+  alternative, less weight or fewer reps.
+- **Times your cardio.** A countdown that says when to go slower and faster, and carries on if you leave the app.
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
   each change the plan. If something needs a GP first, the workouts wait.
@@ -148,6 +151,7 @@ tests/         Unit tests for the rules, browser tests for the app.
 
 Each layer may only use the ones above it, and the linter stops `domain/` from importing anything else.
 
+- [Product requirements](docs/prd.md): who it is for, what testers told us and what changed
 - [Architecture](docs/architecture.md): how data flows, and how to add a screen, an exercise or a condition
 - [Design system](docs/design-system.md): the barbell, colours, type and spacing
 - [Health rules](docs/health-rules.md): what changes for whom, and the sources

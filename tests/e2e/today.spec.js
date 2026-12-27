@@ -110,15 +110,16 @@ test('the workout, cardio and habits lead on to each other, and only all of them
   const left = await page.locator('.rail__item[data-action] span').allTextContents();
   const total = left.reduce((sum, text) => sum + Number(text.match(/of (\d+)/)[1]), 0);
   await tickSets(page, total - 1);
-  await page.click('[data-action="workout:finish"]');
+  await expect(page.locator('#dialog')).toContainText('Now cardio');
+  await page.click('#dialog [data-action="workout:finish"]');
   await expect(page.locator('[data-action="go:today"]')).toContainText('Next: Cardio, 10 min');
   await page.click('[data-action="go:today"]');
 
   await page.fill('#cardio-step-minutes', '4');
-  await page.click('[data-form="cardio-step"] .button--primary');
+  await page.click('#cardio-done');
   await expect(card(page)).toContainText('6 minutes of cardio to go');
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');
-  await page.click('[data-form="cardio-step"] .button--primary');
+  await page.click('#cardio-done');
   await expect(card(page)).toContainText('Day finished');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
   expect((await getToday(page)).full).toBe(true);

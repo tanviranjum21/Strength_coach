@@ -151,6 +151,14 @@ works once for each workout (`session.moves`). `firstStart` keeps its turn in th
 
 ## During a workout
 
+- `session.at` is the exercise on screen. It is saved with the workout, so a phone that closes the app brings somebody back
+  to the same place. `goBackToWork()` in `main.js` opens a workout, or a cardio timer, that is still going on.
+- `domain/alternatives.js` picks what to do in place of an exercise: the same muscles, not much harder, and for pain nothing
+  that loads the same joints. `content/alternatives.js` says what each one needs. Two exercises that need the same thing use
+  the same words, so one "no" rules out both. Sets that were done stay in the workout as an exercise of their own.
+- `services/cardio-run.js` keeps the cardio that is going on in this browser only: when it began, and how long it ran before
+  the last pause. It is logged when somebody saves it.
+
 `ui/rest-timer.js` counts down rests and held sets, and `ui/workout-clock.js` shows the time left or spent. Both work
 from a stored end time, so a reload changes nothing. `ui/screen.js` keeps the screen on, until 30 minutes pass
 without a touch.

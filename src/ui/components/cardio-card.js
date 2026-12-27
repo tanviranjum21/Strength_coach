@@ -11,6 +11,7 @@ import { parseNumber, pluralize } from '../../content/format.js';
 import { CARDIO_TYPES } from '../../content/options.js';
 import { ACTIVITIES, clampSetting } from '../../domain/cardio.js';
 import { getCardioCalories, suggestActivity, suggestSettings } from '../../services/body.js';
+import { getCardioRun } from '../../services/cardio-run.js';
 import { getCardio, getMood, getSteps } from '../../services/steps.js';
 import { onActions, onChanges, onInputs } from '../events.js';
 import { $, html } from '../html.js';
@@ -25,7 +26,7 @@ let changes = {};
 export const resetCardio = () => (changes = {});
 
 const isTired = () => getMood() === 'tired';
-const didTrain = () => getSteps().some(({ key, status }) => key === 'train' && status === 'done');
+export const didTrain = () => getSteps().some(({ key, status }) => key === 'train' && status === 'done');
 
 /** The suggestion, with the changes somebody made on top. */
 function getPlan() {
@@ -58,6 +59,13 @@ const getTitle = ({ type, min }) =>
     : `Cardio, ${nameCardio(type, min || 0)}`;
 
 export function cardioCard() {
+  if (getCardioRun()) {
+    return card(
+      'Your cardio is still open',
+      'The clock is where you left it.',
+      button('cardio:open', 'Back to the timer'),
+    );
+  }
   const plan = getPlan();
   const { type, set, min } = plan;
   return card(
@@ -96,7 +104,8 @@ export function cardioCard() {
           )}
         </div>
         <div class="cardio-step__how" id="cardio-how">${summary(plan)}</div>
-        <button class="button button--primary button--large">Done</button>
+        ${button('cardio:start', 'Start the timer', { kind: 'primary' })}
+        <button class="button button--large" id="cardio-done">I have done it already</button>
       </form>
       <div class="cluster">${button('step:skip', 'Not today', { value: 'cardio', kind: 'link' })}</div>
     `,

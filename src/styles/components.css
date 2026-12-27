@@ -680,6 +680,14 @@ aside.panel + aside.panel {
   justify-content: space-between;
 }
 
+.dialog .button--wide + .button--wide {
+  margin-top: var(--space-3);
+}
+
+.dialog .dialog__choice + h3 {
+  margin: var(--space-5) 0 0;
+}
+
 .dialog__choice {
   display: grid;
   gap: 2px;

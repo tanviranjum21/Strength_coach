@@ -205,6 +205,8 @@ function openWithAccount(id) {
 export function connect(listener) {
   onChange = listener;
   addEventListener('online', sendPending);
+  // Phones stop an app soon after it is left, so the last set goes out at once.
+  document.addEventListener('visibilitychange', () => document.hidden && sendPending());
   addEventListener('offline', () => userId && isReady && setNotice(MESSAGES.offline));
   const id = account?.getUserId();
   if (id) openWithAccount(id);

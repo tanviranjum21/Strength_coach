@@ -189,3 +189,20 @@ export function getEasyMinutes(minutes, isWarm = false) {
 }
 
 export const toMiles = (kilometres) => Math.round((kilometres / KM_PER_MILE) * 10) / 10;
+
+/**
+ * Where somebody is in their cardio. It stops at the planned time, because nobody knows what came after.
+ * @param {import('../services/cardio-run.js').CardioRun} run
+ * @returns {{ elapsed: number, left: number, isOver: boolean, phase: 'warm'|'steady'|'cool'|'over' }} In seconds.
+ */
+export function getRunClock({ entry, easy, before, since }, now) {
+  const total = entry.min * 60;
+  const passed = Math.floor((before + (since ? Math.max(0, now - since) : 0)) / 1000);
+  const elapsed = Math.min(total, passed);
+  const left = total - elapsed;
+  const phase = !left ? 'over' : elapsed < easy * 60 ? 'warm' : left <= easy * 60 ? 'cool' : 'steady';
+  return { elapsed, left, isOver: !left, phase };
+}
+
+/** Whole minutes to log, or 0 when it was hardly begun. */
+export const countRunMinutes = ({ elapsed }) => (elapsed < 30 ? 0 : Math.max(1, Math.round(elapsed / 60)));

@@ -48,10 +48,13 @@ test('fits the workout to the day and keeps the plan', async ({ page }) => {
     checkIn: { time: 10, place: 'b', sore: ['knee'], feel: 'tired', usual: 'g' },
   });
 
-  await page.locator('#swap-0').selectOption({ index: 1 });
-  await expect(page.locator('#toast')).toContainText('Swapped for today.');
+  await page.click('#rail-1');
+  await page.click('#problem-hard-1');
+  await page.locator('#dialog [data-action="change:use"]').first().click();
+  await expect(page.locator('#toast')).toContainText('for today.');
   expect((await getSaved(page)).profile.swaps).toEqual({});
 
+  await page.click('#rail-0');
   await page.locator('#exercise-0 [data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
   await finishEarly(page);

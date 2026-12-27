@@ -7,6 +7,7 @@ import { readLocal, writeLocal } from '../services/storage.js';
 import { onActions } from './events.js';
 import { $, html } from './html.js';
 import { chime, shortBeep } from './sound.js';
+import { showToast } from './toast.js';
 
 const HIDE_AFTER_SECONDS = 20;
 const GET_READY_SECONDS = 5;
@@ -80,7 +81,10 @@ function tick() {
   const left = getSecondsLeft();
   // Long over: the phone was put away, so nobody knows how the set went.
   const isStale = left < -HIDE_AFTER_SECONDS - (kind === 'ready' ? seconds : 0);
-  if (isStale) return stopRest();
+  if (isStale) {
+    if (kind !== 'rest') showToast('Your hold ended while you were away. Tick the set if you did it.');
+    return stopRest();
+  }
   if (kind === 'ready' && left <= 0) {
     shortBeep();
     return start({ ...countdown, kind: 'hold', end: end + seconds * 1000 });

@@ -50,6 +50,15 @@ const HOW = {
 export const describeHow = (type, settings) =>
   HOW[type]?.(settings) ?? 'Go at your own pace, and take short breaks when you need them.';
 
+/** What to do now, while the clock runs. */
+export const PHASE_TEXT = {
+  warm: ['Start slowly', 'Let your body warm up. It beeps when it is time to speed up.'],
+  steady: ['Now your normal pace', ''],
+  cool: ['Slow down', 'Nearly there. Let your breathing settle.'],
+  over: ['Cardio finished', 'Well done. Save it, and it is ticked off for today.'],
+  paused: ['Paused', 'Carry on when you are ready, or stop here. Every minute counts.'],
+};
+
 const REASONS = {
   usual: 'Your usual.',
   outside: 'Free, and you can start at your front door.',
