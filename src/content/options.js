@@ -38,6 +38,9 @@ export const SORE_AREAS = { knee: 'Knees', back: 'Lower back', shoulder: 'Should
 
 export const CARDIO_TYPES = [
   'Walk',
+  'Treadmill',
+  'Exercise bike',
+  'Cross trainer',
   'Run',
   'Cycle',
   'Swim',

@@ -3,6 +3,7 @@ import { LIFE } from '../../content/coach.js';
 import { formatDay } from '../../content/format.js';
 import { hasCondition } from '../../domain/health.js';
 import { LIFE_KEYS, getWeekly } from '../../domain/life.js';
+import { getCaloriesThisWeek } from '../../services/body.js';
 import { getWeekDays, markDay } from '../../services/coach.js';
 import { getProfile, today } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
@@ -42,6 +43,7 @@ export const weekView = {
   tab: 'today',
   render() {
     const { goal, dates } = getWeekLog();
+    const kcal = getCaloriesThisWeek();
     const weekly = getWeekly(getProfile(), today());
     return html`
       <section class="hero">
@@ -61,6 +63,10 @@ export const weekView = {
               ${Math.min(dates.length, goal.total)} of ${goal.total} training days this week.
               ${weekly?.isHalf && 'It is a lighter week, as we agreed.'}
             </p>
+            ${
+              kcal &&
+              html`<p>About ${kcal} calories used in training so far. It is an estimate, and no target.</p>`
+            }
           </section>`
         }
         <section class="container section">

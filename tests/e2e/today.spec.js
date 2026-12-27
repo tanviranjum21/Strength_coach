@@ -115,10 +115,10 @@ test('the workout, cardio and habits lead on to each other, and only all of them
   await page.click('[data-action="go:today"]');
 
   await page.fill('#cardio-step-minutes', '4');
-  await page.click('[data-form="cardio-step"] button');
+  await page.click('[data-form="cardio-step"] .button--primary');
   await expect(card(page)).toContainText('6 minutes of cardio to go');
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');
-  await page.click('[data-form="cardio-step"] button');
+  await page.click('[data-form="cardio-step"] .button--primary');
   await expect(card(page)).toContainText('Day finished');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
   expect((await getToday(page)).full).toBe(true);
@@ -241,6 +241,7 @@ test('a private reason needs a yes, and leads to the private plan', async ({ pag
   await choose(page, 'age', 'a50');
   await choose(page, 'life', 'desk');
   await next(page);
+  await next(page);
   await choose(page, 'feel', 'good');
   await next(page);
   await expect(page.locator('#train-none')).toBeChecked();
@@ -262,13 +263,15 @@ test('people from before the questions are asked once, one at a time', async ({ 
   await openToday(page);
   await page.click('[data-action="step:keep"]');
   await page.click('#personal-offer a');
-  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 6');
+  await expect(page.locator('.setup-progress')).toContainText('Step 1 of 7');
   await choose(page, 'why', 'calm');
   await choose(page, 'why', 'strong');
   await next(page);
   await expect(page.locator('#step-life')).toBeVisible();
   await choose(page, 'age', 'a40');
   await choose(page, 'life', 'shifts');
+  await next(page);
+  await expect(page.locator('#step-body')).toBeVisible();
   await next(page);
   await choose(page, 'feel', 'skip');
   await next(page);

@@ -79,7 +79,8 @@ export function getReply(stepId, { whys, name, life, feel, train }) {
     why: 'Hello. I am your coach. A few taps, and you have a plan that fits you.',
     you: getWhyReply(whys),
     life: name ? `Good to meet you, ${name}.` : 'Good to meet you.',
-    feel: LIFE_REPLIES[life],
+    body: LIFE_REPLIES[life],
+    feel: 'Thank you. Now I can work out numbers for you.',
     train: FEEL_REPLIES[feel],
     health:
       train === 'none'

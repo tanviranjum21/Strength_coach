@@ -11,9 +11,11 @@ import {
   getBodyUnit,
   getCardioMinutesThisWeek,
   getProfile,
+  getTrainee,
   getWeightsOldestFirst,
   today,
 } from '../../services/selectors.js';
+import { getCardioCalories } from '../../services/body.js';
 import { restore, save, state } from '../../services/store.js';
 import { fold, foldLink, openFold } from '../components/fold.js';
 import { exerciseRow } from '../components/exercise-row.js';
@@ -60,7 +62,7 @@ function workoutFold({ profile, week, index, workout, isLighter }) {
       <ul class="list">
         ${workout.slots.map((slot) => {
           const exercise = EXERCISE_BY_ID[slot.ex];
-          const target = getNextTarget(profile, state.sessions, slot, isLighter ? 'week' : null);
+          const target = getNextTarget(getTrainee(), state.sessions, slot, isLighter ? 'week' : null);
           return exerciseRow({ exercise, target, unit: profile.unit });
         })}
       </ul>
@@ -265,14 +267,16 @@ onForms({
   cardio(form) {
     const minutes = parseNumber(form.elements.minutes.value);
     if (!minutes || minutes > 1000) return showToast('Enter the minutes, from 1 to 1000.');
-    const undo = logCardio({
+    const entry = {
       type: form.elements.type.value,
       min: Math.round(minutes),
       hard: Boolean(form.elements.hard?.checked),
-    });
+    };
+    const undo = logCardio(entry);
+    const kcal = getCardioCalories(entry);
     clearDrafts('cardio-minutes');
     render();
-    showToast('Cardio added.', () => {
+    showToast(`Cardio added.${kcal ? ` About ${kcal} calories used.` : ''}`, () => {
       undo();
       render();
     });

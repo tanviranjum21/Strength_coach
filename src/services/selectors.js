@@ -1,5 +1,6 @@
 /** Questions the screens ask about saved data. */
 import { mondayOf, toDateKey } from '../domain/dates.js';
+import { convertWeight } from '../domain/loads.js';
 import { getFinishedSessions } from '../domain/schedule.js';
 import { countCardioMinutes, getProteinGoal } from '../domain/targets.js';
 import { account } from './account.js';
@@ -31,6 +32,12 @@ export function getCardioMinutesThisWeek() {
 
 export const getWeightsOldestFirst = () =>
   Object.values(state.weights).sort((a, b) => a.date.localeCompare(b.date));
+
+/** The profile with the latest body weight in kilos, for first weights, cardio and energy. */
+export function getTrainee() {
+  const latest = getWeightsOldestFirst().at(-1);
+  return { ...state.profile, kilos: latest && convertWeight(latest.w, latest.unit, 'kg') };
+}
 
 export const getProteinTarget = () => getProteinGoal(state.profile, getWeightsOldestFirst().at(-1));
 

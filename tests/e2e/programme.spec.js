@@ -20,9 +20,9 @@ async function walkToProgramme(page, whys) {
   if (whys[1]) {
     // Both reasons, picked together on the first screen.
     await page.evaluate(() => (location.hash = 'setup'));
-    for (let i = 0; i < 5; i++) await page.click('[data-action="setup:back"]');
+    for (let i = 0; i < 6; i++) await page.click('[data-action="setup:back"]');
     await choose(page, 'why', whys[1]);
-    for (let i = 0; i < 5; i++) await next(page);
+    for (let i = 0; i < 6; i++) await next(page);
   }
   await choose(page, 'health', 'none');
   await next(page);

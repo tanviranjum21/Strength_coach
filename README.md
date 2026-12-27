@@ -30,7 +30,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Learns how you keep going.** Your best time, the size you finish, your hardest day and what brings you back. You can
   correct all of it, and test a change for two weeks before you keep it.
 - **Your goal as a plan.** Lose fat and keep strength, or build a healthier life, in 8, 12 or 24 weeks. Why 12 is
-  suggested, with sources and limits, is in the app and in `src/content/evidence.js`. Four small parts, with no calorie counting. Strength stands next to the
+  suggested, with sources and limits, is in the app and in `src/content/evidence.js`. Four small parts, with no counting of what you eat. Strength stands next to the
   scales, and the scales can be hidden.
 - **Bends around your life.** Mark a night shift, a trip or a day of fasting, and training moves or shrinks.
 - **Writes you a Sunday letter.** What went well, what got in the way, and one change that happens only if you say yes.
@@ -47,6 +47,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Shows you how.** Every exercise has a moving demo you can pause and drag, and the three mistakes most people make.
 - **Lets you shape the plan.** Choose how the week is split, how long a workout may take, how heavy you like to lift and
   which muscles come first. Swap, add or remove any exercise.
+- **Tells you what to do, even on day one.** Your size, age, sex and experience give a first weight for every exercise, and a
+  kind of cardio with its speed. Tap plus or minus to change it. It estimates the calories you use, unless you turn that off.
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
   each change the plan. If something needs a GP first, the workouts wait.
@@ -72,6 +74,7 @@ The method is called double progression: add reps first, then weight.
 
 | Last time                      | Next time                            |
 | ------------------------------ | ------------------------------------ |
+| Never done it                  | A light first weight that fits you   |
 | Every set reached the top reps | Add weight, and start the reps again |
 | Somewhere inside the range     | Same weight, one more rep            |
 | It felt very hard              | Repeat it before moving up           |

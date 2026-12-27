@@ -18,7 +18,7 @@ const next = (page) => page.locator('[data-form=setup] .button--primary').click(
 export const choose = (page, name, value) => page.locator(`label:has(#${name}-${value})`).click();
 
 /** Walks a new visitor through setup, up to the health questions. */
-export async function startSetup(page, { name, train = 'mix', why = 'strong' } = {}) {
+export async function startSetup(page, { name, train = 'mix', why = 'strong', body = {}, stopAt } = {}) {
   await goTo(page, 'setup');
   await expect(page.locator('#step-why')).toBeVisible();
   await choose(page, 'why', why);
@@ -27,6 +27,12 @@ export async function startSetup(page, { name, train = 'mix', why = 'strong' } =
   await next(page);
   await choose(page, 'age', 'a30');
   await choose(page, 'life', 'time');
+  await next(page);
+  await expect(page.locator('#step-body')).toBeVisible();
+  if (stopAt === 'body') return;
+  if (body.cm) await page.fill('#body-cm', body.cm);
+  if (body.weight) await page.fill('#body-now', body.weight);
+  if (body.sex) await choose(page, 'sex', body.sex);
   await next(page);
   await choose(page, 'feel', 'skip');
   await next(page);
@@ -38,9 +44,9 @@ export async function startSetup(page, { name, train = 'mix', why = 'strong' } =
 /** Walks a new visitor through all of setup. */
 export async function completeSetup(
   page,
-  { health = [], answers = { sym: 'no' }, name, weight, days, train } = {},
+  { health = [], answers = { sym: 'no' }, name, weight, days, train, body } = {},
 ) {
-  await startSetup(page, { name, train });
+  await startSetup(page, { name, train, body });
   for (const condition of health.length ? health : ['none']) await choose(page, 'health', condition);
   if (health.length) await page.check('#agree');
   await next(page);

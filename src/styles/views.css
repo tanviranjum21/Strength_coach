@@ -248,6 +248,12 @@
 .cardio-step .button {
   grid-column: 1 / -1;
 }
+.cardio-step :is(.cardio-step__dials, .cardio-step__how) {
+  grid-column: 1 / -1;
+}
+.cardio-step__how > :last-child {
+  margin-bottom: 0;
+}
 /* Somebody's own habit can have a long name. */
 .day-steps__item b {
   overflow: hidden;
@@ -851,6 +857,24 @@
 
 .exercise-card__range {
   color: var(--color-muted);
+}
+
+.do-this {
+  margin-block: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.do-this__title {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.do-this > :last-child {
+  margin-bottom: 0;
 }
 
 .set-list {

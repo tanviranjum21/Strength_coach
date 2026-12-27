@@ -10,7 +10,6 @@ import {
   parseNumber,
   pluralize,
 } from '../../content/format.js';
-import { CARDIO_TYPES } from '../../content/options.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
 import {
@@ -34,6 +33,7 @@ import { getSizes } from '../../domain/sizes.js';
 import { getHabitKeys, getWhys, isAboutLastNight, isStepLeft } from '../../domain/steps.js';
 import { countSets, doesLift, doesYoga } from '../../domain/training.js';
 import { giveReason, isKeepingReasons, noteAsked, setAskWhy, shouldAskWhy } from '../../services/barriers.js';
+import { getCardioCalories } from '../../services/body.js';
 import { getCheckIn, planToday } from '../../services/check-in.js';
 import {
   declineLean,
@@ -81,8 +81,9 @@ import { getMyReward } from '../../services/rewards.js';
 import { state } from '../../services/store.js';
 import { getTodays, getWeekLog } from '../../services/training.js';
 import { barbell } from '../components/barbell.js';
+import { cardioCard, getCardioEntry, resetCardio } from '../components/cardio-card.js';
 import { stageNotice } from '../components/care.js';
-import { progressBar, selectOptions } from '../components/fields.js';
+import { progressBar } from '../components/fields.js';
 import { holdNotice } from '../components/health.js';
 import { icon } from '../components/icons.js';
 import { installCard } from '../components/install-card.js';
@@ -118,6 +119,7 @@ function resetCard() {
   skipped = null;
   picking = null;
   isMoving = false;
+  resetCardio();
 }
 
 /* What the coach says first */
@@ -279,32 +281,6 @@ function trainAnyway(profile) {
     </div>
     <p>Or something gentle:</p>
   `;
-}
-
-function cardioCard() {
-  const { done, goal } = getCardio();
-  const left = goal - done;
-  const didTrain = getSteps().some(({ key, status }) => key === 'train' && status === 'done');
-  return card(
-    done ? `${left} minutes of cardio to go` : `Cardio, ${goal} minutes`,
-    `${didTrain ? 'You are warm already. ' : ''}Go at a pace where you can talk but not sing. Split it up if you like.`,
-    html`
-      <form class="cardio-step" data-form="cardio-step">
-        <label class="field">
-          What
-          <select id="cardio-step-type" name="type">
-            ${selectOptions(CARDIO_TYPES.map((type) => ({ value: type, label: type })))}
-          </select>
-        </label>
-        <label class="field">
-          Minutes
-          <input id="cardio-step-minutes" name="minutes" inputmode="numeric" value="${left}" />
-        </label>
-        <button class="button button--primary button--large">Done</button>
-      </form>
-      <div class="cluster">${button('step:skip', 'Not today', { value: 'cardio', kind: 'link' })}</div>
-    `,
-  );
 }
 
 function gentleCard({ canGoBack }) {
@@ -863,14 +839,15 @@ function showCard() {
 }
 
 /** Says where the day stands after a step. */
-function celebrate(undo) {
+function celebrate(undo, kcal = null) {
   isFreshPlate = true;
   const steps = getSteps();
   const left = steps.filter(isStepLeft).length;
+  const extra = kcal ? `About ${kcal} calories used. ` : '';
   moveOn(
     left
-      ? `Done. ${steps.length - left} of ${steps.length} today.`
-      : `Day finished. ${pluralize(getCurrentStreak(), 'day')} in a row.`,
+      ? `Done. ${extra}${steps.length - left} of ${steps.length} today.`
+      : `Day finished. ${extra}${pluralize(getCurrentStreak(), 'day')} in a row.`,
     undo,
   );
 }
@@ -1028,6 +1005,7 @@ onForms({
   'cardio-step'(form) {
     const min = Math.round(parseNumber(form.elements.minutes.value) ?? 0);
     if (min < 1 || min > 1000) return showToast('Enter the minutes, from 1 to 1000.');
-    celebrate(logCardio({ type: form.elements.type.value, min }));
+    const entry = getCardioEntry();
+    celebrate(logCardio(entry), getCardioCalories(entry));
   },
 });

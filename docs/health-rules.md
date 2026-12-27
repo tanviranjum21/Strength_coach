@@ -56,10 +56,40 @@ No clinician has reviewed this programme.
 - **Not offered** in pregnancy, in the six months after a birth, under 18, when underweight, or to anybody with an eating
   disorder now or before, or with food and weight on their mind a lot. They are pointed to their GP and to Beat.
 - **Insulin, tablets that can cause low blood sugar, or weight-loss injections:** it waits until their care team knows.
-- **No calories,** no target date, and food is never something to work off. The scales can be hidden everywhere but the
+- **No calories for food,** no target date, and food is never something to work off. Calories used in training are an
+  estimate that can be turned off ([below](#first-weights-cardio-and-calories)). The scales can be hidden everywhere but the
   GP report and the log.
 - **Fasting:** with type 2 diabetes training is off on those days, and people are told to ask their care team first. For
   everybody else the smallest size is suggested. This is caution, not a published rule.
+
+## First weights, cardio and calories
+
+The code is in [`starting-weight.js`](../src/domain/starting-weight.js), [`cardio.js`](../src/domain/cardio.js) and
+[`energy.js`](../src/domain/energy.js). Height, weight and sex are optional.
+
+- **First weight:** a share of body weight for each exercise. No published table exists for this, so the shares are our
+  own judgement and are meant to be too light. For comparison, one bench press at full strength in the Cooper Clinic norms,
+  as [republished here](https://fitnessnorms.pages.dev/strength/cooper-bench-press/trend/), falls from 1.06 of body weight
+  in men aged 20 to 29 to 0.68 past 60. A new man starts with 0.35 for eight.
+  - Women start at 0.65 of that for the upper body and 0.8 for the legs, because the gap is
+    [larger in the upper body](https://pubmed.ncbi.nlm.nih.gov/36696264/). Sex not said counts the same.
+  - Less from 40 (0.9), 50 (0.8) and 60 (0.7), on a gentle plan (0.9, and five reps to spare in place of three), and in
+    pregnancy and the months after (0.75). More with experience (1.3 and 1.6).
+  - Only a quarter of the weight above a BMI of 25 counts. Without a weight, 65 kg is assumed.
+  - One answer corrects it: up to 25% more after "Easy", 10% less after "Very hard". On a gentle plan it goes up at the usual
+    pace.
+- **Cardio:** a walk on the treadmill or outside to begin with, or the bike with sore knees or a BMI of 30 or more. New people
+  start at 5 km/h, or 4 when over 60, on a gentle plan or tired. After three times at one setting it goes up a little. It never
+  turns a walk into a run, and a gentle plan stops at 5 km/h. The
+  [UK guidelines](https://www.gov.uk/government/publications/physical-activity-guidelines-uk-chief-medical-officers-report/uk-chief-medical-officers-physical-activity-guidelines)
+  set the weekly minutes. Effort is judged by talking, not by heart rate, because beta blockers slow the heart.
+- **Calories:** MET × weight × time, minus resting energy ([Mifflin-St Jeor](https://agris.fao.org/search/ar/records/65de26fe7c7033e84be9ee76)).
+  MET values come from the [2024 Adult Compendium](https://pacompendium.com/), and running and slopes from the ACSM
+  equations. The Compendium is for ages 19 to 59, so past 60 the figure is rougher. "Sport" and "Other" have none.
+- **Calories are hidden** in pregnancy and the months after a birth, below a BMI of 18.5, for anybody who turns them off, and
+  after an answer that stops the weight loss programme, because
+  [calorie trackers go together with eating concerns](https://pubmed.ncbi.nlm.nih.gov/28214452/). They are never compared with
+  food, and there is no target.
 
 ## The daily check-in
 
@@ -75,7 +105,7 @@ Before each workout people say how today is. These are common coaching practice,
   with time for the whole workout, one extra set on the first two big lifts.
 
 A treat is never something to burn off, because exercise as payment for food is a known sign of disordered eating.
-So the app shows no calories, the extra sets apply to at most two big meals in any seven days, and the words say that one
+So nothing about a treat mentions calories, the extra sets apply to at most two big meals in any seven days, and the words say that one
 treat undoes nothing. Newcomers, people with high blood pressure or heart disease, and anyone tired or sore
 get no extra sets. People who are unwell or waiting for a doctor are offered no walk either. A short walk after eating
 lowers the rise in blood sugar ([review, 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9325803/)). The extra set is

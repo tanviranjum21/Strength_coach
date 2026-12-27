@@ -3,14 +3,15 @@ import { PLACE_SUMMARY, SORE_NAMES, describeSlotChange } from '../../content/che
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { SORE_JOINTS } from '../../domain/check-in.js';
 import { adaptExercise, getHoldReason, needsGentlePlan } from '../../domain/health.js';
-import { platesPerSide, warmUpSets } from '../../domain/loads.js';
+import { moveOnRack, platesPerSide, warmUpSets } from '../../domain/loads.js';
 import { getBestScore, getHistory, getNextTarget, getPersonalBests } from '../../domain/progression.js';
 import { buildWeek, getNextWorkoutIndex, getSwapOptions } from '../../domain/schedule.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
 import { getStyle } from '../../domain/splits.js';
 import { countSets } from '../../domain/training.js';
 import { compareWeight } from '../../content/milestones.js';
-import { createId, getActiveSession, getProfile, today } from '../../services/selectors.js';
+import { createId, getActiveSession, getProfile, getTrainee, today } from '../../services/selectors.js';
+import { getPlannedCalories, getWorkoutCalories, isMissingWeight } from '../../services/body.js';
 import { clearCheckIn } from '../../services/check-in.js';
 import { endPause, pickUp } from '../../services/pause.js';
 import { isSugarStopping } from '../../services/readings.js';
@@ -21,6 +22,7 @@ import { demoPlayer, playDemos } from '../components/demo.js';
 import { selectOptions } from '../components/fields.js';
 import { mistakeList } from '../components/guide.js';
 import { workoutSafety } from '../components/health.js';
+import { calories, stepper } from '../components/stepper.js';
 import { closeDialog, openDialog } from '../dialog.js';
 import { onActions, onChanges, onInputs } from '../events.js';
 import {
@@ -65,7 +67,7 @@ const saveSession = (session) => save(`sessions/${session.id}`, session);
 const getEase = (session) => (session.deload ? 'week' : session.easy ? 'day' : null);
 
 function createEntry(slot, ease, note = null) {
-  const target = getNextTarget(getProfile(), state.sessions, slot, ease);
+  const target = getNextTarget(getTrainee(), state.sessions, slot, ease);
   return {
     id: slot.ex,
     key: slot.key,
@@ -73,6 +75,8 @@ function createEntry(slot, ease, note = null) {
     rest: slot.rest,
     why: [note, target.why].filter(Boolean).join(' '),
     effort: null,
+    // The next target may correct a first weight at once.
+    ...(target.isStart && { start: true }),
     sets: Array.from({ length: target.sets }, () => ({ w: target.w, r: target.r, done: false })),
   };
 }
@@ -83,9 +87,16 @@ function loadingAdvice(entry, session, index) {
   const { unit } = session;
   if (!weight || !exercise.load) return null;
   const loading = exercise.barbell && platesPerSide(weight, unit);
+  const isBelowBar = exercise.barbell && !loading;
   const maxWarmUps = needsGentlePlan(getProfile()) ? 2 : 3;
   const warmUps = index < WARMED_UP_AFTER ? warmUpSets(weight, exercise, unit).slice(0, maxWarmUps) : [];
   return html`
+    ${
+      isBelowBar &&
+      html`<p class="small">
+        That is lighter than the usual bar. Take a short bar from the rack, or two light dumbbells.
+      </p>`
+    }
     ${
       loading &&
       html`
@@ -101,11 +112,64 @@ function loadingAdvice(entry, session, index) {
       html`
         <p class="small">
           Warm up first:
-          ${warmUps.map((set) => `${formatNumber(set.weight)} ${unit} × ${set.reps}`).join(', then ')}.
+          ${warmUps.map((set) => `${set.reps} reps with ${formatNumber(set.weight)} ${unit}`).join(', then ')}.
         </p>
       `
     }
   `;
+}
+
+/** Exercises done with one dumbbell. With the others there is one in each hand. */
+const ONE_DUMBBELL = ['gsq', 'sumo', 'hkp', 'drow', 'dpo', 'dbridge', 'dlcurl', 'sldl'];
+const hasPair = ({ id, equipment, load }) =>
+  equipment === 'd' && load === 'dumbbell' && !ONE_DUMBBELL.includes(id);
+
+/** Such as "90 seconds" or "2½ minutes". */
+function formatRest(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (seconds < 120 && seconds !== 60) return `${seconds} seconds`;
+  if (seconds % 60 === 0) return pluralize(minutes, 'minute');
+  return seconds % 60 === 30 ? `${minutes}½ minutes` : `${seconds} seconds`;
+}
+
+/** What to do, in one sentence that needs no gym words, and the buttons to change it. */
+function instructions(entry, exercise, session, index) {
+  const open = entry.sets.filter((set) => !set.done);
+  if (!open.length || editingId) return null;
+  const { w, r } = open[0];
+  const { unit } = session;
+  const isStarted = open.length < entry.sets.length;
+  const measure = exercise.timed ? 'second' : 'rep';
+  const how = !w
+    ? ''
+    : hasPair(exercise)
+      ? ` with ${formatNumber(w)} ${unit} in each hand`
+      : exercise.equipment === 'd'
+        ? ` with a ${formatNumber(w)} ${unit} dumbbell`
+        : ` with ${formatNumber(w)} ${unit}`;
+  const dial = (field, label, text) =>
+    stepper({ id: `${field}-dial-${index}`, label, text, action: 'workout:adjust', data: { field, index } });
+  return html`
+    <div class="do-this">
+      <p class="do-this__title">
+        ${isStarted ? 'Still to do:' : 'Do'} ${pluralize(open.length, 'set')} of
+        ${r ? pluralize(r, measure) : `${measure}s`}${how}
+      </p>
+      ${exercise.load && dial('w', 'Weight', w ? `${formatNumber(w)} ${unit}` : 'None')}
+      ${dial('r', exercise.timed ? 'Seconds' : 'Reps', r ?? '-')}
+      <p class="small">
+        Rest ${formatRest(entry.rest || 90)} between sets. ${calories(getPlannedCalories(entry))}
+      </p>
+    </div>
+  `;
+}
+
+/** Without a body weight the first weights are for anybody, so say how to make them fit. */
+function bodyPrompt(entry, exercise) {
+  if (editingId || !entry.start || !exercise.load || getTrainee().kilos) return null;
+  return html`<p class="small">
+    I do not know your size yet, so this is a guess. <a href="#body">Make it fit me</a>
+  </p>`;
 }
 
 function setRow({ set, index, setIndex, exercise }) {
@@ -260,13 +324,15 @@ function exerciseCard(session, index) {
       <div class="exercise-card__sets">
         <header>
           <h2>${exercise.name}</h2>
-          <p class="exercise-card__range">${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'}</p>
+          <p class="exercise-card__range">Goal: ${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'}</p>
         </header>
+        <div id="do-this-${index}">${instructions(entry, exercise, session, index)}</div>
         <p>${entry.why}</p>
+        ${bodyPrompt(entry, exercise)}
         <div id="loading-${index}">${loadingAdvice(entry, session, index)}</div>
         <div class="set-row set-row--head ${exercise.load ? '' : 'set-row--unloaded'}" aria-hidden="true">
           <span>Set</span>
-          ${exercise.load && html`<span>${session.unit}${exercise.equipment === 'd' ? ' each' : ''}</span>`}
+          ${exercise.load && html`<span>${session.unit}${hasPair(exercise) ? ' each' : ''}</span>`}
           <span>${exercise.timed ? 'Seconds' : 'Reps'}</span>
           <span></span>
         </div>
@@ -469,6 +535,17 @@ function personalBestText(best, exercise, unit) {
   `;
 }
 
+function workoutCalories(session) {
+  const kcal = getWorkoutCalories(session);
+  if (kcal) {
+    return html`<p>
+      ${calories(kcal)} used, on top of what your body burns at rest. It is an estimate from your weight and
+      your sets.
+    </p>`;
+  }
+  return isMissingWeight() && html`<p><a href="#body">Add your weight</a> to see the calories you use.</p>`;
+}
+
 export const summaryView = {
   tab: 'today',
   render() {
@@ -494,7 +571,7 @@ export const summaryView = {
               ${pluralize(minutes, 'minute')}${volume > 0 && `, ${formatWhole(volume)} ${session.unit} lifted`}.
               ${likeness && `That is ${likeness}.`}
             </p>
-            ${nextStepButton()}
+            ${workoutCalories(session)} ${nextStepButton()}
           </div>
           ${weekPicture({ animate })}
         </div>
@@ -728,6 +805,24 @@ onActions({
     allowSound();
     startHold(set.r, { sessionId: session.id, exerciseId: entry.id, index, setIndex });
   },
+  /** The plus and minus change every set that is still to do. */
+  'workout:adjust'({ id, dataset }) {
+    const session = getSession();
+    const index = Number(dataset.index);
+    const entry = session.ex[index];
+    const exercise = EXERCISE_BY_ID[entry.id];
+    const direction = Number(dataset.value);
+    const open = entry.sets.filter((set) => !set.done);
+    const [{ w, r }] = open;
+    const step = exercise.timed ? 5 : 1;
+    for (const set of open) {
+      if (dataset.field === 'w') set.w = moveOnRack(w, exercise, session.unit, direction);
+      else set.r = Math.max(step, (r || 0) + direction * step);
+    }
+    saveSession(session);
+    redrawExercise(index);
+    document.getElementById(id).focus({ preventScroll: true });
+  },
   'workout:add-set'({ dataset }) {
     const session = getSession();
     const { sets } = session.ex[dataset.index];
@@ -790,6 +885,7 @@ onInputs({
     const index = Number(dataset.index);
     const setIndex = Number(dataset.set);
     const entry = session.ex[index];
+    const exercise = EXERCISE_BY_ID[entry.id];
     entry.sets[setIndex][dataset.field] = parseNumber(value);
     if (dataset.field === 'w') {
       // A new weight carries to the later sets that are not done yet.
@@ -801,9 +897,9 @@ onInputs({
       $(`#loading-${index}`).innerHTML = loadingAdvice(entry, session, index) ?? '';
     }
     if (dataset.field === 'r') {
-      const exercise = EXERCISE_BY_ID[entry.id];
       $(`#hold-button-${index}`).innerHTML = holdButton(entry, exercise, index) ?? '';
     }
+    $(`#do-this-${index}`).innerHTML = instructions(entry, exercise, session, index) ?? '';
     saveSession(session);
   },
 });

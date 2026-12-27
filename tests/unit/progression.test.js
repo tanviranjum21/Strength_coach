@@ -12,9 +12,10 @@ const next = (sessions, profile = createProfile(), ease = null) =>
   getNextTarget(profile, byId(...sessions), slot, ease, NOW);
 
 describe('getNextTarget', () => {
-  it('leaves the weight open the first time', () => {
-    assert.equal(next([]).w, null);
+  it('gives a first weight and says that it is one', () => {
+    assert.ok(next([]).w > 0);
     assert.equal(next([]).r, LOW);
+    assert.equal(next([]).isStart, true);
   });
 
   it('adds a rep inside the range', () => {
@@ -55,7 +56,7 @@ describe('getNextTarget', () => {
   it('ignores sets that were not ticked', () => {
     const session = createSession(2, CHEST_PRESS, three(40, HIGH));
     session.ex[0].sets.forEach((set) => (set.done = false));
-    assert.equal(next([session]).w, null);
+    assert.equal(next([session]).isStart, true);
   });
 });
 

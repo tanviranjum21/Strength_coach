@@ -14,6 +14,6 @@ export const exerciseRow = ({ exercise, target, unit, note = null }) => html`
     <h3>${exercise.name}</h3>
     <span class="exercise-row__target">${targetText(target, exercise, unit)}</span>
     ${note && html`<p class="exercise-row__note">${note}</p>`}
-    <p>${target.why}</p>
+    <p>${target.isStart && target.w ? 'Your first time, so a light start.' : target.why}</p>
   </li>
 `;

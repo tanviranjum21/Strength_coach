@@ -182,7 +182,8 @@ registers it with `onActions()`. There is one click listener for the whole page.
 ## From plan to today's workout
 
 `buildWeek()` makes the plan from the profile. `fitWorkout()` in `domain/check-in.js` fits one of its workouts to the
-answers of the daily check-in, and `getNextTarget()` sets the weight and reps. The plan itself never changes for one
+answers of the daily check-in, and `getNextTarget()` sets the weight and reps. Give it `getTrainee()`, the profile with the latest body weight, so that a
+first weight fits (`domain/starting-weight.js`). The plan itself never changes for one
 day. An easy day is stored with `easy: true`, so progression skips it.
 
 The week starts from a split in `domain/splits.js`. Swaps, set counts, removed and added exercises are stored in the

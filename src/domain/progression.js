@@ -2,11 +2,14 @@
 import { DAY_MS } from './dates.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { adaptExercise, needsGentlePlan } from './health.js';
-import { convertWeight, estimateOneRepMax, roundLoad, weightStep } from './loads.js';
+import { convertWeight, estimateOneRepMax, moveOnRack, roundLoad, roundToRack, weightStep } from './loads.js';
 import { getFinishedSessions } from './schedule.js';
+import { getStartingWeight } from './starting-weight.js';
 
 const LONG_BREAK_MS = 21 * DAY_MS;
 const EASE_BACK = 0.9;
+/** The most a first weight that was too light goes up. */
+const MOST_ADDED = 1.25;
 const SECONDS_STEP = 5;
 const EASE_REASONS = {
   week: 'Lighter week. Move well and leave feeling fresh.',
@@ -28,6 +31,7 @@ export function getHistory(sessions, exerciseId, unit, { includeLighter = true }
           start: session.start,
           sessionId: session.id,
           effort: entry.effort,
+          isStart: Boolean(entry.start),
           sets: entry.sets
             .filter((set) => set.done && set.r > 0)
             .map((set) => ({ w: convertWeight(set.w, session.unit, unit), r: set.r })),
@@ -46,13 +50,42 @@ export function getBestScore(entry, exercise) {
 const topWeight = (entry) => Math.max(...entry.sets.map((set) => set.w || 0));
 const repsAt = (entry, weight) => entry.sets.filter((set) => (set.w || 0) === weight).map((set) => set.r);
 
-function firstTarget(exercise, sets, profile) {
-  const [low, high] = exercise.reps;
+function firstTarget(exercise, sets, profile, ease) {
+  const [low] = exercise.reps;
   const spare = needsGentlePlan(profile) ? 5 : 3;
-  const why = exercise.load
-    ? `First time. Pick a weight you could lift ${low + spare} times and stop at ${low}.`
-    : `First time. Do ${low} to ${high} ${exercise.timed ? 'seconds' : 'reps'} and stop with a little left.`;
-  return { sets, w: null, r: low, why };
+  const base = { sets, r: low, isStart: true };
+  if (!exercise.load) {
+    const measure = exercise.timed ? 'seconds' : 'reps';
+    return { ...base, w: null, why: `First time. Do ${low} ${measure} and stop with a little left.` };
+  }
+  const weight = getStartingWeight(exercise, profile, EXERCISE_BY_ID[exercise.id].reps);
+  return {
+    ...base,
+    w: ease ? roundToRack(weight * EASE_BACK, exercise, profile.unit) : weight,
+    why: `A light start, because it is your first time. It is right if you could do about ${spare} more at the end. If not, change it.`,
+  };
+}
+
+/** The first weight was a guess, so one answer is enough to correct it. */
+function correctedStart({ exercise, sets, profile, history, weight, reps, was }) {
+  const [low] = exercise.reps;
+  const [{ effort, isStart }] = history;
+  const { unit } = profile;
+  if (!isStart || history.length > 1) return null;
+  const lowest = Math.min(...reps);
+  if (effort === 'easy' && lowest >= low && !needsGentlePlan(profile)) {
+    const added = weightStep(exercise, unit) * 2;
+    const w = Math.min(
+      weight + added,
+      Math.max(roundToRack(weight * MOST_ADDED, exercise, unit), moveOnRack(weight, exercise, unit, 1)),
+    );
+    return { sets, w, r: low, why: `${was} That was too light for you, so go up to ${w} ${unit}.` };
+  }
+  const w = Math.min(roundToRack(weight * EASE_BACK, exercise, unit), weight);
+  if ((effort === 'hard' || lowest < low - 1) && w < weight) {
+    return { sets, w, r: low, why: `${was} That was too heavy to start with, so take ${w} ${unit}.` };
+  }
+  return null;
 }
 
 function loadedTarget({ exercise, sets, profile, history, weight, reps, was }) {
@@ -136,7 +169,8 @@ function unloadedTarget({ exercise, sets, history, reps, was }) {
 /**
  * What to do next on one exercise, and why.
  * @param {null|'week'|'day'} ease Take a set and some weight off, for a lighter week or a tired day.
- * @returns {{ sets: number, w: number|null, r: number, why: string }}
+ * @param {object} profile With `kilos`, their body weight, so that a first weight can fit them.
+ * @returns {{ sets: number, w: number|null, r: number, why: string, isStart?: boolean }}
  */
 export function getNextTarget(profile, sessions, slot, ease = null, now = Date.now()) {
   const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
@@ -145,7 +179,7 @@ export function getNextTarget(profile, sessions, slot, ease = null, now = Date.n
   const history = getHistory(sessions, exercise.id, unit, { includeLighter: false });
   const sets = ease ? Math.max(1, slot.sets - 1) : slot.sets;
   const last = history[0];
-  if (!last) return firstTarget(exercise, sets, profile);
+  if (!last) return firstTarget(exercise, sets, profile, ease);
 
   const weight = exercise.load ? topWeight(last) : null;
   const reps = exercise.load ? repsAt(last, weight) : last.sets.map((set) => set.r);
@@ -161,7 +195,7 @@ export function getNextTarget(profile, sessions, slot, ease = null, now = Date.n
     return { sets, w: lighterWeight, r: low, why: `${was} That was over three weeks ago, so ease back in.` };
   }
   const context = { exercise, sets, profile, history, weight, reps, was };
-  return exercise.load ? loadedTarget(context) : unloadedTarget(context);
+  return exercise.load ? (correctedStart(context) ?? loadedTarget(context)) : unloadedTarget(context);
 }
 
 /** Exercises in this session that beat every earlier one. */

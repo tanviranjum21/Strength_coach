@@ -40,6 +40,7 @@ test('several reasons shape one plan, and changing them changes the training', a
   await choose(page, 'age', 'a30');
   await choose(page, 'life', 'time');
   await next(page);
+  await next(page);
   await choose(page, 'feel', 'skip');
   await next(page);
   await expect(page.locator('#step-train')).toContainText('For your goals I would start with a mix');

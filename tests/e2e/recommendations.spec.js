@@ -1,0 +1,129 @@
+import {
+  completeSetup,
+  expect,
+  getSaved,
+  goTo,
+  openToday,
+  openWithLog,
+  startSetup,
+  startWorkout,
+  test,
+} from './helpers.js';
+
+const next = (page) => page.locator('[data-form=setup] .button--primary').click();
+const PROFILE = {
+  days: 3,
+  unit: 'kg',
+  sore: [],
+  health: [],
+  check: { sym: 'no' },
+  swaps: {},
+  habits: ['water'],
+  train: 'lift',
+  why: 'strong',
+  since: '2026-01-01',
+  level: 'new',
+  sex: 'm',
+  age: 'a30',
+  height: 178,
+  eq: 'g',
+  focus: 'both',
+};
+/** Runs in the page, so it cannot use anything from this file. */
+const weigh = (data) => {
+  data.weights['2026-01-01'] = { date: '2026-01-01', w: 80, unit: 'kg' };
+};
+
+test('somebody new is told exactly what to lift, and can change it with a tap', async ({ page }) => {
+  await page.goto('/');
+  await completeSetup(page, { body: { weight: '80', cm: '178', sex: 'm' } });
+  const { profile, weights } = await getSaved(page);
+  expect(profile).toMatchObject({ height: 178, sex: 'm' });
+  expect(profile.frame).toBeUndefined();
+  expect(Object.values(weights)[0]).toMatchObject({ w: 80, unit: 'kg' });
+
+  await startWorkout(page);
+  const title = page.locator('.do-this__title');
+  await expect(title).toContainText(/Do\s+\d sets of\s+\d+ reps with .*\d+ kg/);
+  await expect(page.locator('.do-this')).toContainText(/About \d+ calories/);
+
+  const weight = page.locator('#w-0-0');
+  const before = Number(await weight.inputValue());
+  expect(before).toBeGreaterThan(0);
+  await page.click('#w-dial-0-more');
+  expect(Number(await weight.inputValue())).toBeGreaterThan(before);
+  await expect(page.locator('#w-dial-0-more')).toBeFocused();
+  await page.click('#w-dial-0-less');
+  await expect(weight).toHaveValue(String(before));
+
+  // One tap ticks the set, because nothing is left to fill in.
+  await page.locator('.set-row__tick').first().click();
+  await expect(title).toContainText('Still to do: ');
+});
+
+test('height and weight can be typed in feet and stones, and switched', async ({ page }) => {
+  await page.goto('/');
+  await startSetup(page, { stopAt: 'body' });
+  await page.fill('#body-cm', '17');
+  await next(page);
+  await expect(page.locator('#error-body')).toContainText('Check your height');
+  await page.fill('#body-cm', '178');
+  await page.fill('#body-now', '80');
+  await page.locator('label:has(#body-st)').click();
+  await expect(page.locator('#body-feet')).toHaveValue('5');
+  await expect(page.locator('#body-inches')).toHaveValue('10');
+  await expect(page.locator('#body-now')).toHaveValue('12');
+  await next(page);
+  await expect(page.locator('#step-feel')).toBeVisible();
+});
+
+test('without a body weight there is still a number, and a way to make it fit', async ({ page }) => {
+  await openWithLog(page, { profile: { ...PROFILE, sex: undefined, height: undefined }, build: () => {} });
+  await startWorkout(page);
+  const weight = page.locator('#w-0-0');
+  const guess = Number(await weight.inputValue());
+  expect(guess).toBeGreaterThan(0);
+  await expect(page.locator('.do-this')).not.toContainText('calories');
+  await page.click('text=Make it fit me');
+  await page.fill('#body-now', '95');
+  await page.fill('#body-cm', '190');
+  await page.locator('label:has(#sex-m)').click();
+  await page.click('[data-form=body] .button--primary');
+  // Straight back in the workout, with the new weight.
+  await expect(page.locator('.do-this')).toContainText('calories');
+  expect(Number(await weight.inputValue())).toBeGreaterThan(guess);
+});
+
+test('cardio says what to do, how fast and what it uses', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: weigh });
+  await openToday(page);
+  await page.click('#step-cardio');
+  const card = page.locator('#next-step');
+  await expect(card.locator('h2')).toContainText('on the treadmill');
+  await expect(page.locator('#cardio-speed')).toHaveText('5 km/h');
+  await expect(card).toContainText('talk, but not sing');
+  await expect(card).toContainText(/About \d+ calories/);
+  await page.click('#cardio-speed-more');
+  await expect(page.locator('#cardio-speed')).toHaveText('5.5 km/h');
+  await page.selectOption('#cardio-step-type', 'Exercise bike');
+  await expect(page.locator('#cardio-watts')).toHaveText('50 watts');
+  await page.fill('#cardio-step-minutes', '30');
+  await expect(card.locator('h2')).toHaveText('Cardio, 30 minutes on the exercise bike');
+  await card.locator('.button--primary').click();
+  await expect(page.locator('#toast')).toContainText(/About \d+ calories used/);
+  const { cardio } = await getSaved(page);
+  expect(Object.values(cardio)[0]).toMatchObject({ type: 'Exercise bike', min: 30, set: { watts: 50 } });
+});
+
+test('calories can be turned off everywhere', async ({ page }) => {
+  await openWithLog(page, { profile: PROFILE, build: weigh });
+  await goTo(page, 'body');
+  await page.locator('#show-calories').uncheck();
+  await page.click('[data-form=body] .button--primary');
+  await openToday(page);
+  await page.click('#step-cardio');
+  await expect(page.locator('#next-step')).toContainText('talk, but not sing');
+  await expect(page.locator('#next-step')).not.toContainText('alories');
+  await startWorkout(page);
+  await expect(page.locator('.do-this')).not.toContainText('alories');
+});

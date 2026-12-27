@@ -176,6 +176,46 @@ h1 + .lead,
   width: 10rem;
 }
 
+.unit-field {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.unit-field input {
+  width: 5.5rem;
+}
+
+/* A minus, a number and a plus. */
+.dial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem 6rem 3rem;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.dial__button {
+  width: 3rem;
+  height: 3rem;
+  border: 2px solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dial__button:active {
+  background: var(--color-line);
+}
+
+.dial__value {
+  font-weight: 700;
+  text-align: center;
+}
+
 .input--auto {
   width: auto;
 }

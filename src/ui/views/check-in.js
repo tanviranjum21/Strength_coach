@@ -17,7 +17,7 @@ import { getNextTarget } from '../../domain/progression.js';
 import { getNextWorkoutIndex } from '../../domain/schedule.js';
 import { describeHabit, getCheckIn, getOpener, keepCheckIn, planToday } from '../../services/check-in.js';
 import { getLatestToday, getUsefulTypes, isSugarStopping } from '../../services/readings.js';
-import { getActiveSession, getName, getProfile, today } from '../../services/selectors.js';
+import { getActiveSession, getName, getProfile, getTrainee, today } from '../../services/selectors.js';
 import { save, state } from '../../services/store.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { choices } from '../components/fields.js';
@@ -116,7 +116,7 @@ function todaysWorkout(plan, checkIn) {
     ${sorenessAdvice(profile, checkIn)}
     <ul class="list">
       ${plan.slots.map((slot) => {
-        const target = getNextTarget(profile, state.sessions, slot, plan.ease);
+        const target = getNextTarget(getTrainee(), state.sessions, slot, plan.ease);
         const note = describeSlotChange(slot, plan.pushOn);
         return exerciseRow({ exercise: EXERCISE_BY_ID[slot.ex], target, note, unit: profile.unit });
       })}

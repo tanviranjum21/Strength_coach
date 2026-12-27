@@ -21,8 +21,10 @@ import {
 } from '../../domain/steps.js';
 import { doesLift, doesYoga, getWeekGoal, getYogaDayOptions, getYogaDays } from '../../domain/training.js';
 import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
-import { getName, getProfile, today } from '../../services/selectors.js';
+import { saveBody } from '../../services/body.js';
+import { getName, getProfile, getWeightsOldestFirst, today } from '../../services/selectors.js';
 import { save, state, userId } from '../../services/store.js';
+import { bodyFields, parseBody, readBodyFields, switchUnit, toFields } from '../components/body-form.js';
 import { choices, progressBar } from '../components/fields.js';
 import { icon } from '../components/icons.js';
 import { TRAINING_OPTIONS } from '../components/training-choice.js';
@@ -311,6 +313,16 @@ const STEPS = [
     getError: ({ age, life }) => (age && life ? '' : 'Answer both to go on.'),
   },
   {
+    id: 'body',
+    isNew: true,
+    // Later on it has a page of its own, at #body.
+    isAsked: () => isTalking(),
+    title: 'Your height and weight',
+    hint: 'So I can tell you how much to lift and how fast to go. Nobody else sees it, and you can skip it.',
+    fields: ({ frame }) => (isTalking() ? bodyFields(frame) : null),
+    getError: ({ frame }) => parseBody(frame).error ?? '',
+  },
+  {
     id: 'feel',
     isNew: true,
     title: 'How have you been feeling lately?',
@@ -437,7 +449,14 @@ function getAnswers() {
     age: profile.age ?? profile.care?.age,
     selfAgree: Boolean(profile.selfAgreed),
   };
-  const answers = { ...DEFAULTS, ...saved, ...getDraft('setup') };
+  const unit = (profile?.body ?? profile?.unit) === 'st' ? 'st' : 'kg';
+  const frame = {
+    sex: profile?.sex ?? profile?.care?.sex,
+    hideCalories: profile?.hideCalories,
+    unit,
+    fields: toFields({ height: profile?.height, weight: getWeightsOldestFirst().at(-1) }, unit),
+  };
+  const answers = { ...DEFAULTS, frame, ...saved, ...getDraft('setup') };
   return { ...answers, whys: getWhys(answers) };
 }
 
@@ -471,6 +490,7 @@ function readForm() {
     focus: form.get('focus'),
     unit: form.get('unit') ?? before.unit,
     body: form.get('body') ?? before.body,
+    frame: isTalking() ? readBodyFields(form, before.frame) : before.frame,
     sore: form.getAll('sore'),
     health: health.filter((value) => value !== 'none'),
     none: health.includes('none'),
@@ -561,7 +581,7 @@ function forgetFeelings() {
   }
 }
 
-function saveProfile({ none: _none, agree: _agree, selfAgree, progWeeks, ...answers }) {
+function saveProfile({ none: _none, agree: _agree, selfAgree, progWeeks, frame, ...answers }) {
   const previous = getProfile();
   const date = today();
   const isOffered = isTalking() && canOfferProgramme(answers);
@@ -589,8 +609,15 @@ function saveProfile({ none: _none, agree: _agree, selfAgree, progWeeks, ...answ
     String(previous.sore) === String(next.sore) &&
     needsGentlePlan(previous) === needsGentlePlan(next);
 
+  const { height, weight } = parseBody(frame);
+  const isAskedBody = isTalking();
+  const last = getWeightsOldestFirst().at(-1);
+  const isWeightNew =
+    !last ||
+    JSON.stringify(toFields({ height, weight: last }, frame.unit)) !==
+      JSON.stringify(toFields({ height, weight }, frame.unit));
   clearDrafts('setup', 'step');
-  save('profile', {
+  const profile = {
     ...previous,
     ...next,
     // Read by supabase/reminders.sql, so no one on hold is told to train.
@@ -604,7 +631,10 @@ function saveProfile({ none: _none, agree: _agree, selfAgree, progWeeks, ...answ
     ...(prog && { prog }),
     // Said no here, so Today does not ask again.
     ...(isOffered && !prog && { leanAsked: true }),
-  });
+  };
+  const { sex, hideCalories } = frame;
+  if (isAskedBody) saveBody({ sex, height, hideCalories, ...(isWeightNew && { weight }) }, profile);
+  else save('profile', profile);
   if (!previous) navigate('ready');
   else navigate(doesLift(next) && !isCatchingUp() ? 'plan' : 'today');
 }
@@ -657,7 +687,12 @@ onInputs({
       if (safety.not === 'yes') {
         safety = { wasStopped: true };
         answers.progWeeks = 0;
+        answers.frame = { ...answers.frame, hideCalories: true };
       }
+    }
+    if (input.name === 'body' && isTalking()) {
+      const { unit } = getAnswers().frame;
+      answers.frame = switchUnit({ ...answers.frame, unit }, input.value);
     }
     const { train: trainBefore } = answers;
     // Until the plan exists, each answer about the person moves the suggestions after it.
@@ -678,7 +713,7 @@ onInputs({
     setDraft('setup', answers);
     // Some answers change which questions, days and boxes are offered.
     if (
-      ['why', 'feel', 'train', 'days', 'health', 'habits', 'progWeeks'].includes(input.name) ||
+      ['why', 'body', 'feel', 'train', 'days', 'health', 'habits', 'progWeeks'].includes(input.name) ||
       input.name.startsWith('lean-')
     )
       renderInPlace(input.id);

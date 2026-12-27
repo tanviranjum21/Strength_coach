@@ -60,6 +60,7 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await completeSetup(page, { name: 'Mia', weight: '70' });
   await startWorkout(page);
   const firstTick = page.locator('#exercise-0 [data-action="workout:tick"]').first();
+  await page.fill('#w-0-0', '');
   await firstTick.click();
   await expect(page.locator('#toast')).toContainText('Enter the weight first');
   await page.fill('#w-0-0', '40');

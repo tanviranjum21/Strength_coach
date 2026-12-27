@@ -54,6 +54,24 @@ export const EVIDENCE = {
     ],
     sources: [['Overview of small doses, 2024', 'https://pubmed.ncbi.nlm.nih.gov/38509414/']],
   },
+  numbers: {
+    title: 'Where do the weights, speeds and calories come from?',
+    points: [
+      'The UK Chief Medical Officers ask for 150 minutes of moderate activity a week, or 75 minutes of vigorous activity, and strength work on two days. Your cardio builds up to that.',
+      'Moderate means that you can talk but not sing. It works at any age, and with medicines that slow your heart.',
+      'No study says what an app should suggest as a first weight. Yours is a careful guess from your size, age, sex and experience. It is light on purpose, and your first workout corrects it.',
+      'Calories are worked out from your weight, the time and the measured cost of each activity, without what your body burns at rest. For one person they can easily be a quarter too high or too low. They are never a reason to eat less, or to earn a meal.',
+    ],
+    sources: [
+      [
+        'UK Chief Medical Officers’ guidelines',
+        'https://www.gov.uk/government/publications/physical-activity-guidelines-uk-chief-medical-officers-report/uk-chief-medical-officers-physical-activity-guidelines',
+      ],
+      ['2024 Compendium of Physical Activities', 'https://pacompendium.com/'],
+      ['Resting energy, 1990', 'https://agris.fao.org/search/ar/records/65de26fe7c7033e84be9ee76'],
+      ['Strength of men and women, 2023 review', 'https://pubmed.ncbi.nlm.nih.gov/36696264/'],
+    ],
+  },
   missing: {
     title: 'What if I miss a day?',
     points: [
@@ -86,6 +104,6 @@ export const EVIDENCE_LIMITS =
 
 /** For a healthier life, losing weight is not the point. */
 export const EVIDENCE_FOR = {
-  lean: ['length', 'longer', 'strength', 'small', 'missing', 'pace'],
-  life: ['length', 'small', 'missing'],
+  lean: ['length', 'longer', 'strength', 'small', 'numbers', 'missing', 'pace'],
+  life: ['length', 'small', 'numbers', 'missing'],
 };

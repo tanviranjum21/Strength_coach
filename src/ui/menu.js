@@ -44,6 +44,7 @@ const menuContent = () => {
         <a href="#known">What I have learned about you</a>
         <a href="#pattern">What gets in my way</a>
         <a href="#letter">Sunday letter</a>
+        <a href="#body">My height and weight</a>
         <a href="#health">Health readings</a>
         <a href="#report">Report for my GP</a>
       `,

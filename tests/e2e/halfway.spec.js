@@ -75,7 +75,7 @@ test('a break saves the sets, leaves the day open and can be taken back', async 
     session: { status: 'done' },
     day: { pause: 'break', kept: { train: false } },
   });
-  await page.click('[data-form="cardio-step"] button');
+  await page.click('[data-form="cardio-step"] .button--primary');
   await expect(card(page)).toContainText('Enjoy your break');
   await expect(streak(page)).toHaveText('0');
   await page.click('#workout-reopen');
@@ -94,7 +94,7 @@ test('the rest moves to another day, and today counts without it', async ({ page
   await expect(page.locator('#moved-away')).toContainText('Full body A waits for you on Fri');
   await expect(page.locator('#step-train')).toHaveCount(0);
   await expect(page.locator('#cardio-step-minutes')).toHaveValue('10');
-  await page.click('[data-form="cardio-step"] button');
+  await page.click('[data-form="cardio-step"] .button--primary');
   await expect(card(page)).toContainText('Day finished');
   await expect(streak(page)).toHaveText('1');
   await goTo(page, 'week');

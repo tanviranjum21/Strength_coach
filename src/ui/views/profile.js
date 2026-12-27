@@ -172,6 +172,7 @@ function details(profile) {
       </p>
       <div class="cluster">
         <a class="button button--link" href="#setup">Change setup</a>
+        <a class="button button--link" href="#body">Height, weight and calories</a>
         ${account && html`<a class="button button--link" href="#account">${userId ? 'Account settings' : 'Sign in'}</a>`}
       </div>
     `,

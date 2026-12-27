@@ -17,6 +17,7 @@ import {
 import { convertWeight } from '../../domain/loads.js';
 import { MOST_HABITS, getHabitKeys, getWhys, isHabitSafe } from '../../domain/steps.js';
 import { doesLift } from '../../domain/training.js';
+import { hideCalories } from '../../services/body.js';
 import { getMyLeanWeek, setLeanLength, setScales, startLean, stopLean } from '../../services/coach.js';
 import { getBodyUnit, getProfile, today } from '../../services/selectors.js';
 import { answerStep, getFinishedDays, toggleHabit } from '../../services/steps.js';
@@ -99,8 +100,8 @@ function joinForm() {
         ${
           id === 'lean' &&
           html`<p>
-            It counts no calories. It looks at your strength as much as your weight, and you can hide the
-            scales altogether. A steady loss is 0.5 to 1 kg a week.
+            You do not have to count what you eat. It looks at your strength as much as your weight, and you
+            can hide the scales altogether. A steady loss is 0.5 to 1 kg a week.
           </p>`
         }
       </section>
@@ -304,6 +305,7 @@ onForms({
     if (id === 'lean') {
       if (draft.not === 'yes') {
         isNotForThem = true;
+        hideCalories();
         renderInPlace(null);
         return window.scrollTo(0, 0);
       }

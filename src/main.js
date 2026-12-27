@@ -14,6 +14,7 @@ import { startRestClock } from './ui/rest-timer.js';
 import { getCurrentView, navigate, registerViews, render } from './ui/router.js';
 import { showToast } from './ui/toast.js';
 import { accountView } from './ui/views/account.js';
+import { bodyView } from './ui/views/body.js';
 import { breatheView } from './ui/views/breathe.js';
 import { checkInView } from './ui/views/check-in.js';
 import { exercisesView } from './ui/views/exercises.js';
@@ -48,6 +49,7 @@ registerViews(
   {
     welcome: welcomeView,
     setup: setupView,
+    body: bodyView,
     start: startView,
     ready: readyView,
     today: todayView,

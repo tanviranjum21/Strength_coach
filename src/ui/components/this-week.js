@@ -12,7 +12,7 @@ import { getHabitKeys } from '../../domain/steps.js';
 import { doesLift } from '../../domain/training.js';
 import { getCheckIn, planToday } from '../../services/check-in.js';
 import { getSuggestedSize } from '../../services/coach.js';
-import { getActiveSession, getProfile, getSessionsThisWeek } from '../../services/selectors.js';
+import { getActiveSession, getProfile, getSessionsThisWeek, getTrainee } from '../../services/selectors.js';
 import { getSteps } from '../../services/steps.js';
 import { state } from '../../services/store.js';
 import { getWeekLog } from '../../services/training.js';
@@ -41,7 +41,7 @@ const exerciseList = (index, time) => {
       ${slots.map((slot) =>
         exerciseRow({
           exercise: adaptExercise(EXERCISE_BY_ID[slot.ex], profile),
-          target: getNextTarget(profile, state.sessions, slot, ease),
+          target: getNextTarget(getTrainee(), state.sessions, slot, ease),
           unit: profile.unit,
         }),
       )}

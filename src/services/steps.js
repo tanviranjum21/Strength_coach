@@ -169,12 +169,12 @@ export function settleDay(isTakenBack = false) {
 }
 whenSaved(settleDay);
 
-/** Adds cardio to the log. @returns {() => void} Undo. */
-export function logCardio({ type, min, hard = false }) {
+/** Adds cardio to the log, with the speed or other settings when known. @returns {() => void} Undo. */
+export function logCardio({ type, min, hard = false, set }) {
   const date = today();
   const before = state.days[date];
   const key = `cardio/${createId()}`;
-  save(key, { date, type, min, hard });
+  save(key, { date, type, min, hard, ...(set && { set }), at: Date.now() });
   if (min >= WALK_MINUTES) markKept('walk');
   return () => {
     remove(key);

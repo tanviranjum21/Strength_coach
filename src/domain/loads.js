@@ -13,6 +13,26 @@ const WARM_UP = [
   { share: 0.85, reps: 2 },
 ];
 
+/** The weights on a gym floor: up to `to`, they go up by `step`. */
+const RACK = {
+  kg: {
+    dumbbell: [
+      { to: 10, step: 1 },
+      { to: Infinity, step: 2 },
+    ],
+    upper: [{ to: Infinity, step: 2.5 }],
+    lower: [{ to: Infinity, step: 5 }],
+  },
+  lb: {
+    dumbbell: [
+      { to: 25, step: 2.5 },
+      { to: Infinity, step: 5 },
+    ],
+    upper: [{ to: Infinity, step: 5 }],
+    lower: [{ to: Infinity, step: 10 }],
+  },
+};
+
 const toHalf = (value) => Math.round(value * 2) / 2;
 
 export function convertWeight(weight, from, to) {
@@ -56,4 +76,21 @@ export function warmUpSets(weight, exercise, unit) {
     weight: Math.max(lightest, roundLoad(weight * share, exercise, unit)),
     reps,
   })).filter((set, i, sets) => set.weight < weight && (i === 0 || set.weight > sets[i - 1].weight));
+}
+
+const findRack = (weight, exercise, unit) => RACK[unit][exercise.load].find(({ to }) => weight <= to);
+
+/** The next lighter weight that a gym has. */
+export function roundToRack(weight, exercise, unit) {
+  const { step } = findRack(weight, exercise, unit);
+  return Math.max(RACK[unit][exercise.load][0].step, Math.floor(weight / step + 1e-9) * step);
+}
+
+/** One weight up or down on the rack. @param {1|-1} direction */
+export function moveOnRack(weight, exercise, unit, direction) {
+  const current = weight || 0;
+  // Going down from 12 kg passes the end of the small steps, so the step below it counts.
+  const { step } = findRack(direction > 0 ? current + 0.01 : current - 0.01, exercise, unit);
+  const snapped = direction > 0 ? Math.floor(current / step + 1e-9) : Math.ceil(current / step - 1e-9);
+  return Math.max(RACK[unit][exercise.load][0].step, (snapped + direction) * step);
 }
