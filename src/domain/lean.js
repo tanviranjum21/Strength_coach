@@ -1,20 +1,45 @@
 /**
- * "Lose fat, keep strength": twelve weeks in four parts. It has no calories and no target to hit by a date.
- * `profile.prog` holds when it began. The limits and their source are in docs/health-rules.md.
+ * A programme of 8, 12 or 24 weeks in four parts: `lean` to lose fat and keep strength, `life` for a healthier life. It
+ * has no calories and no target to hit by a date. `profile.prog` holds which one, how long, and when it began.
+ * Why these lengths: see content/evidence.js. The limits and their source are in docs/health-rules.md.
  */
 import { addDays, daysBetween } from './dates.js';
 import { EXERCISE_BY_ID } from './exercises.js';
 import { convertWeight } from './loads.js';
 import { getBestScore, getHistory } from './progression.js';
 
-export const LEAN_WEEKS = 12;
+export const LENGTHS = [8, 12, 24];
+export const USUAL_LENGTH = 12;
+export const PART_KEYS = ['start', 'build', 'dip', 'last'];
+/** The first week of each part. Starting small never takes more than three weeks. */
+const PART_STARTS = { 8: [1, 3, 5, 7], 12: [1, 4, 7, 10], 24: [1, 4, 13, 19] };
 /** The habits each part offers. Nobody has to take one. */
-export const LEAN_PARTS = [
-  { key: 'start', from: 1, habits: ['walk', 'veg', 'drink'] },
-  { key: 'build', from: 4, habits: ['protein', 'plate', 'walk'] },
-  { key: 'dip', from: 7, habits: ['bed', 'plate', 'outside'] },
-  { key: 'last', from: 10, habits: ['walk', 'protein', 'veg'] },
-];
+export const PART_HABITS = {
+  lean: {
+    start: ['walk', 'veg', 'drink'],
+    build: ['protein', 'plate', 'walk'],
+    dip: ['bed', 'plate', 'outside'],
+    last: ['walk', 'protein', 'veg'],
+  },
+  life: {
+    start: ['walk', 'water', 'veg'],
+    build: ['bed', 'outside', 'stretch'],
+    dip: ['breathe', 'phone', 'walk'],
+    last: ['walk', 'bed', 'veg'],
+  },
+};
+
+/** The programme that fits what somebody came for, or null. Losing weight goes first, as it asks more. */
+export function getProgrammeFor(whys) {
+  if (whys.includes('weight')) return 'lean';
+  return whys.includes('healthy') ? 'life' : null;
+}
+
+/** @returns {{ key: string, from: number, to: number }[]} In weeks, both included. */
+export function getParts(weeks) {
+  const starts = PART_STARTS[weeks];
+  return PART_KEYS.map((key, i) => ({ key, from: starts[i], to: (starts[i + 1] ?? weeks + 1) - 1 }));
+}
 /** Lifting days while it is still new. */
 const FIRST_PART_LIFTS = 2;
 const FASTEST_KILOS_A_WEEK = 1;
@@ -25,12 +50,13 @@ const STAGES_TO_WAIT = ['preg', 'baby6'];
 /** Not while pregnant or in the months after a birth. The other reasons are asked, and never saved. */
 export const canStartLean = ({ care }) => !STAGES_TO_WAIT.includes(care?.stage);
 
-/** @returns {{ week: number, part: object, isOver: boolean } | null} */
+/** @returns {{ id: string, weeks: number, week: number, part: object, isOver: boolean } | null} */
 export function getLeanWeek({ prog }, today) {
   if (!prog) return null;
   const week = Math.floor(Math.max(0, daysBetween(prog.since, today)) / 7) + 1;
-  const part = LEAN_PARTS.findLast(({ from }) => from <= week);
-  return { week: Math.min(week, LEAN_WEEKS), part, isOver: week > LEAN_WEEKS };
+  const { id = 'lean', weeks = USUAL_LENGTH } = prog;
+  const part = getParts(weeks).findLast(({ from }) => from <= week);
+  return { id, weeks, week: Math.min(week, weeks), part, isOver: week > weeks };
 }
 
 const isFirstPart = (profile, today) => getLeanWeek(profile, today)?.part.key === 'start';

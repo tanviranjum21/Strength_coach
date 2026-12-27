@@ -5,6 +5,7 @@
 import { CONDITIONS } from '../../content/conditions.js';
 import { EQUIPMENT, GOALS, LEVELS, SORE_AREAS } from '../../content/options.js';
 import { AGES, FEELS, LIVES, WHYS, getReply, getTrainHint } from '../../content/start.js';
+import { EVIDENCE } from '../../content/evidence.js';
 import { getHabitName } from '../../content/steps.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import {
@@ -25,6 +26,15 @@ import { save, state, userId } from '../../services/store.js';
 import { choices, progressBar } from '../components/fields.js';
 import { icon } from '../components/icons.js';
 import { TRAINING_OPTIONS } from '../components/training-choice.js';
+import {
+  getSafetyError,
+  helpInstead,
+  lengthChoices,
+  partList,
+  readSafety,
+  safetyQuestions,
+} from '../components/programme.js';
+import { USUAL_LENGTH, canStartLean, getProgrammeFor } from '../../domain/lean.js';
 import { onActions, onForms, onInputs } from '../events.js';
 import { $, $$, html } from '../html.js';
 import { navigate, render, renderInPlace } from '../router.js';
@@ -41,6 +51,7 @@ const DEFAULTS = {
   sore: [],
   health: [],
   habits: ['water', 'walk'],
+  progWeeks: USUAL_LENGTH,
   ...DEFAULT_TIMES,
 };
 const SAFETY_ANSWERS = ['sym', 'heart', 'bp', 'meds'];
@@ -231,6 +242,44 @@ function habitFields(answers) {
   `;
 }
 
+/** Answers to the questions before losing weight. Only in memory: never in a draft, and never saved. */
+let safety = {};
+
+function canOfferProgramme({ whys }) {
+  const id = getProgrammeFor(whys);
+  const profile = getProfile();
+  return Boolean(id) && !profile?.prog && (id === 'life' || !profile || canStartLean(profile));
+}
+
+function programmeFields({ progWeeks, whys }) {
+  const id = getProgrammeFor(whys);
+  if (!id) return null;
+  return html`
+    ${lengthChoices(progWeeks, { withNone: true })}
+    ${
+      safety.wasStopped &&
+      html`<div class="panel" id="prog-stopped">
+        <h3>Then we leave the programme out</h3>
+        ${helpInstead()}
+        <p>Your training and habits still work without it.</p>
+      </div>`
+    }
+    ${progWeeks > 0 && id === 'lean' && safetyQuestions(safety)}
+    ${
+      progWeeks > 0 &&
+      html`<details>
+        <summary>What the ${progWeeks} weeks look like</summary>
+        ${partList({ id, weeks: progWeeks })}
+      </details>`
+    }
+    <details>
+      <summary>Why 12 weeks?</summary>
+      ${EVIDENCE.length.points.map((point) => html`<p>${point}</p>`)}
+      <p>${EVIDENCE.longer.points[0]} You find the sources under Why this works, in the menu.</p>
+    </details>
+  `;
+}
+
 /** @type {{ id: string, title: string, hint?: string, fields: Function, getError?: Function, isAsked?: Function, isNew?: boolean }[]} */
 const STEPS = [
   {
@@ -339,6 +388,18 @@ const STEPS = [
     fields: ({ sore }) => choices('sore', toOptions(SORE_AREAS), sore, { type: 'checkbox', large: true }),
   },
   {
+    id: 'prog',
+    isNew: true,
+    isAsked: (answers) => isTalking() && canOfferProgramme(answers),
+    title: 'How long shall we plan for?',
+    hint: 'Your goal becomes a plan in four small parts. 12 weeks is a good length to see progress. Shorter or longer is up to you, and you can change it later.',
+    fields: programmeFields,
+    getError({ progWeeks, whys }) {
+      if (!progWeeks || getProgrammeFor(whys) !== 'lean') return '';
+      return getSafetyError(safety);
+    },
+  },
+  {
     id: 'habits',
     isNew: true,
     title: 'Which small things do we start with?',
@@ -360,7 +421,7 @@ const isCatchingUp = () => Boolean(getProfile()) && location.hash === '#start';
 const getSteps = (answers) =>
   STEPS.filter(({ id, isAsked, isNew }) => {
     // What they came for changes the training too, so they see that before it is saved.
-    if (isCatchingUp()) return isNew || (['train', 'week'].includes(id) && (!isAsked || isAsked(answers)));
+    if (isCatchingUp()) return (isNew || ['train', 'week'].includes(id)) && (!isAsked || isAsked(answers));
     // Somebody from before these questions can change their setup without answering them.
     if (isNew && id !== 'habits' && getProfile() && !getWhys(getProfile()).length) return false;
     return !isAsked || isAsked(answers);
@@ -405,6 +466,7 @@ function readForm() {
     train: form.get('train'),
     days: Number(form.get('days') ?? before.days),
     yogaDays: Number(form.get('yogaDays') ?? before.yogaDays ?? 0),
+    progWeeks: Number(form.get('progWeeks') ?? before.progWeeks),
     eq: form.get('eq') ?? before.eq,
     focus: form.get('focus'),
     unit: form.get('unit') ?? before.unit,
@@ -499,9 +561,13 @@ function forgetFeelings() {
   }
 }
 
-function saveProfile({ none: _none, agree: _agree, selfAgree, ...answers }) {
+function saveProfile({ none: _none, agree: _agree, selfAgree, progWeeks, ...answers }) {
   const previous = getProfile();
   const date = today();
+  const isOffered = isTalking() && canOfferProgramme(answers);
+  const prog = isOffered &&
+    progWeeks > 0 && { id: getProgrammeFor(answers.whys), weeks: progWeeks, since: date };
+  safety = {};
   const check = answers.health.length ? answers.check : { sym: answers.check.sym };
   // A high reading still counts when setup did not ask about blood pressure.
   if (!check.bp && previous?.check?.bp === 'high') check.bp = 'high';
@@ -535,6 +601,9 @@ function saveProfile({ none: _none, agree: _agree, selfAgree, ...answers }) {
     swaps: keepsChanges ? previous.swaps || {} : {},
     edits: keepsChanges ? previous.edits : undefined,
     since: previous?.since || date,
+    ...(prog && { prog }),
+    // Said no here, so Today does not ask again.
+    ...(isOffered && !prog && { leanAsked: true }),
   });
   if (!previous) navigate('ready');
   else navigate(doesLift(next) && !isCatchingUp() ? 'plan' : 'today');
@@ -583,6 +652,13 @@ onInputs({
       }
     }
     const answers = readForm();
+    if (input.name.startsWith('lean-') || input.name === 'progWeeks') {
+      safety = readSafety(new FormData($('[data-form=setup]')));
+      if (safety.not === 'yes') {
+        safety = { wasStopped: true };
+        answers.progWeeks = 0;
+      }
+    }
     const { train: trainBefore } = answers;
     // Until the plan exists, each answer about the person moves the suggestions after it.
     if (!getProfile() && ['why', 'life', 'feel', 'age'].includes(input.name))
@@ -601,6 +677,10 @@ onInputs({
       answers.habits = suggestHabits(answers);
     setDraft('setup', answers);
     // Some answers change which questions, days and boxes are offered.
-    if (['why', 'feel', 'train', 'days', 'health', 'habits'].includes(input.name)) renderInPlace(input.id);
+    if (
+      ['why', 'feel', 'train', 'days', 'health', 'habits', 'progWeeks'].includes(input.name) ||
+      input.name.startsWith('lean-')
+    )
+      renderInPlace(input.id);
   },
 });

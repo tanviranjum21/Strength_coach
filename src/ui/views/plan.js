@@ -25,6 +25,7 @@ import { fold, isFoldOpen } from '../components/fold.js';
 import { guideButton } from '../components/guide.js';
 import { healthChanges, holdNotice } from '../components/health.js';
 import { goalTargets } from '../components/plan-summary.js';
+import { programmeInvite, programmePlan } from '../components/programme.js';
 import { onActions, onChanges } from '../events.js';
 import { $$, html } from '../html.js';
 import { navigate, renderInPlace } from '../router.js';
@@ -269,7 +270,7 @@ export const planView = {
           </div>
         </div>
       </section>
-      ${holdNotice(profile)} ${stageNotice()}
+      ${holdNotice(profile)} ${stageNotice()} ${programmePlan() ?? programmeInvite()}
       <div class="container tabs-row">
         ${segmented({
           id: 'plan-tab',

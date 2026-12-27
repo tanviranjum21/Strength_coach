@@ -155,13 +155,15 @@ export const setChat = (chat) => change({ chat });
 
 export const getMyLeanWeek = () => getLeanWeek(getProfile(), today());
 
-/** @returns {() => void} Undo. */
-export function startLean() {
-  const before = getProfile();
-  const whys = [...new Set([...getWhys(before), 'weight'])];
-  change({ prog: { id: 'lean', since: today() }, focus: 'fat', whys, why: getMainWhy(getWhys({ whys })) });
-  return () => save('profile', before);
+/** @param {'lean'|'life'} id */
+export function startLean(id, weeks) {
+  const prog = { id, weeks, since: today() };
+  if (id === 'life') return change({ prog });
+  const whys = [...new Set([...getWhys(getProfile()), 'weight'])];
+  change({ prog, focus: 'fat', whys, why: getMainWhy(getWhys({ whys })) });
 }
+
+export const setLeanLength = (weeks) => change({ prog: { ...getProfile().prog, weeks } });
 
 /** @returns {() => void} Undo. */
 export function stopLean() {

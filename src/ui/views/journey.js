@@ -7,6 +7,7 @@ import { getProfile } from '../../services/selectors.js';
 import { getDaysShownUp, getProgress } from '../../services/steps.js';
 import { progressBar } from '../components/fields.js';
 import { icon } from '../components/icons.js';
+import { programmePlan } from '../components/programme.js';
 import { streakPanel } from '../components/streak.js';
 import { html } from '../html.js';
 
@@ -56,7 +57,7 @@ export const journeyView = {
         </div>
       </section>
       <div class="container--narrow today__rest">
-        ${streakPanel()}
+        ${programmePlan()} ${streakPanel()}
         <section class="container section">
           <h2>Your path</h2>
           ${path(total)}

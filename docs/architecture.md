@@ -115,7 +115,8 @@ Kegels for those who do them. `ui/views/today.js` shows one step at a time. Ever
 - `domain/letter.js` writes the Sunday letter and picks one change. A yes saves `profile.weekly`, which counts for that one
   week. Nothing changes without a yes, and a hard week never leads to more training.
 - `domain/trials.js` compares two weeks with the two before. The words never say that the change was the cause.
-- `domain/lean.js` is the weight programme. `profile.prog` holds only the start. The safety answers are never saved.
+- `domain/lean.js` holds the programmes: `lean` for losing fat, `life` for a healthier life. `profile.prog` holds which
+  one, its weeks and its start. The safety answers are never saved. Sources are in `content/evidence.js`.
 - `profile.voice` and `profile.chat` set how the screens talk. Phone notifications do not use them yet.
 
 ## During a workout

@@ -1,7 +1,7 @@
 /** Today: one small step at a time, and nothing else to decide. Everything else is in log.js. */
 import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
 import { LIFE, TIME_NAMES, greet, replyToKept, replyToMood, replyToSkip } from '../../content/coach.js';
-import { LEAN_NAME, LEAN_OVER, LEAN_TEXT } from '../../content/lean.js';
+import { OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
 import { formatClockTime, pluralize } from '../../content/format.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
@@ -17,7 +17,7 @@ import {
 import { estimateMinutes, getPace } from '../../domain/check-in.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { getHoldReason } from '../../domain/health.js';
-import { LEAN_WEEKS, canStartLean } from '../../domain/lean.js';
+import { canStartLean, getProgrammeFor } from '../../domain/lean.js';
 import { isDayOff } from '../../domain/life.js';
 import { getFlowSeconds } from '../../domain/practice.js';
 import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
@@ -576,7 +576,6 @@ const personalOffer = () =>
 const getOffer = () =>
   personalOffer() ||
   trainingOffer() ||
-  leanOffer() ||
   pushCard() ||
   habitOffer() ||
   installCard() ||
@@ -614,32 +613,34 @@ function dayOffNote() {
 function leanLine() {
   const lean = getMyLeanWeek();
   if (!lean) return null;
-  const { week, part, isOver } = lean;
+  const { id, weeks, week, part, isOver } = lean;
   return html`
     <a class="journey-line" id="lean-line" href="#lean">
       <span class="cluster cluster--apart">
-        <b>${LEAN_NAME}</b>
-        <span>${isOver ? LEAN_OVER.name : `Week ${week}: ${LEAN_TEXT[part.key].name}`}</span>
+        <b>${PROGRAMMES[id].name}</b>
+        <span
+          >${isOver ? OVER_TEXT.name : `Week ${week} of ${weeks}: ${getPartText(id, part.key).name}`}</span
+        >
       </span>
-      ${progressBar(isOver ? 1 : week / LEAN_WEEKS)}
+      ${progressBar(isOver ? 1 : week / weeks)}
     </a>
   `;
 }
 
-/** Asked once, of people who came to lose weight. */
+/** Offered until they answer, to people who came to lose weight or to live healthier. */
 function leanOffer() {
   const profile = getProfile();
-  if (!getWhys(profile).includes('weight') || profile.prog || profile.leanAsked || !canStartLean(profile))
-    return null;
+  const id = getProgrammeFor(getWhys(profile));
+  if (!id || profile.prog || profile.leanAsked || (id === 'lean' && !canStartLean(profile))) return null;
   return html`
     <section class="container section" id="lean-offer">
-      <h2>${LEAN_NAME}</h2>
+      <h2>${PROGRAMMES[id].name}</h2>
       <p>
-        A twelve-week programme that builds up slowly and bends when life gets in the way. No calorie
-        counting.
+        Your goal as a plan, in four small parts. 12 weeks is a good length to see progress, and you can
+        choose a shorter or longer one.
       </p>
       <div class="cluster">
-        <a class="button button--primary" href="#lean">Have a look</a>
+        <a class="button button--primary" href="#lean">See the plan</a>
         ${button('lean:decline', 'No thanks', { kind: 'link' })}
       </div>
     </section>
@@ -700,7 +701,7 @@ export const todayView = {
       </section>
       <div class="container--narrow today__rest">
         ${holdNotice(profile)} ${talkNotice()} ${!isAskingMood && !active && stepList(steps, current)}
-        ${!active && !isAskingMood && [letterCard(), trialCard()]}
+        ${!active && !isAskingMood && [letterCard(), trialCard(), leanOffer()]}
         ${!active && !isAskingMood && done > 0 && getOffer()}
         <section class="container section today__links">
           ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${leanLine()} ${journeyLine()}

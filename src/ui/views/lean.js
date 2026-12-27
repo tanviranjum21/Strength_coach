@@ -1,26 +1,36 @@
 /** "Lose fat, keep strength": who it is for, where somebody is, and strength next to the scales. */
 import { formatNumber, pluralize } from '../../content/format.js';
-import { LEAN_NAME, LEAN_OVER, LEAN_TEXT } from '../../content/lean.js';
+import { LENGTH_TEXT, OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
 import { getHabitName } from '../../content/steps.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, hasCondition } from '../../domain/health.js';
 import {
-  LEAN_PARTS,
-  LEAN_WEEKS,
+  LENGTHS,
+  PART_HABITS,
+  USUAL_LENGTH,
   canStartLean,
+  getProgrammeFor,
   getStrengthChanges,
   getWeightTrend,
 } from '../../domain/lean.js';
 import { convertWeight } from '../../domain/loads.js';
-import { MOST_HABITS, getHabitKeys, isHabitSafe } from '../../domain/steps.js';
+import { MOST_HABITS, getHabitKeys, getWhys, isHabitSafe } from '../../domain/steps.js';
 import { doesLift } from '../../domain/training.js';
-import { getMyLeanWeek, setScales, startLean, stopLean } from '../../services/coach.js';
+import { getMyLeanWeek, setLeanLength, setScales, startLean, stopLean } from '../../services/coach.js';
 import { getBodyUnit, getProfile, today } from '../../services/selectors.js';
 import { getDaysShownUp, toggleHabit } from '../../services/steps.js';
 import { state } from '../../services/store.js';
 import { setTraining } from '../../services/training.js';
-import { progressBar } from '../components/fields.js';
-import { onActions, onChanges, onForms } from '../events.js';
+import { progressBar, segmented } from '../components/fields.js';
+import {
+  getSafetyError,
+  helpInstead,
+  lengthChoices,
+  partList,
+  readSafety,
+  safetyQuestions,
+} from '../components/programme.js';
+import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate, renderInPlace } from '../router.js';
 import { showToast } from '../toast.js';
@@ -28,6 +38,8 @@ import { showToast } from '../toast.js';
 const SHOWN_LIFTS = 3;
 /** Set by an answer that means this is not the right programme. It is never saved. */
 let isNotForThem = false;
+/** Kept only while the page is open, because of the safety answers. */
+let draft = { weeks: USUAL_LENGTH };
 
 const hero = (title, lead) => html`
   <section class="hero">
@@ -42,12 +54,7 @@ const notForNow = () => html`
   ${hero('This one is not for you right now', 'That is about the programme, not about you. Your training and habits stay exactly as they are.')}
   <div class="container--narrow today__rest">
     <section class="container section">
-      <p>Your GP, midwife or health visitor can help with food and weight in a way that is safe for you.</p>
-      <p>
-        If food or your weight is on your mind a lot, you do not have to sort it out alone.
-        <a href="https://www.beateatingdisorders.org.uk/" rel="noreferrer">Beat</a> supports anybody in the UK
-        affected by an eating disorder, and your GP can help too.
-      </p>
+      ${helpInstead()}
       <p class="cluster">
         <a class="button" href="#today">Back to Today</a> <a href="#support">Talk to somebody</a>
       </p>
@@ -55,74 +62,46 @@ const notForNow = () => html`
   </div>
 `;
 
-const parts = (current) => html`
-  <ol class="lean-parts">
-    ${LEAN_PARTS.map(({ key }) => {
-      const { name, weeks, words } = LEAN_TEXT[key];
-      return html`
-        <li aria-current="${key === current ? 'step' : 'false'}">
-          <p class="small muted">${weeks}</p>
-          <h3>${name}</h3>
-          <p>${words}</p>
-        </li>
-      `;
-    })}
-  </ol>
-`;
+/** Losing weight unless they came for a healthier life. */
+const getOffered = () => getProgrammeFor(getWhys(getProfile())) ?? 'lean';
 
-const question = (name, title, no, yes) => html`
-  <fieldset>
-    <legend>${title}</legend>
-    <div class="choices choices--large">
-      ${[
-        ['no', no],
-        ['yes', yes],
-      ].map(
-        ([value, label]) => html`
-          <label class="choice">
-            <input type="radio" name="${name}" id="${name}-${value}" value="${value}" required />
-            <span class="choice__label">${label}</span>
-          </label>
-        `,
-      )}
+function joinForm() {
+  const id = getOffered();
+  const { weeks, ...safety } = draft;
+  return html`
+    ${hero(PROGRAMMES[id].name, PROGRAMMES[id].lead)}
+    <div class="container--narrow today__rest">
+      <section class="container section">
+        <form class="stack" data-form="lean-join" data-input="lean:answer" novalidate>
+          <h2>How long?</h2>
+          <p>
+            12 weeks is long enough to see progress, and it is what the NHS plan uses.
+            <a href="#why">Why this works</a>
+          </p>
+          ${lengthChoices(weeks)}
+          ${
+            id === 'lean' &&
+            html`<h2>Is it right for you?</h2>
+              ${safetyQuestions(safety)}`
+          }
+          <p class="form-error" id="error-lean" role="alert"></p>
+          <button class="button button--primary button--large">Start week one</button>
+        </form>
+      </section>
+      <section class="container section">
+        <h2>What the ${weeks} weeks look like</h2>
+        ${partList({ id, weeks })}
+        ${
+          id === 'lean' &&
+          html`<p>
+            It counts no calories. It looks at your strength as much as your weight, and you can hide the
+            scales altogether. A steady loss is 0.5 to 1 kg a week.
+          </p>`
+        }
+      </section>
     </div>
-  </fieldset>
-`;
-
-const joinForm = () => html`
-  ${hero(LEAN_NAME, 'Twelve weeks to lose fat slowly, keep your strength, and find your way back after a bad week.')}
-  <div class="container--narrow today__rest">
-    <section class="container section">
-      ${parts(null)}
-      <p>
-        It counts no calories. It looks at your strength as much as your weight, and you can hide the scales
-        altogether. A steady loss is 0.5 to 1 kg a week.
-      </p>
-    </section>
-    <section class="container section">
-      <h2>First, is it right for you?</h2>
-      <form class="stack" data-form="lean-join">
-        ${question(
-          'lean-not',
-          html`Is any of these true for you? You are pregnant or gave birth in the last six months. You are
-          under 18. You are underweight. You have or had an eating disorder, or food and weight are on your
-          mind a lot.`,
-          'No, none of these',
-          'Yes, at least one',
-        )}
-        ${question(
-          'lean-meds',
-          'Do you take insulin, other diabetes tablets that can cause low blood sugar, or weight-loss injections?',
-          'No',
-          'Yes',
-        )}
-        <p class="small muted">Your answers are used now and not saved.</p>
-        <p class="form-error" id="error-lean" role="alert"></p>
-        <button class="button button--primary button--large">Start week one</button>
-      </form>
-    </section>
-  </div>
-`;
+  `;
+}
 
 function scalesText(trend) {
   if (!trend) return 'Log your weight now and then. After a week or so, the weekly average shows here.';
@@ -142,7 +121,8 @@ const strengthItem = ({ id, share }) => {
 
 function progress({ prog, unit, hideScales }) {
   const lifts = getStrengthChanges(state.sessions, unit, prog.since);
-  const trend = getWeightTrend(state.weights, prog.since, today());
+  const isLean = prog.id === 'lean';
+  const trend = isLean && getWeightTrend(state.weights, prog.since, today());
   const days = [...getDaysShownUp()].filter((date) => date >= prog.since).length;
   return html`
     <section class="container section">
@@ -160,6 +140,7 @@ function progress({ prog, unit, hideScales }) {
           : html`<p>Do the same lift twice and it shows here.</p>`
       }
       ${
+        isLean &&
         !hideScales &&
         html`<h3>Scales</h3>
           <p id="lean-scales">${scalesText(trend)}</p>`
@@ -174,22 +155,25 @@ function progress({ prog, unit, hideScales }) {
           </p>
         </div>`
       }
-      <label class="check-line">
-        <input type="checkbox" id="show-scales" data-change="lean:scales" ${hideScales ? '' : 'checked'} />
-        <span>Show my weight in the app</span>
-      </label>
+      ${
+        isLean &&
+        html`<label class="check-line">
+          <input type="checkbox" id="show-scales" data-change="lean:scales" ${hideScales ? '' : 'checked'} />
+          <span>Show my weight in the app</span>
+        </label>`
+      }
     </section>
   `;
 }
 
-function habits(part) {
+function habits({ id, part }) {
   const profile = getProfile();
   const chosen = getHabitKeys(profile);
   return html`
     <section class="container section">
       <h2>Pick a habit for these weeks</h2>
       <p>One is enough. None is fine too.</p>
-      ${part.habits
+      ${PART_HABITS[id][part.key]
         .filter((key) => isHabitSafe(key, profile))
         .map(
           (key) => html`
@@ -212,29 +196,70 @@ function habits(part) {
 
 function programme() {
   const profile = getProfile();
-  const { week, part, isOver } = getMyLeanWeek();
-  const text = isOver ? LEAN_OVER : LEAN_TEXT[part.key];
+  const lean = getMyLeanWeek();
+  const { id, weeks, week, part, isOver } = lean;
+  const text = isOver ? OVER_TEXT : getPartText(id, part.key);
   return html`
-    ${hero(isOver ? text.name : `Week ${week} of ${LEAN_WEEKS}: ${text.name.toLowerCase()}`, text.words)}
+    ${hero(isOver ? text.name : `Week ${week} of ${weeks}: ${text.name.toLowerCase()}`, text.words)}
     <div class="container--narrow today__rest">
       <section class="container section">
-        ${progressBar(isOver ? 1 : week / LEAN_WEEKS)}
+        ${progressBar(isOver ? 1 : week / weeks)}
         ${
+          isOver &&
+          html`<div class="cluster" id="lean-again">
+            ${LENGTHS.map(
+              (length) =>
+                html`<button
+                  type="button"
+                  class="button ${length === USUAL_LENGTH ? 'button--primary' : ''}"
+                  data-action="lean:again"
+                  data-value="${length}"
+                >
+                  ${length} more weeks
+                </button>`,
+            )}
+          </div>`
+        }
+        ${
+          id === 'lean' &&
           hasCondition(profile, 't2', 'bp', 'heart') &&
           html`<p>
             As you lose weight, your medicine may need to change. Keep your check-ups, and never change a dose
             yourself.
           </p>`
         }
-        ${part.key === 'dip' && !isOver && html`<p class="cluster"><a class="button" href="#plan">Swap an exercise</a> <a class="button" href="#week">Plan the weekend</a></p>`}
+        ${
+          !doesLift(profile) &&
+          !getHoldReason(profile) &&
+          html`<p>
+            Strength training is a big part of why this works.
+            <a href="#profile">Add two short sessions</a> when you are ready.
+          </p>`
+        }
+        ${
+          part.key === 'dip' &&
+          !isOver &&
+          html`<p class="cluster">
+            ${doesLift(profile) && html`<a class="button" href="#plan">Swap an exercise</a>`}
+            <a class="button" href="#week">Plan the weekend</a>
+          </p>`
+        }
       </section>
-      ${progress(profile)} ${habits(part)}
+      ${progress(profile)} ${habits(lean)}
       <section class="container section">
-        <details>
-          <summary>The whole twelve weeks</summary>
-          ${parts(isOver ? null : part.key)}
-        </details>
-        <p>
+        <h2>The whole ${weeks} weeks</h2>
+        ${partList({ id, weeks, since: profile.prog.since, current: isOver ? null : part.key })}
+        <h3>Shorter or longer?</h3>
+        <p>Change it whenever you like. The weeks you did still count.</p>
+        ${segmented({
+          id: 'length',
+          action: 'lean:length',
+          options: LENGTHS.map((value) => ({ value, label: LENGTH_TEXT[value].name.split(',')[0] })),
+          selected: weeks,
+          label: 'How long the programme is',
+        })}
+        <p class="cluster">
+          <a href="#why">Why this works</a>
           <button type="button" class="button button--link" data-action="lean:stop">
             ${isOver ? 'Finish the programme' : 'Stop the programme'}
           </button>
@@ -248,44 +273,49 @@ export const leanView = {
   tab: 'today',
   render() {
     const profile = getProfile();
-    if (isNotForThem || !canStartLean(profile)) return notForNow();
+    const isLean = (profile.prog?.id ?? getOffered()) === 'lean';
+    if (isNotForThem || (isLean && !canStartLean(profile))) return notForNow();
     return profile.prog ? programme() : joinForm();
   },
 };
 
 /** The next visit asks again, so a slip of the thumb is not for good. */
-addEventListener('hashchange', () => (isNotForThem = false));
+addEventListener('hashchange', () => {
+  isNotForThem = false;
+  draft = { weeks: draft.weeks };
+});
 
 onForms({
-  'lean-join'(form) {
-    const answers = new FormData(form);
-    if (answers.get('lean-not') === 'yes') {
-      isNotForThem = true;
-      renderInPlace(null);
-      return window.scrollTo(0, 0);
-    }
-    if (answers.get('lean-meds') === 'yes' && !form.elements['lean-checked']?.checked) {
-      if (!form.elements['lean-checked']) {
-        $('#error-lean').insertAdjacentHTML(
-          'beforebegin',
-          html`<label class="check-line">
-            <input type="checkbox" name="lean-checked" id="lean-checked" />
-            <span>My GP, pharmacist or care team knows I am losing weight, and agrees</span>
-          </label>`.toString(),
-        );
+  'lean-join'() {
+    const id = getOffered();
+    if (id === 'lean') {
+      if (draft.not === 'yes') {
+        isNotForThem = true;
+        renderInPlace(null);
+        return window.scrollTo(0, 0);
       }
-      $('#error-lean').textContent =
-        'Check with your GP, pharmacist or care team first, as your dose may need to change. Tick the box once you have.';
-      return $('#lean-checked').focus();
+      const error = getSafetyError(draft);
+      if (error) {
+        $('#error-lean').textContent = error;
+        return $('#error-lean').scrollIntoView({ block: 'center' });
+      }
     }
     const before = getProfile();
-    startLean();
+    startLean(id, draft.weeks);
     window.scrollTo(0, 0);
-    if (doesLift(before) || getHoldReason(before)) return renderInPlace(null);
+    if (id === 'life' || doesLift(before) || getHoldReason(before)) return renderInPlace(null);
     // Strength is half of it, and setup never asked them about equipment or experience.
     setTraining(before.train === 'yoga' ? 'mix' : 'lift');
     navigate('setup');
     showToast('Started. Now check your days and equipment for lifting.');
+  },
+});
+
+onInputs({
+  'lean:answer'({ id }) {
+    const form = new FormData($('[data-form="lean-join"]'));
+    draft = { weeks: Number(form.get('progWeeks')), ...readSafety(form) };
+    renderInPlace(id);
   },
 });
 
@@ -303,6 +333,16 @@ onChanges({
 });
 
 onActions({
+  'lean:length'({ dataset }) {
+    setLeanLength(Number(dataset.value));
+    renderInPlace();
+  },
+  'lean:again'({ dataset }) {
+    startLean(getProfile().prog.id, Number(dataset.value));
+    renderInPlace(null);
+    window.scrollTo(0, 0);
+    showToast('Week one again, from where you are now.');
+  },
   'lean:stop'() {
     const undo = stopLean();
     renderInPlace(null);

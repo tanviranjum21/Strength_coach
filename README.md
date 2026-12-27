@@ -29,7 +29,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
   your workout. On a rough day you choose to train, do one gentle thing or rest, and all of them count.
 - **Learns how you keep going.** Your best time, the size you finish, your hardest day and what brings you back. You can
   correct all of it, and test a change for two weeks before you keep it.
-- **Lose fat, keep strength.** Twelve weeks in four small parts, with no calorie counting. Strength stands next to the
+- **Your goal as a plan.** Lose fat and keep strength, or build a healthier life, in 8, 12 or 24 weeks. Why 12 is
+  suggested, with sources and limits, is in the app and in `src/content/evidence.js`. Four small parts, with no calorie counting. Strength stands next to the
   scales, and the scales can be hidden.
 - **Bends around your life.** Mark a night shift, a trip or a day of fasting, and training moves or shrinks.
 - **Writes you a Sunday letter.** What went well, what got in the way, and one change that happens only if you say yes.
@@ -151,6 +152,7 @@ Each layer may only use the ones above it, and the linter stops `domain/` from i
 ## Privacy
 
 Every row in the database belongs to one person, and
-[row-level security](supabase/schema.sql) lets only that person read it. There are no ads and no analytics.
+[row-level security](supabase/schema.sql) lets only that person read it. There are no ads. Visits are
+counted with Vercel Web Analytics, without cookies and without the screen people are on (`src/analytics.js`).
 You can copy your workouts as CSV or delete your account, with everything in it, from inside the app. The full
 notice is in [the app](https://my-strength-coach.vercel.app/privacy.html).

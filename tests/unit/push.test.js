@@ -172,7 +172,7 @@ describe('the push function', () => {
   it('may be reached by the page, because the security rules name the same database', async () => {
     const { headers } = JSON.parse(await readFile(new URL('../../vercel.json', import.meta.url), 'utf8'));
     const rules = headers[0].headers.find(({ key }) => key === 'Content-Security-Policy').value;
-    assert.ok(rules.includes(`connect-src 'self' ${config.supabaseUrl}`));
-    assert.match(rules, /script-src 'self'/);
+    assert.ok(rules.includes(`connect-src 'self' ${config.supabaseUrl};`));
+    assert.match(rules, /script-src 'self';/);
   });
 });

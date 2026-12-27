@@ -11,13 +11,17 @@ import {
   replyToKept,
   replyToMood,
 } from '../../src/content/coach.js';
-import { LEAN_TEXT } from '../../src/content/lean.js';
+import { EVIDENCE, EVIDENCE_FOR } from '../../src/content/evidence.js';
+import { LENGTH_TEXT, PROGRAMMES, getPartText } from '../../src/content/lean.js';
 import { addDays, parseDateKey, weekdayOf } from '../../src/domain/dates.js';
 import {
-  LEAN_PARTS,
+  LENGTHS,
+  PART_HABITS,
   canStartLean,
   getLeanLifts,
   getLeanWeek,
+  getParts,
+  getProgrammeFor,
   getStrengthChanges,
   getWeightTrend,
 } from '../../src/domain/lean.js';
@@ -172,6 +176,24 @@ describe('lose fat, keep strength', () => {
     assert.equal(getLeanLifts({ prog: { since: daysAgo(21) } }, 4, TODAY), 4);
   });
 
+  it('can be shorter or longer, and every week belongs to one part', () => {
+    for (const weeks of LENGTHS) {
+      const parts = getParts(weeks);
+      assert.equal(parts.length, 4);
+      assert.equal(parts.at(-1).to, weeks);
+      parts.slice(1).forEach(({ from }, i) => assert.equal(from, parts[i].to + 1));
+    }
+    const at = (weeks) => getLeanWeek({ prog: { id: 'life', weeks, since: daysAgo(60) } }, TODAY);
+    assert.deepEqual([at(8).isOver, at(8).week], [true, 8]);
+    assert.deepEqual([at(24).week, at(24).part.key], [9, 'build']);
+  });
+
+  it('follows what somebody came for', () => {
+    assert.equal(getProgrammeFor(['healthy', 'weight']), 'lean');
+    assert.equal(getProgrammeFor(['healthy', 'strong']), 'life');
+    assert.equal(getProgrammeFor(['strong']), null);
+  });
+
   it('is not for pregnancy or the months after a birth', () => {
     for (const stage of ['preg', 'baby6']) assert.equal(canStartLean({ care: { stage } }), false);
     assert.equal(canStartLean({}), true);
@@ -202,8 +224,12 @@ describe('lose fat, keep strength', () => {
 it('has words for everything', () => {
   for (const key of LIFE_KEYS) assert.ok(LIFE[key].effect);
   for (const key of TRIAL_KEYS) assert.ok(TRIALS[key].counts);
-  for (const { key, habits } of LEAN_PARTS)
-    assert.ok(LEAN_TEXT[key] && habits.every((one) => HABIT_KEYS.includes(one)));
+  for (const [id, parts] of Object.entries(PART_HABITS)) {
+    assert.ok(PROGRAMMES[id].lead && EVIDENCE_FOR[id].every((key) => EVIDENCE[key].sources.length));
+    for (const [key, habits] of Object.entries(parts))
+      assert.ok(getPartText(id, key).words && habits.every((one) => HABIT_KEYS.includes(one)));
+  }
+  for (const weeks of LENGTHS) assert.ok(LENGTH_TEXT[weeks].detail);
   for (const key of ['lighter', 'small', 'breathe', 'pain', 'free', 'steady'])
     assert.ok(LETTER_CHANGES[key].text);
   for (const key of ['comeback', 'hardDay', 'weekly', 'trial', 'lean', 'late', 'travel', 'kids', 'fasting'])

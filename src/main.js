@@ -1,4 +1,5 @@
 /** Starts the app. */
+import './analytics.js';
 import { connect, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
 import { hasUpdate, onUpdateChange, startOffline, updateNow, wasJustUpdated } from './services/offline.js';
@@ -36,6 +37,7 @@ import { supportView } from './ui/views/support.js';
 import { todayView } from './ui/views/today.js';
 import { weekView } from './ui/views/week.js';
 import { welcomeView } from './ui/views/welcome.js';
+import { whyView } from './ui/views/why.js';
 import { yogaView } from './ui/views/yoga.js';
 import { startWorkoutClock } from './ui/workout-clock.js';
 import { isEditingWorkout, stopEditing, summaryView, workoutView } from './ui/views/workout.js';
@@ -54,6 +56,7 @@ registerViews(
     week: weekView,
     letter: letterView,
     lean: leanView,
+    why: whyView,
     journey: journeyView,
     breathe: breatheView,
     support: supportView,

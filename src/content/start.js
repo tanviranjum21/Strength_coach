@@ -88,6 +88,7 @@ export function getReply(stepId, { whys, name, life, feel, train }) {
     safety: 'Thank you.',
     level: 'All good so far.',
     week: 'Fewer days that you keep beat more days that you skip.',
+    prog: 'Now let us turn your goal into a plan.',
     habits: 'Last one. These are what we do every day.',
   };
   return replies[stepId] ?? '';

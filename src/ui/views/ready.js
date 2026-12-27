@@ -10,6 +10,7 @@ import { getName, getProfile } from '../../services/selectors.js';
 import { barbell } from '../components/barbell.js';
 import { fold } from '../components/fold.js';
 import { healthChanges, holdNotice } from '../components/health.js';
+import { programmePlan } from '../components/programme.js';
 import { goalTargets, weekOverview } from '../components/plan-summary.js';
 import { html } from '../html.js';
 
@@ -49,7 +50,7 @@ export const readyView = {
           ${barbell(0, habits.length + 1)}
         </div>
       </section>
-      ${holdNotice(profile)}
+      ${holdNotice(profile)} ${programmePlan()}
       <section class="container section">
         <h2>What we agreed</h2>
         <ul class="list">

@@ -48,7 +48,11 @@ test('several reasons shape one plan, and changing them changes the training', a
   await choose(page, 'health', 'none');
   await next(page);
   await choose(page, 'sym', 'no');
-  for (let i = 0; i < 4; i++) await next(page);
+  for (let i = 0; i < 3; i++) await next(page);
+  await expect(page.locator('#step-prog')).toBeVisible();
+  await choose(page, 'progWeeks', '0');
+  await next(page);
+  await next(page);
   await expect(page.locator('.hero')).toContainText(
     'getting your strength back, losing weight and feeling calmer',
   );

@@ -19,7 +19,8 @@ const menuContent = () => {
     <a href="#week">My week</a>
     <a href="#known">What I have learned about you</a>
     <a href="#letter">Sunday letter</a>
-    <a href="#lean">Lose fat, keep strength</a>
+    <a href="#lean">My programme</a>
+    <a href="#why">Why this works</a>
     <a href="#pattern">What gets in my way</a>
     <a href="#journey">Your journey</a>
     <a href="#log">Log and extras</a>
