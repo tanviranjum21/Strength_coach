@@ -618,6 +618,21 @@ aside.panel + aside.panel {
   padding: var(--space-5);
 }
 
+.dialog--full {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  background: var(--color-hero);
+  color: #fff;
+}
+
+.dialog--full .dialog__body {
+  display: grid;
+  min-height: 100%;
+}
+
 .dialog__header {
   display: flex;
   gap: var(--space-4);
@@ -918,6 +933,43 @@ aside.panel + aside.panel {
 
 .menu :is(a, button):hover {
   background: var(--color-surface);
+}
+
+.menu summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--color-muted);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  content: '';
+}
+
+.menu [open] > summary::after {
+  rotate: 225deg;
+}
+
+.menu summary:hover {
+  background: var(--color-surface);
+}
+
+.menu__group a {
+  padding-left: var(--space-5);
 }
 
 .menu__person {

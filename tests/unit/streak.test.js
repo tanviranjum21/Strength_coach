@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { WHOLE_DAYS_FROM, getStreak, getWeeksInARow, getWorkoutStreak } from '../../src/domain/streak.js';
+import {
+  WHOLE_DAYS_FROM,
+  getStreak,
+  getStreakState,
+  getWeeksInARow,
+  getWorkoutStreak,
+} from '../../src/domain/streak.js';
 import { addDays } from '../../src/domain/dates.js';
 import { getTrainedDays } from '../../src/domain/training.js';
 import { TODAY, byId, createSession, daysAgo } from './helpers.js';
@@ -59,5 +65,26 @@ describe('getStreak', () => {
 
   it('keeps the days earned before the rule', () => {
     assert.equal(getStreak(log([-2], [-1], [0, true]), undefined, at(0)), 3);
+  });
+
+  const finish = (...counts) => log(...counts.map((count) => [count, true]));
+  const week = [0, 1, 2, 3, 4, 5, 6];
+
+  it('saves a rest day for every seven finished days, up to two', () => {
+    const { saved, untilNext } = getStreakState(finish(...week), undefined, at(6));
+    assert.deepEqual([saved, untilNext], [1, 7]);
+    const long = Array.from({ length: 23 }, (_, i) => i);
+    assert.equal(getStreakState(finish(...long), undefined, at(22)).saved, 2);
+  });
+
+  it('uses a saved rest day by itself, but only after the day that is free', () => {
+    const one = getStreakState(finish(...week), undefined, at(8));
+    assert.deepEqual([one.streak, one.saved, one.used.size], [7, 1, 0]);
+    const two = getStreakState(finish(...week, 9), undefined, at(9));
+    assert.deepEqual([two.streak, two.saved, [...two.used]], [8, 0, [at(8)]]);
+  });
+
+  it('starts again when the saved rest days have run out', () => {
+    assert.equal(getStreak(finish(...week, 10), undefined, at(10)), 1);
   });
 });

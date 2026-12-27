@@ -66,6 +66,7 @@ import {
   getHabitOffer,
   getMood,
   getMoved,
+  getMyStreakState,
   getProgress,
   getShortWorkout,
   getSteps,
@@ -76,6 +77,7 @@ import {
   postponeHabit,
   setMood,
 } from '../../services/steps.js';
+import { getMyReward } from '../../services/rewards.js';
 import { state } from '../../services/store.js';
 import { getTodays, getWeekLog } from '../../services/training.js';
 import { barbell } from '../components/barbell.js';
@@ -88,7 +90,8 @@ import { nameForm } from '../components/name-form.js';
 import { breakCard, movedAwayNote, movedCard, moveCard, pauseCard } from '../components/halfway.js';
 import { pushCard } from '../components/push-card.js';
 import { button, card, optionList } from '../components/step-card.js';
-import { flame, weekRow } from '../components/streak.js';
+import { showMoment } from '../components/moment.js';
+import { describeStakes, flame, weekRow } from '../components/streak.js';
 import { trainingOffer } from '../components/training-choice.js';
 import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
@@ -139,6 +142,9 @@ function getCoachLine(steps, mood) {
   const profile = getProfile();
   const done = steps.filter(({ status }) => status === 'done').length;
   if (!steps.some(({ status }) => status === 'open')) return null;
+  const { streak, used } = getMyStreakState();
+  if (!mood && used.has(addDays(today(), -1)))
+    return `A saved rest day kept your ${pluralize(streak, 'day')}. Good to see you.`;
   // Somebody who wants quiet still gets an answer on a rough day, and a welcome after a while away.
   if (profile.chat === 'quiet' && mood !== 'rough' && !(getDaysAway() >= 3 && !mood)) return null;
   if (!mood) return getGreeting();
@@ -470,17 +476,10 @@ const moodCard = () => card('How are you today?', null, optionList('mood:choose'
 /** Everything was answered, but not everything was done. There is still time. */
 function unfinishedCard(steps) {
   const left = steps.filter(isStepLeft);
-  const streak = getCurrentStreak();
-  const away = getFinishedDays().has(addDays(today(), -1));
   const names = formatList(left.map(({ key }) => getStepName(key).toLowerCase()));
-  const stakes = !streak
-    ? 'A streak begins with a finished day.'
-    : away
-      ? `One day off is fine. Two in a row and your ${pluralize(streak, 'day')} start again.`
-      : `Yesterday was off too, so your ${pluralize(streak, 'day')} end tonight unless today is finished.`;
   return card(
     'Today does not count yet',
-    `Still to do: ${names}. ${stakes}`,
+    `Still to do: ${names}. ${describeStakes()}`,
     html`<div class="cluster">
       ${button('step:open', `Do it now: ${getStepName(left[0].key).toLowerCase()}`, { value: left[0].key, kind: 'primary', id: 'step-pick-up' })}
     </div>`,
@@ -634,14 +633,22 @@ export function nextStepButton() {
 export function journeyLine() {
   const total = getFinishedDays().size;
   const { next, share } = getProgress();
-  if (!next) return null;
+  const reward = getMyReward();
+  if (!next && !reward) return null;
+  const [name, note, part] = reward
+    ? [
+        reward.name,
+        reward.isEarned ? 'You earned it' : `${pluralize(reward.left, 'day')} to go`,
+        reward.share,
+      ]
+    : [JOURNEY_TEXT[next][0], `${total} of ${pluralize(next, 'day')}`, share];
   return html`
     <a class="journey-line" href="#journey">
       <span class="cluster cluster--apart">
-        <b>${JOURNEY_TEXT[next][0]}</b>
-        <span>${total} of ${pluralize(next, 'day')}</span>
+        <b>${name}</b>
+        <span>${note}</span>
       </span>
-      ${progressBar(share)}
+      ${progressBar(part)}
     </a>
   `;
 }
@@ -677,15 +684,6 @@ const personalOffer = () =>
       <a class="button button--primary" href="#start">Answer a few questions</a>
     </section>
   `;
-
-/** One request at a time, and only once something was done today. */
-const getOffer = () =>
-  personalOffer() ||
-  trainingOffer() ||
-  pushCard() ||
-  habitOffer() ||
-  installCard() ||
-  (!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`);
 
 /** A new letter waits from Sunday to Tuesday. Somebody who wants quiet finds it in the menu. */
 const letterCard = () =>
@@ -762,6 +760,15 @@ function leanOffer() {
   `;
 }
 
+const nameOffer = () =>
+  !getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`;
+
+/** One question at a time: the next comes up once this one is answered. Most wait until something was done today. */
+const getInvitation = (hasStarted) =>
+  (hasStarted && (personalOffer() || trainingOffer() || pushCard() || installCard())) ||
+  leanOffer() ||
+  (hasStarted && (habitOffer() || nameOffer()));
+
 function getMainCard({ active, isAskingMood, steps, current }) {
   if (isMoving) return moveCard(getHalfway() ?? getMoved());
   if (active) return pauseCard(active);
@@ -784,6 +791,7 @@ const talkNotice = () =>
   `;
 
 export const todayView = {
+  mount: showMoment,
   render() {
     const profile = getProfile();
     const active = getActiveSession();
@@ -818,14 +826,12 @@ export const todayView = {
       <div class="container--narrow today__rest">
         ${holdNotice(profile)} ${talkNotice()} ${!isAskingMood && !active && stepList(steps, current)}
         ${!active && getMyLeanWeek() && html`<section class="container section">${leanLine()}</section>`}
-        ${!active && !isAskingMood && [letterCard(), trialCard(), leanOffer()]}
-        ${!active && !isAskingMood && done > 0 && getOffer()}
+        ${!active && !isAskingMood && [trialCard() || letterCard(), getInvitation(done > 0)]}
         <section class="container section today__links">
           ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${movedAwayNote()} ${journeyLine()}
           <div class="cluster cluster--apart">
             <a href="#habits">My habits</a>
             <a href="#week">My week</a>
-            <a href="#known">What I know about you</a>
             <a href="#log">Log and extras</a>
             ${mood && !active && open.length > 0 && button('mood:change', 'I feel different now', { kind: 'link' })}
           </div>

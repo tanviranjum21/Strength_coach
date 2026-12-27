@@ -52,25 +52,42 @@ export const getKeptDays = (log) =>
     ...getDates(log.days, ({ full }) => full),
   ]);
 
+/** Every so many finished days save a rest day, and nobody holds more than a few. */
+export const DAYS_PER_REST = 7;
+export const MOST_RESTS = 2;
+
 /**
- * Finished days. Missing one is fine, and two in a row start it again. Today cannot be missed until it is over.
+ * The streak in finished days. Missing one is always fine. Each day missed after that uses up a saved rest day by itself,
+ * and without one the streak starts again. Today cannot be missed until it is over.
  * supabase/reminders.sql repeats this rule: change both.
+ * @returns {{ streak: number, saved: number, untilNext: number, used: Set<string> }} `used` holds the days a rest day covered.
  */
-export function getStreak(log, reminder, today = toDateKey()) {
+export function getStreakState(log, reminder, today = toDateKey()) {
   const kept = getKeptDays(log);
   const trained = getTrainedDays(log);
   const first = [...getDates(log.days, hasShownUp), WHOLE_DAYS_FROM].sort()[0];
-  if (first > today) return getWorkoutStreak(trained, reminder, today);
-  let count = 0;
+  const used = new Set();
+  const start = first > today ? today : addDays(first, -1);
+  let streak = getWorkoutStreak(trained, reminder, start);
+  let finished = 0;
   let missed = 0;
-  for (let day = today; day >= first; day = addDays(day, -1)) {
+  let saved = 0;
+  for (let day = first; day <= today; day = addDays(day, 1)) {
     if (kept.has(day)) {
-      count++;
+      streak++;
       missed = 0;
-    } else if (day !== today && ++missed === 2) return count;
+      if (++finished % DAYS_PER_REST === 0) saved = Math.min(MOST_RESTS, saved + 1);
+    } else if (day !== today && ++missed > 1 && streak) {
+      if (saved) {
+        saved--;
+        used.add(day);
+      } else streak = 0;
+    }
   }
-  return count + getWorkoutStreak(trained, reminder, addDays(first, -1));
+  return { streak, saved, untilNext: DAYS_PER_REST - (finished % DAYS_PER_REST), used };
 }
+
+export const getStreak = (...args) => getStreakState(...args).streak;
 
 /** Weeks in a row with at least one training day. The current week cannot break the run. */
 export function getWeeksInARow(trained, today = toDateKey()) {

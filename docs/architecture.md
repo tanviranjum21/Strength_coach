@@ -101,8 +101,20 @@ part of the weekly cardio for people who lift, and Kegels for those who do them.
   knows what it asked for. Undo is the only thing that takes the mark back.
 - Days before `WHOLE_DAYS_FROM` counted with one step and stay earned. `supabase/reminders.sql` repeats the rule.
 - A workout of any size counts with three in four of its sets ticked. Ending it earlier leaves the step open until midnight.
-- The streak forgives one missed day, and two in a row start it again. The number of finished days never goes down, and
-  the journey is measured with it.
+- The streak forgives one missed day. Each day missed after that uses up a saved rest day, and without one the streak
+  starts again. Every seventh finished day saves one, up to two. Nothing about it is stored: `getStreakState()` works it out
+  from the log, and `streak_state()` in `supabase/reminders.sql` repeats it.
+- The number of finished days never goes down, and the journey is measured with it.
+
+### Rewards
+
+All of it lives on the Journey screen, behind the flame. Today only borrows its one progress line.
+
+- `profile.reward` is what somebody promised themselves, with the number of finished days it waits at. Ideas in
+  `content/rewards.js` are never food. The name can appear in a notification.
+- `ui/components/moment.js` fills the screen at a milestone or an earned reward. `profile.celebrated` makes it once only.
+- `ui/share-badge.js` draws a badge on the device and opens the phone's share sheet. It holds the number of days and the
+  address of the app, and no name.
 
 ### A workout that was left halfway
 

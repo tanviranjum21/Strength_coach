@@ -59,7 +59,8 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Makes a report for your GP.** One page with your training, weight and readings, ready to print or save as a
   PDF. It is made on your device and sent to nobody.
 - **Keeps you going** with a streak that grows only when the day's list is done, pushes that know what is left of it,
-  and a path of milestones. Your lifting is measured in Minis, black cabs and Concordes.
+  saved rest days for when life gets in the way, a badge at every milestone and a reward you
+  promise yourself. Your lifting is measured in Minis, black cabs and Concordes.
 - **Follows UK guidance,** with stones and pounds, mmol/L, and NHS advice on who to call.
 - **Tracks what matters:** strength, body weight, protein, cardio and sets per muscle.
 - **Works without signal.** Entries are kept in your browser and sent to your account when you are back online.

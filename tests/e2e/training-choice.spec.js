@@ -142,6 +142,7 @@ test('Kegels appear only for somebody with a reason', async ({ page }) => {
   await expect(page.locator('#main')).not.toContainText('Kegels');
 
   await page.click('#menu-button');
+  await page.click('#menu summary:has-text("Training")');
   await page.click('#menu a[href="#kegels"]');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Do you need Kegels?');
   await choose(page, 'sex', 'm');

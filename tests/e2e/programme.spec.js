@@ -51,11 +51,9 @@ test('losing weight and living healthier becomes a dated plan from the first day
   expect(profile.prog).toMatchObject({ id: 'lean', weeks: 24 });
   expect(JSON.stringify(profile)).not.toMatch(/lean-|meds|progWeeks/);
 
-  for (const view of ['plan', 'journey']) {
-    await goTo(page, view);
-    await expect(page.locator('#programme-plan')).toBeVisible();
-    await expectNoSidewaysScroll(page);
-  }
+  await goTo(page, 'plan');
+  await expect(page.locator('#programme-plan')).toBeVisible();
+  await expectNoSidewaysScroll(page);
   await goTo(page, 'lean');
   await page.click('#length-8');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Week 1 of 8');

@@ -80,24 +80,32 @@ language sql stable set search_path = '' as $$
       and data->>'date' between (current_date - 3000)::text and (current_date + 1)::text) x
 $$;
 
--- Same rule as getStreak() in src/domain/streak.js: missing one day is fine, two in a row start it again.
-create or replace function private.day_streak(uid uuid, r jsonb, today date) returns int
+-- Same rule as getStreakState() in src/domain/streak.js: one missed day is fine, and each one after it uses up a saved rest
+-- day. Every seventh finished day saves one, up to two. `used` is the last day that one covered.
+create or replace function private.streak_state(uid uuid, r jsonb, today date) returns table (streak int, saved int, used date)
 language plpgsql stable set search_path = '' as $$
-declare trained date[] := private.trained(uid); kept date[] := private.days_kept(uid); days int[]; first_day date; d date := today; n int := 0; missed int := 0;
+declare trained date[] := private.trained(uid); kept date[] := private.days_kept(uid); days int[]; d date; finished int := 0; missed int := 0;
 begin
   select coalesce(array_agg(distinct x::int), '{}') into days from jsonb_array_elements_text(coalesce(r->'days', '[]')) x where x ~ '^[0-6]$';
-  select least(min(x), private.whole_days_from()) into first_day from unnest(private.steps_kept(uid)) x;
-  if first_day > today then return private.streak(trained, days, (r->>'since')::date, today); end if;
-  while d >= first_day loop
-    if d = any (kept) then n := n + 1; missed := 0;
+  select least(min(x), private.whole_days_from()) into d from unnest(private.steps_kept(uid)) x;
+  streak := private.streak(trained, days, (r->>'since')::date, case when d > today then today else d - 1 end); saved := 0;
+  while d <= today loop
+    if d = any (kept) then
+      streak := streak + 1; missed := 0; finished := finished + 1;
+      if finished % 7 = 0 then saved := least(2, saved + 1); end if;
     elsif d <> today then
       missed := missed + 1;
-      if missed = 2 then return n; end if;
+      if missed > 1 and streak > 0 then
+        if saved > 0 then saved := saved - 1; used := d; else streak := 0; end if;
+      end if;
     end if;
-    d := d - 1;
+    d := d + 1;
   end loop;
-  return n + private.streak(trained, days, (r->>'since')::date, first_day - 1);
+  return next;
 end $$;
+
+create or replace function private.day_streak(uid uuid, r jsonb, today date) returns int
+language sql stable set search_path = '' as $$ select streak from private.streak_state(uid, r, today) $$;
 
 -- What the next workout is called. The names are repeated from src/domain/splits.js.
 create or replace function private.workout_name(uid uuid, p jsonb) returns text
@@ -214,7 +222,7 @@ declare
   p jsonb; r jsonb; l private.reminder_log; day jsonb; nm text; who text; now_l timestamp; today date; d date; k text;
   active date[]; kept date[]; trained date[]; days int[]; last_day date; on_day date; gap int; n int; total int; goal int; week int;
   morning time; bed time; t time; evening timestamp; habits text[]; todo text[]; todo_text text; step text; w text; clock text; why text; pick int;
-  lifts boolean; due boolean; at_risk boolean; is_full boolean; mv text;
+  lifts boolean; due boolean; at_risk boolean; is_full boolean; mv text; saved int; used date; reward text; to_reward int;
 begin
   select data into p from public.entries where user_id = uid and path = 'data/users/' || uid || '/profile';
   r := p->'rem';
@@ -260,8 +268,11 @@ begin
   if day->>'pause' = 'break' and k not in ('morning', 'bed') then return; end if;
   if k = 'evening' and (l.nudges->>'pause')::date = today then return; end if;
 
-  n := private.day_streak(uid, r, today);
-  at_risk := n > 0 and not (today - 1) = any (kept);
+  select s.streak, s.saved, s.used into n, saved, used from private.streak_state(uid, r, today) s;
+  at_risk := n > 0 and saved = 0 and not (today - 1) = any (kept);
+  -- What they promised themselves, and how many finished days are left.
+  reward := left(trim(regexp_replace(p->'reward'->>'name', '[^[:alnum:] ''-]', '', 'g')), 40);
+  to_reward := case when p->'reward'->>'at' ~ '^[0-9]{1,4}$' then (p->'reward'->>'at')::int - total end;
   lifts := coalesce(p->>'train', '') not in ('yoga', 'none') and (p->>'hold') is distinct from 'true';
   goal := private.week_goal(p, today);
   select count(*) into week from unnest(trained) x where x >= date_trunc('week', today)::date;
@@ -341,9 +352,16 @@ begin
   elsif mv is not null and due then
     title := (array['Today you finish what you started' || who, 'You picked today' || who, 'Unfinished business today' || who, 'It waited for you' || who])[1 + pick];
     body := mv || ' at ' || clock || '. ' || case when n > 0 then 'Then the rest of your list, and your streak goes to ' || (n + 1) || '.' else 'You are closer than you think.' end;
+  elsif n > 0 and used = today - 1 then
+    title := 'A saved rest day kept your ' || n || '-day streak' || who;
+    body := case when saved = 0 then 'It was your last one. ' else 'Good to have you back. ' end
+      || case when due then w || ' at ' || clock || '.' else step end || ' Finish today and your streak goes to ' || (n + 1) || '.';
   elsif at_risk then
     title := (array['Yesterday got away' || who || '. Today cannot', 'Keep your ' || n || '-day streak alive' || who, 'Save your ' || n || '-day streak' || who, 'One miss is fine' || who || '. Two is not'])[1 + pick];
     body := case when due then w || ' at ' || clock || '.' else step end || ' Finish today and your streak goes to ' || (n + 1) || '.';
+  elsif reward <> '' and to_reward between 1 and 3 then
+    title := case to_reward when 1 then 'Finish today and it is yours' || who else to_reward || ' days until your reward' || who end;
+    body := reward || '. ' || case when due then w || ' at ' || clock || ', then the rest of your list.' else step end;
   elsif total + 1 in (3, 7, 14, 21, 30, 45, 66, 100, 150, 200, 365) then
     title := 'Today makes ' || (total + 1) || ' finished days' || who;
     body := case when due then w || ' at ' || clock || ', then the rest of your list.' else step end || ' A milestone is waiting at the end.';

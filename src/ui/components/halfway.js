@@ -12,7 +12,7 @@ import {
   getMovedAway,
 } from '../../services/pause.js';
 import { getName, today } from '../../services/selectors.js';
-import { getCurrentStreak, getFinishedDays } from '../../services/steps.js';
+import { getFinishedDays, getMyStreakState } from '../../services/steps.js';
 import { html } from '../html.js';
 import { button, card, optionList } from './step-card.js';
 
@@ -30,10 +30,12 @@ const describeSets = (session) => {
 
 /** The honest price of stopping for today. */
 function describeBreak() {
-  const streak = getCurrentStreak();
+  const { streak, saved } = getMyStreakState();
   if (!streak) return 'What you did is saved';
-  return getFinishedDays().has(addDays(today(), -1))
-    ? 'What you did is saved, and your streak survives one day off'
+  if (getFinishedDays().has(addDays(today(), -1)))
+    return 'What you did is saved, and your streak survives one day off';
+  return saved
+    ? 'What you did is saved, and a saved rest day keeps your streak'
     : `Yesterday was off too, so your ${pluralize(streak, 'day')} start again`;
 }
 

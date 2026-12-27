@@ -122,6 +122,7 @@ test('the workout, cardio and habits lead on to each other, and only all of them
   await expect(card(page)).toContainText('Day finished');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
   expect((await getToday(page)).full).toBe(true);
+  await page.locator('#dialog').getByText('Carry on').click();
   await page.locator('#toast button').click();
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');
 });

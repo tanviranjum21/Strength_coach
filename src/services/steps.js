@@ -17,7 +17,7 @@ import {
   isWholeDay,
   rankHabits,
 } from '../domain/steps.js';
-import { getActiveDays, getKeptDays, getStreak } from '../domain/streak.js';
+import { getActiveDays, getKeptDays, getStreakState } from '../domain/streak.js';
 import { countCardioMinutes, getCardioGoal, getCardioToday } from '../domain/targets.js';
 import { countSets, doesLift, getTrainedDays, getYogaDates, wantsKegels } from '../domain/training.js';
 import { getCheckIn, keepCheckIn } from './check-in.js';
@@ -135,7 +135,8 @@ export const getSteps = () =>
     today: today(),
   });
 
-export const getCurrentStreak = () => getStreak(state, getProfile().rem, today());
+export const getMyStreakState = () => getStreakState(state, getProfile().rem, today());
+export const getCurrentStreak = () => getMyStreakState().streak;
 export const getFinishedDays = () => getKeptDays(state);
 /** Days since anything was done before today, or null for somebody new. */
 export function getDaysAway() {

@@ -11,15 +11,19 @@ function createDialog() {
   element.id = 'dialog';
   element.addEventListener('click', (event) => event.target === element && element.close());
   // An empty dialog leaves nothing playing out of sight.
-  element.addEventListener('close', () => (element.innerHTML = ''));
+  element.addEventListener('close', () => element.open || (element.innerHTML = ''));
   document.body.append(element);
   return element;
 }
 
-/** @param {unknown} content Must hold an element with the id `dialog-title`. */
-export function openDialog(content, { isWide = false } = {}) {
+/**
+ * @param {unknown} content Must hold an element with the id `dialog-title`.
+ * @param {{ isWide?: boolean, kind?: 'full' }} [options]
+ */
+export function openDialog(content, { isWide = false, kind } = {}) {
   dialog ??= createDialog();
   dialog.classList.toggle('dialog--wide', isWide);
+  dialog.classList.toggle('dialog--full', kind === 'full');
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   dialog.innerHTML = html`<div class="dialog__body">${content}</div>`;
   if (!dialog.open) dialog.showModal();

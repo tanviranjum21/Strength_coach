@@ -117,7 +117,7 @@ const buildPattern = (state, lib) => {
 test('the pattern shows, sets a usual size, and can be erased', async ({ page }) => {
   await open(page, { reasonsAgreed: '2026-01-01' }, buildPattern);
   await openToday(page);
-  await page.click('.today__links a[href="#known"]');
+  await goTo(page, 'known');
   await page.click('#main a[href="#pattern"]');
   await expect(page.locator('.reason-bars li').first()).toContainText('No time');
   await expect(page.locator('.reason-bars li').first()).toContainText('2 times');

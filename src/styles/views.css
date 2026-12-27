@@ -337,14 +337,161 @@
 }
 
 .path__stop[data-state='reached'] .path__mark {
-  border-color: var(--color-success);
-  background: var(--color-success);
-  color: var(--color-on-success);
+  border: 0;
 }
 
 .path__stop[data-state='next'] .path__mark {
   border-color: var(--color-primary);
   color: var(--color-ink);
+}
+
+.path__mark .badge {
+  width: 3rem;
+}
+
+/* Badges are competition plates. */
+.badge__ring {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 2;
+}
+
+.badge--yellow .badge__ring {
+  stroke: rgb(0 0 0 / 0.3);
+}
+
+.badge__number {
+  fill: #fff;
+  font: 700 44px var(--font-display);
+  text-anchor: middle;
+}
+
+.badge--yellow .badge__number {
+  fill: var(--iron-900);
+}
+
+/* A milestone, once, on the whole screen. */
+.moment {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.moment > * {
+  position: relative;
+  max-width: 30ch;
+  margin: 0;
+}
+
+.moment h2 {
+  font-size: var(--text-page);
+}
+
+.moment .badge {
+  width: min(56vw, 34vh, 15rem);
+  animation: badge-land 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+.moment .badge > circle:first-child {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.moment__reward {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--iron-900);
+}
+
+.moment__more {
+  justify-content: center;
+}
+
+.moment .button--link {
+  color: #fff;
+}
+
+.moment > .moment__plates {
+  position: fixed;
+  overflow: hidden;
+  inset: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+.moment__plate {
+  position: absolute;
+  bottom: 100%;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border: calc(var(--size) / 3.2) solid var(--colour);
+  border-radius: 50%;
+  animation: plate-fall 1.9s var(--wait) ease-in both;
+}
+
+@keyframes badge-land {
+  from {
+    opacity: 0;
+    scale: 2.2;
+    rotate: -50deg;
+  }
+}
+
+@keyframes plate-fall {
+  to {
+    translate: 0 115vh;
+    rotate: 260deg;
+  }
+}
+
+.rest-days {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  margin-block: var(--space-4);
+}
+
+.rest-days p {
+  margin: 0;
+}
+
+.rest-days__marks {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.rest-days__marks i {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px dashed var(--color-line-strong);
+  border-radius: 50%;
+  color: var(--color-muted);
+}
+
+.rest-days__marks [data-state='saved'],
+.streak__day[data-status='saved'] {
+  border: 0;
+  background: var(--plate-blue);
+  color: #fff;
+}
+
+.idea {
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* Breathing: the circle takes as long as the breath does. */
