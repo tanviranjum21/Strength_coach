@@ -1,4 +1,5 @@
 import {
+  closeFinish,
   finishEarly,
   choose,
   completeSetup,
@@ -75,6 +76,7 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await finishEarly(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('done');
   await expect(page.locator('#rest')).toBeHidden();
+  await closeFinish(page);
   await page.click('[data-action="go:today"]');
   await openToday(page);
   await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'open');

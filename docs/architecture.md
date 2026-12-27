@@ -113,6 +113,8 @@ All of it lives on the Journey screen, behind the flame. Today only borrows its 
 - `profile.reward` is what somebody promised themselves, with the number of finished days it waits at. Ideas in
   `content/rewards.js` are never food. The name can appear in a notification.
 - `ui/components/moment.js` fills the screen at a milestone or an earned reward. `profile.celebrated` makes it once only.
+- `ui/components/finish.js` is the reward after a workout, cardio or a whole day. `domain/finish.js` works out the muscles, the
+  gains and the milestones. `services/finish.js` keeps what was not seen yet on the device, until the end of the day.
 - `ui/share-badge.js` draws a badge on the device and opens the phone's share sheet. It holds the number of days and the
   address of the app, and no name.
 

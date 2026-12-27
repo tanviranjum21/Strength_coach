@@ -130,3 +130,6 @@ export async function expectNoSidewaysScroll(page) {
 
 /** Ends a workout with most of its sets left. */
 export const finishEarly = (page) => page.click('[data-action="workout:finish-early"]');
+
+/** Leaves the celebration after a workout for the list of every set. */
+export const closeFinish = (page) => page.click('[data-action="finish:close"]');

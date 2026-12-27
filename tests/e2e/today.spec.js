@@ -1,4 +1,5 @@
 import {
+  closeFinish,
   choose,
   completeSetup,
   expect,
@@ -102,6 +103,8 @@ test('the workout, cardio and habits lead on to each other, and only all of them
   await page.click('[data-action="workout:finish"]');
   await expect(page.locator('#dialog')).toContainText('short');
   await page.click('[data-action="workout:finish-early"]');
+  await expect(page.locator('.finish h2')).toHaveText('You showed up!');
+  await closeFinish(page);
   await page.click('[data-action="go:today"]');
 
   await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'open');
@@ -112,17 +115,20 @@ test('the workout, cardio and habits lead on to each other, and only all of them
   await tickSets(page, total - 1);
   await expect(page.locator('#dialog')).toContainText('Now cardio');
   await page.click('#dialog [data-action="workout:finish"]');
+  await closeFinish(page);
   await expect(page.locator('[data-action="go:today"]')).toContainText('Next: Cardio, 10 min');
   await page.click('[data-action="go:today"]');
 
   await page.fill('#cardio-step-minutes', '4');
   await page.click('#cardio-done');
+  await page.click('#finish-next');
   await expect(card(page)).toContainText('6 minutes of cardio to go');
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');
   await page.click('#cardio-done');
   await expect(card(page)).toContainText('Day finished');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
   expect((await getToday(page)).full).toBe(true);
+  await page.click('#finish-next');
   await page.locator('#dialog').getByText('Carry on').click();
   await page.locator('#toast button').click();
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');

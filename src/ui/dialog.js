@@ -4,6 +4,8 @@ import { html } from './html.js';
 import { playDemos } from './components/demo.js';
 
 let dialog = null;
+/** The screen it is on. After navigate(), the address is already the new one. */
+let shownAt = '';
 
 function createDialog() {
   const element = document.createElement('dialog');
@@ -27,10 +29,11 @@ export function openDialog(content, { isWide = false, kind } = {}) {
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   dialog.innerHTML = html`<div class="dialog__body">${content}</div>`;
   if (!dialog.open) dialog.showModal();
+  shownAt = location.hash;
   playDemos();
 }
 
 export const closeDialog = () => dialog?.close();
 
 onActions({ 'dialog:close': closeDialog });
-addEventListener('hashchange', closeDialog);
+addEventListener('hashchange', () => location.hash !== shownAt && closeDialog());

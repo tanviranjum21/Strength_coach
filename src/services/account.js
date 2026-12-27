@@ -109,7 +109,7 @@ function createAccount(client, createRecoveryClient) {
   /** Starts afresh when this page no longer belongs to whoever is signed in. Unsent changes are kept. */
   function leaveIfChanged() {
     if (account.isBusy || isSamePerson()) return;
-    removeLocal(`data:${userAtStart}`, `drafts:${userAtStart}`, 'rest', 'cardio-run');
+    removeLocal(`data:${userAtStart}`, `drafts:${userAtStart}`, 'rest', 'cardio-run', 'finish');
     location.reload();
   }
 
@@ -134,7 +134,15 @@ function createAccount(client, createRecoveryClient) {
   /** Clears this person's copy, so the next person on a shared device does not see it. */
   async function endSession(userId) {
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
-    removeLocal(`data:${userId}`, `dirty:${userId}`, `drafts:${userId}`, 'last', 'rest', 'cardio-run');
+    removeLocal(
+      `data:${userId}`,
+      `dirty:${userId}`,
+      `drafts:${userId}`,
+      'last',
+      'rest',
+      'cardio-run',
+      'finish',
+    );
     // They had moved into this account, even if it was never reached to say so.
     if (readLocal('adopt') === userId) removeLocal('data:local', 'dirty:local', 'adopt');
     localStorage.removeItem(SESSION_KEY);

@@ -12,7 +12,7 @@ import {
   resumeCardioRun,
   startCardioRun,
 } from '../../services/cardio-run.js';
-import { getSteps, logCardio } from '../../services/steps.js';
+import { getSteps } from '../../services/steps.js';
 import { cardioCard, didTrain, getCardioEntry } from '../components/cardio-card.js';
 import { progressBar } from '../components/fields.js';
 import { button } from '../components/step-card.js';
@@ -21,8 +21,7 @@ import { $, html } from '../html.js';
 import { getCurrentView, navigate, render } from '../router.js';
 import { allowSound, chime } from '../sound.js';
 import { showToast } from '../toast.js';
-import { celebrate } from './today.js';
-import { hasFreshSummary } from './workout.js';
+import { finishCardio } from './today.js';
 
 const MORE_MINUTES = 5;
 const TICK_MS = 500;
@@ -163,9 +162,7 @@ onActions({
   'cardio:save'() {
     const entry = { ...getCardioRun().entry, min: countRunMinutes(getClock()) };
     dropCardioRun();
-    const undo = logCardio(entry);
-    navigate(hasFreshSummary() ? 'summary' : 'today');
-    celebrate(undo, getCardioCalories(entry));
+    finishCardio(entry);
   },
   'cardio:drop'() {
     pauseCardioRun();

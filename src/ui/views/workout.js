@@ -6,7 +6,7 @@ import { adaptExercise, getHoldReason, needsGentlePlan } from '../../domain/heal
 import { moveOnRack, platesPerSide, warmUpSets } from '../../domain/loads.js';
 import { getFewer, getLighter, moveToEnd, replaceEntry } from '../../domain/alternatives.js';
 import { getBestScore, getHistory, getNextTarget, getPersonalBests } from '../../domain/progression.js';
-import { buildWeek, getNextWorkoutIndex } from '../../domain/schedule.js';
+import { buildWeek, getFinishedSessions, getNextWorkoutIndex } from '../../domain/schedule.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
 import { getStyle } from '../../domain/splits.js';
 import { countSets } from '../../domain/training.js';
@@ -19,6 +19,7 @@ import {
   getWorkoutCalories,
 } from '../../services/body.js';
 import { clearCheckIn } from '../../services/check-in.js';
+import { queueFinish } from '../../services/finish.js';
 import { endPause, pickUp } from '../../services/pause.js';
 import { getWeekLog } from '../../services/training.js';
 import { isSugarStopping } from '../../services/readings.js';
@@ -28,6 +29,7 @@ import { weightPrompt } from '../components/calories-used.js';
 import { weekPicture } from '../components/week-picture.js';
 import { demoPlayer, playDemos } from '../components/demo.js';
 import { problemButtons, setUpChanges } from '../components/change-exercise.js';
+import { showFinish } from '../components/finish.js';
 import { avoidList } from '../components/guide.js';
 import { workoutSafety } from '../components/health.js';
 import { calories, stepper } from '../components/stepper.js';
@@ -50,7 +52,7 @@ import { canKeepScreenOn } from '../screen.js';
 import { allowSound } from '../sound.js';
 import { workoutClock } from '../workout-clock.js';
 import { clearChosenWorkout } from './log.js';
-import { getAfterWorkout, nextStepButton, todayView } from './today.js';
+import { getAfterWorkout, getNextLabel, nextStepButton, todayView } from './today.js';
 
 const END_LABEL = 'Finish today’s workout';
 const EFFORTS = { easy: 'Easy', right: 'Just right', hard: 'Very hard' };
@@ -62,8 +64,6 @@ const MAX_NOTE_LENGTH = 2000;
 let editingId = null;
 let summaryId = null;
 let isFreshSummary = false;
-/** Finished, and not looked at yet. */
-export const hasFreshSummary = () => isFreshSummary;
 
 export const isEditingWorkout = () => editingId !== null;
 /** The exercise on screen, and the workout it belongs to. */
@@ -594,8 +594,10 @@ function weekLine() {
 
 export const summaryView = {
   tab: 'today',
+  mount: () => showFinish(getNextLabel()),
   render() {
-    const session = state.sessions[summaryId];
+    // After a reload it is the last one that was finished.
+    const session = state.sessions[summaryId] ?? getFinishedSessions(state.sessions)[0];
     if (!session) return todayView.render();
     const profile = getProfile();
     const word = describeEffort(session);
@@ -730,6 +732,7 @@ function finishWorkout({ isSure = false } = {}) {
   }
   summaryId = session.id;
   isFreshSummary = true;
+  queueFinish({ kind: 'workout', id: session.id });
   navigate('summary');
   return true;
 }

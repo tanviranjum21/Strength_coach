@@ -187,6 +187,40 @@ get hurt, or they give up.
 - [x] The buttons are there before, during and between sets.
 - [x] "Too hard" never offers a harder exercise, and "It hurts" never one that loads the same joints.
 
+## Tester feedback, round 2 (December 2026)
+
+### 8. Nothing to enjoy at the end of a workout
+
+**What we heard.** There is no reward after a workout. The app does not say which muscles were worked, or how it is going. A
+language app that gives a sense of success after each lesson was named as the example.
+
+**Problem.** The end of a workout is when somebody decides whether it was worth it. They got a page of text there, so the effort
+felt unseen.
+
+**Cause.** The summary was a record, and the celebration only came at the end of a whole day that earned a badge.
+
+**What changed**
+
+- A finished workout fills the screen with three short pages, each with one button:
+  1. **Workout complete!** Sets done, weight lifted and calories, on competition plates.
+  2. **The muscles you worked.** They light up on a drawn body, front and back, with the sets of the last seven days.
+  3. **What went up.** Each exercise compared with the time before, new bests, milestones, this week's workouts, and the day's
+     steps.
+- The last button goes to the next step of the day. "See every set" opens the full list.
+- Cardio and the last habit of the day get one page each.
+- A workout that was ended early says "You showed up!".
+
+**Limits.** All figures come from what was ticked. "You got stronger" needs a new best. More repetitions without one says "More
+than last time", and a first workout says that it is the starting point. There are no points to collect and nothing to lose.
+Yoga and Kegels keep their own closing page.
+
+**Accepted when**
+
+- [x] The three pages show the figures of the workout, on a screen of 320 pixels too.
+- [x] The reward still comes the same day when the app was closed before it was seen, and it comes once.
+- [x] Nothing moves for people who turned animations off.
+- [ ] Both testers say that the end of a workout feels like success.
+
 ## How we will know it worked
 
 Ask both testers after their next two workouts, without helping them:

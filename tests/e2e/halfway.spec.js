@@ -76,6 +76,7 @@ test('a break saves the sets, leaves the day open and can be taken back', async 
     day: { pause: 'break', kept: { train: false } },
   });
   await page.click('#cardio-done');
+  await page.click('#finish-next');
   await expect(card(page)).toContainText('Enjoy your break');
   await expect(streak(page)).toHaveText('0');
   await page.click('#workout-reopen');

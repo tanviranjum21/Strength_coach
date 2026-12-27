@@ -1,4 +1,5 @@
 /** Today: one small step at a time, and nothing else to decide. Everything else is in log.js. */
+import { getFinish, queueFinish, takeFinish } from '../../services/finish.js';
 import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
 import { LIFE, TIME_NAMES, greet, replyToKept, replyToMood, replyToSkip } from '../../content/coach.js';
 import { OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
@@ -92,6 +93,7 @@ import { nameForm } from '../components/name-form.js';
 import { breakCard, movedAwayNote, movedCard, moveCard, pauseCard } from '../components/halfway.js';
 import { pushCard } from '../components/push-card.js';
 import { button, card, optionList } from '../components/step-card.js';
+import { showFinish } from '../components/finish.js';
 import { showMoment } from '../components/moment.js';
 import { describeStakes, flame, weekRow } from '../components/streak.js';
 import { todaysWeights } from '../components/todays-weights.js';
@@ -601,15 +603,16 @@ export const getAfterWorkout = () =>
     .map(({ key }) => [getStepName(key), getStepNote(key)]);
 
 /** What to do after a workout or yoga, for the screens that follow one. */
-export function nextStepButton() {
+export function getNextLabel() {
   const next = getSteps().find(({ status }) => status === 'open');
-  const isFinished = getFinishedDays().has(today());
-  return html`
-    <button type="button" class="button button--accent button--large" data-action="go:today">
-      ${next ? `Next: ${[getStepName(next.key), getStepNote(next.key)].filter(Boolean).join(', ')}` : isFinished ? 'Finish the day' : 'Back to today'}
-    </button>
-  `;
+  if (next) return `Next: ${[getStepName(next.key), getStepNote(next.key)].filter(Boolean).join(', ')}`;
+  return getFinishedDays().has(today()) ? 'Finish the day' : 'Back to today';
 }
+export const nextStepButton = () => html`
+  <button type="button" class="button button--accent button--large" data-action="go:today">
+    ${getNextLabel()}
+  </button>
+`;
 
 export function journeyLine() {
   const total = getFinishedDays().size;
@@ -772,7 +775,11 @@ const talkNotice = () =>
   `;
 
 export const todayView = {
-  mount: showMoment,
+  /** A badge says that the day is finished, so it goes before the page that only says that. */
+  mount() {
+    if (getFinish()?.kind === 'day' && showMoment()) return takeFinish();
+    return showFinish(getNextLabel()) || showMoment();
+  },
   render() {
     const profile = getProfile();
     const active = getActiveSession();
@@ -848,6 +855,7 @@ export function celebrate(undo, kcal = null) {
   isFreshPlate = true;
   const steps = getSteps();
   const left = steps.filter(isStepLeft).length;
+  if (!left) queueFinish({ kind: 'day' });
   const extra = kcal ? `About ${kcal} calories used. ` : '';
   moveOn(
     left
@@ -855,6 +863,16 @@ export function celebrate(undo, kcal = null) {
       : `Day finished. ${extra}${pluralize(getCurrentStreak(), 'day')} in a row.`,
     undo,
   );
+}
+
+/** After a workout its celebration comes next, with the cardio in it. */
+export function finishCardio(entry) {
+  const undo = logCardio(entry);
+  const isAfterWorkout = getFinish()?.kind === 'workout';
+  queueFinish({ kind: 'cardio', entry });
+  const view = isAfterWorkout ? 'summary' : 'today';
+  if (getCurrentView() !== view) navigate(view);
+  celebrate(undo, getCardioCalories(entry));
 }
 
 export const keep = (key) => celebrate(answerStep(key, true));
@@ -1011,7 +1029,6 @@ onForms({
     const min = Math.round(parseNumber(form.elements.minutes.value) ?? 0);
     if (min < 1 || min > 1000) return showToast('Enter the minutes, from 1 to 1000.');
     const entry = getCardioEntry();
-    if (getCurrentView() !== 'today') navigate('today');
-    celebrate(logCardio(entry), getCardioCalories(entry));
+    finishCardio(entry);
   },
 });

@@ -16,7 +16,7 @@ const FALLING_COUNT = 16;
 export const getBadgeName = (days) => JOURNEY_TEXT[days]?.[0] ?? `${days} days`;
 
 /** Plates fall once behind the words. Each has its own place, size and start. */
-const fallingPlates = () => html`
+export const fallingPlates = () => html`
   <div class="moment__plates" aria-hidden="true">
     ${Array.from(
       { length: FALLING_COUNT },
@@ -36,9 +36,10 @@ function rewardLine(reward) {
     : html`<p>${pluralize(reward.left, 'more day')} until your reward: <b>${reward.name}</b>.</p>`;
 }
 
+/** @returns {boolean} Whether there was one. */
 export function showMoment() {
   const days = takeMoment();
-  if (!days) return;
+  if (!days) return false;
   const reward = getMyReward();
   openDialog(
     html`
@@ -70,6 +71,7 @@ export function showMoment() {
     `,
     { kind: 'full' },
   );
+  return true;
 }
 
 onActions({
