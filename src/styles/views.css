@@ -1817,3 +1817,66 @@ body.is-practising {
 [data-change='known:voice'] + h3 {
   margin-top: var(--space-5);
 }
+
+/* Calories used in training */
+.calories-today {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-2) var(--space-4);
+}
+
+.calories-today a {
+  color: inherit;
+}
+
+.calories-today b {
+  font: 700 var(--text-title) / 1.2 var(--font-display);
+}
+
+.calorie-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 28rem;
+  margin-bottom: var(--space-3);
+}
+
+.calorie-bars li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.calorie-bars i {
+  border-radius: 4px 4px 0 0;
+  background: var(--color-primary);
+}
+
+.calorie-bars span {
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-line);
+}
+
+.todays-weights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+
+.todays-weights li {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+#fold-todays-weights .fold__note,
+.todays-weights b {
+  flex: none;
+  white-space: nowrap;
+  text-align: right;
+}

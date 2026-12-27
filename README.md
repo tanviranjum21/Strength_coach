@@ -48,7 +48,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Lets you shape the plan.** Choose how the week is split, how long a workout may take, how heavy you like to lift and
   which muscles come first. Swap, add or remove any exercise.
 - **Tells you what to do, even on day one.** Your size, age, sex and experience give a first weight for every exercise, and a
-  kind of cardio with its speed. Tap plus or minus to change it. It estimates the calories you use, unless you turn that off.
+  kind of cardio with its speed. Tap plus or minus to change it. It estimates the calories you use, set by set and day by day, unless you turn that off.
 - **Sets every target** for weight, reps, sets and rest, with warm-ups and the plates for each side of the bar.
 - **Adapts to your health.** Prediabetes, type 2 diabetes, high blood pressure, high cholesterol and heart disease
   each change the plan. If something needs a GP first, the workouts wait.

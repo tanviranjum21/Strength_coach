@@ -2,7 +2,7 @@
  * The first weight to try on an exercise somebody has never done. See docs/health-rules.md for where it comes from.
  * It is meant to be too light rather than too heavy: the first set and the effort answer correct it.
  */
-import { getAge, getSex, getStrengthWeight, isExpecting } from './body.js';
+import { TYPICAL_KILOS, getAge, getSex, getStrengthWeight, isExpecting } from './body.js';
 import { needsGentlePlan } from './health.js';
 import { convertWeight, roundToRack } from './loads.js';
 
@@ -66,8 +66,6 @@ const WOMEN = { lower: 0.8, upper: 0.65 };
 const LEVEL = { new: 1, some: 1.3, exp: 1.6 };
 const GENTLE = 0.9;
 const EXPECTING = 0.75;
-/** Without a body weight. On the light side for most adults. */
-const USUAL_KILOS = 65;
 const byAge = (age) => (age < 40 ? 1 : age < 50 ? 0.9 : age < 60 ? 0.8 : 0.7);
 /** How much lighter a set gets when it is longer, after the same estimate as the one-rep max. */
 const forReps = (reps) => 1 / (1 + reps / 30);
@@ -84,7 +82,7 @@ export function getStartingWeight(exercise, profile, usualReps) {
   const bySex = getSex(profile) === 'm' ? 1 : WOMEN[isLower ? 'lower' : 'upper'];
   const isGentle = needsGentlePlan(profile);
   const kilos =
-    getStrengthWeight({ ...profile, kilos: profile.kilos || USUAL_KILOS }) *
+    getStrengthWeight({ ...profile, kilos: profile.kilos || TYPICAL_KILOS }) *
     share *
     bySex *
     byAge(getAge(profile)) *

@@ -99,7 +99,7 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
   await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
   await goTo(page, 'progress');
   await page.click('#progress-tab-yoga');
-  await expect(page.locator('.figures')).toContainText('1 of 2');
+  await expect(page.locator('.figures', { hasText: 'days with yoga' })).toContainText('1 of 2');
   await expectNoSidewaysScroll(page);
 });
 

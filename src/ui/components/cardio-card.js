@@ -10,11 +10,12 @@ import {
 import { parseNumber, pluralize } from '../../content/format.js';
 import { CARDIO_TYPES } from '../../content/options.js';
 import { ACTIVITIES, clampSetting } from '../../domain/cardio.js';
-import { getCardioCalories, isMissingWeight, suggestActivity, suggestSettings } from '../../services/body.js';
+import { getCardioCalories, suggestActivity, suggestSettings } from '../../services/body.js';
 import { getCardio, getMood, getSteps } from '../../services/steps.js';
 import { onActions, onChanges, onInputs } from '../events.js';
 import { $, html } from '../html.js';
 import { renderInPlace } from '../router.js';
+import { weightPrompt } from './calories-used.js';
 import { selectOptions } from './fields.js';
 import { button, card } from './step-card.js';
 import { calories, stepper } from './stepper.js';
@@ -48,10 +49,7 @@ export const getCardioEntry = () => {
 
 const summary = ({ type, set, min, why }) => html`
   <p>${describeHow(type, set)} ${describePace(type, set, min, didTrain())}</p>
-  <p class="small">
-    ${why} ${calories(getCardioCalories({ type, set, min }))}
-    ${isMissingWeight() && html`<a href="#body">Add your weight</a> to see the calories.`}
-  </p>
+  <p class="small">${why} ${calories(getCardioCalories({ type, set, min }))} ${weightPrompt()}</p>
 `;
 
 const getTitle = ({ type, min }) =>

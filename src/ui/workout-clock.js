@@ -1,6 +1,7 @@
 /** How long the workout has been going, or how much of the chosen time is left. */
 import { formatClock } from '../content/format.js';
 import { getWorkoutClock } from '../domain/duration.js';
+import { getWorkoutCalories } from '../services/body.js';
 import { $, html } from './html.js';
 import { keepScreenOn } from './screen.js';
 import { chime } from './sound.js';
@@ -15,7 +16,8 @@ function describe({ limit, left, elapsed }) {
 
 function getText(session) {
   const clock = getWorkoutClock(session, Date.now());
-  return clock && describe(clock);
+  const kcal = getWorkoutCalories(session);
+  return clock && html`${describe(clock)}${kcal && html`<span>, about ${kcal} calories</span>`}`;
 }
 
 /** Redrawn by the tick below, so it never moves the page or the keyboard. */

@@ -11,12 +11,18 @@ import { getStyle } from '../../domain/splits.js';
 import { countSets } from '../../domain/training.js';
 import { compareWeight } from '../../content/milestones.js';
 import { createId, getActiveSession, getProfile, getTrainee, today } from '../../services/selectors.js';
-import { getPlannedCalories, getWorkoutCalories, isMissingWeight } from '../../services/body.js';
+import {
+  fillMissingWeights,
+  getExerciseCalories,
+  getPlannedCalories,
+  getWorkoutCalories,
+} from '../../services/body.js';
 import { clearCheckIn } from '../../services/check-in.js';
 import { endPause, pickUp } from '../../services/pause.js';
 import { isSugarStopping } from '../../services/readings.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
+import { weightPrompt } from '../components/calories-used.js';
 import { weekPicture } from '../components/week-picture.js';
 import { demoPlayer, playDemos } from '../components/demo.js';
 import { selectOptions } from '../components/fields.js';
@@ -135,7 +141,11 @@ function formatRest(seconds) {
 /** What to do, in one sentence that needs no gym words, and the buttons to change it. */
 function instructions(entry, exercise, session, index) {
   const open = entry.sets.filter((set) => !set.done);
-  if (!open.length || editingId) return null;
+  if (editingId) return null;
+  if (!open.length) {
+    const kcal = getExerciseCalories(entry);
+    return kcal && html`<p class="do-this"><b>Done.</b> ${calories(kcal)} used here.</p>`;
+  }
   const { w, r } = open[0];
   const { unit } = session;
   const isStarted = open.length < entry.sets.length;
@@ -537,13 +547,13 @@ function personalBestText(best, exercise, unit) {
 
 function workoutCalories(session) {
   const kcal = getWorkoutCalories(session);
-  if (kcal) {
-    return html`<p>
+  return (
+    kcal &&
+    html`<p>
       ${calories(kcal)} used, on top of what your body burns at rest. It is an estimate from your weight and
-      your sets.
-    </p>`;
-  }
-  return isMissingWeight() && html`<p><a href="#body">Add your weight</a> to see the calories you use.</p>`;
+      your sets. ${weightPrompt()}
+    </p>`
+  );
 }
 
 export const summaryView = {
@@ -773,10 +783,12 @@ onActions({
     const session = state.sessions[dataset.value];
     if (!session || getActiveSession()) return navigate('today');
     pickUp(session);
+    fillMissingWeights();
     editingId = null;
     navigate('workout');
   },
   'workout:resume'() {
+    fillMissingWeights();
     editingId = null;
     navigate('workout');
   },

@@ -81,6 +81,7 @@ import { getMyReward } from '../../services/rewards.js';
 import { state } from '../../services/store.js';
 import { getTodays, getWeekLog } from '../../services/training.js';
 import { barbell } from '../components/barbell.js';
+import { caloriesToday } from '../components/calories-used.js';
 import { cardioCard, getCardioEntry, resetCardio } from '../components/cardio-card.js';
 import { stageNotice } from '../components/care.js';
 import { progressBar } from '../components/fields.js';
@@ -93,6 +94,7 @@ import { pushCard } from '../components/push-card.js';
 import { button, card, optionList } from '../components/step-card.js';
 import { showMoment } from '../components/moment.js';
 import { describeStakes, flame, weekRow } from '../components/streak.js';
+import { todaysWeights } from '../components/todays-weights.js';
 import { trainingOffer } from '../components/training-choice.js';
 import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
@@ -209,7 +211,10 @@ function liftCard(profile, isMix) {
   return card(
     `Today is ${workout.name}`,
     detail,
-    html` ${sizeList(week.indexOf(workout), workout)} ${otherWays(isMix && ['Yoga instead', 'go:yoga'])} `,
+    html`
+      ${sizeList(week.indexOf(workout), workout)} ${todaysWeights()}
+      ${otherWays(isMix && ['Yoga instead', 'go:yoga'])}
+    `,
   );
 }
 
@@ -796,7 +801,7 @@ export const todayView = {
               ${flame(streak > 0)}<span class="figure">${streak}</span>
             </a>
           </div>
-          ${line && html`<p class="lead">${line}</p>`} ${plates} ${main}
+          ${line && html`<p class="lead">${line}</p>`} ${!isAskingMood && caloriesToday()} ${plates} ${main}
         </div>
       </section>
       <div class="container--narrow today__rest">

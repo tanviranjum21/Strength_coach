@@ -4,6 +4,8 @@
 const AGE_IN_BAND = { a18: 25, a30: 35, a40: 45, a50: 55, a60: 65 };
 /** Between somebody's build and the average, where nothing is known. */
 const DEFAULT_AGE = 45;
+/** Stands in for a body weight that was not given. On the light side, so weights and calories are too. */
+export const TYPICAL_KILOS = 65;
 export const HEIGHT_LIMITS = [120, 230];
 const CM_PER_INCH = 2.54;
 const HEALTHY_BMI_TOP = 25;

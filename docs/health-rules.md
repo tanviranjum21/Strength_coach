@@ -83,7 +83,8 @@ The code is in [`starting-weight.js`](../src/domain/starting-weight.js), [`cardi
   turns a walk into a run, and a gentle plan stops at 5 km/h. The
   [UK guidelines](https://www.gov.uk/government/publications/physical-activity-guidelines-uk-chief-medical-officers-report/uk-chief-medical-officers-physical-activity-guidelines)
   set the weekly minutes. Effort is judged by talking, not by heart rate, because beta blockers slow the heart.
-- **Calories:** MET × weight × time, minus resting energy ([Mifflin-St Jeor](https://agris.fao.org/search/ar/records/65de26fe7c7033e84be9ee76)).
+- **Calories:** every ticked set, cardio and yoga count, and Today and Progress show the total. Without a weight the figure
+  is for 65 kg and says so. MET × weight × time, minus resting energy ([Mifflin-St Jeor](https://agris.fao.org/search/ar/records/65de26fe7c7033e84be9ee76)).
   MET values come from the [2024 Adult Compendium](https://pacompendium.com/), and running and slopes from the ACSM
   equations. The Compendium is for ages 19 to 59, so past 60 the figure is rougher. "Sport" and "Other" have none.
 - **Calories are hidden** in pregnancy and the months after a birth, below a BMI of 18.5, for anybody who turns them off, and

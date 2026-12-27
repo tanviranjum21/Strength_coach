@@ -46,7 +46,7 @@ test('a day is one small step after another, and ends', async ({ page }) => {
   await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'done');
   // One tap is a start, not a day.
   await expect(page.locator('.streak-chip .figure')).toHaveText('0');
-  await expect(card(page).locator('h2')).toBeFocused();
+  await expect(card(page).locator('h2').first()).toBeFocused();
   await page.locator('#toast button').click();
   await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'open');
   await page.click('[data-action="step:keep"]');

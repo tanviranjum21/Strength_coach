@@ -83,7 +83,7 @@ test('without a body weight there is still a number, and a way to make it fit', 
   const weight = page.locator('#w-0-0');
   const guess = Number(await weight.inputValue());
   expect(guess).toBeGreaterThan(0);
-  await expect(page.locator('.do-this')).not.toContainText('calories');
+  await expect(page.locator('.do-this')).toContainText(/About \d+ calories/);
   await page.click('text=Make it fit me');
   await page.fill('#body-now', '95');
   await page.fill('#body-cm', '190');
@@ -121,9 +121,103 @@ test('calories can be turned off everywhere', async ({ page }) => {
   await page.locator('#show-calories').uncheck();
   await page.click('[data-form=body] .button--primary');
   await openToday(page);
+  await expect(page.locator('#calories-today')).toHaveCount(0);
   await page.click('#step-cardio');
   await expect(page.locator('#next-step')).toContainText('talk, but not sing');
   await expect(page.locator('#next-step')).not.toContainText('alories');
   await startWorkout(page);
   await expect(page.locator('.do-this')).not.toContainText('alories');
+});
+
+const getUsed = async (page) => Number(await page.locator('#calories-today b').textContent());
+
+test('Today says what to lift, and adds up the calories of the day', async ({ page }) => {
+  // No body weight, as for people from before it was asked.
+  await openWithLog(page, { profile: PROFILE, build: () => {} });
+  await openToday(page);
+  await expect(page.locator('#calories-today')).toContainText('0 calories used today');
+  await expect(page.locator('#calories-today')).toContainText('Add your weight');
+  await page.click('#step-train');
+  await expect(page.locator('#fold-todays-weights summary')).toContainText(/\d+ kg/);
+  await page.click('#fold-todays-weights summary');
+  await expect(page.locator('.todays-weights li').first()).toContainText(/\d sets of \d+, [\d.]+ kg/);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  const spills = await page.$$eval('.todays-weights b', (all) =>
+    all.some((b) => b.scrollWidth > b.clientWidth + 1 && getComputedStyle(b).display !== 'inline'),
+  );
+  expect(spills).toBe(false);
+
+  await startWorkout(page);
+  const ticks = page.locator('.set-row__tick');
+  await expect(ticks.first()).toBeVisible();
+  for (let i = 0; i < (await ticks.count()); i++) await ticks.nth(i).click();
+  await expect(page.locator('.do-this')).toContainText(/Done\. About \d+ calories used here/);
+  await expect(page.locator('#workout-clock')).toContainText(/about \d+ calories/);
+  await goTo(page, 'today');
+  const lifted = await getUsed(page);
+  expect(lifted).toBeGreaterThan(0);
+
+  await page.click('[data-action="workout:resume"]');
+  await page.click('[data-action="workout:finish"]');
+  await page.click('[data-action="workout:finish-early"]');
+  await goTo(page, 'today');
+  await page.click('#step-cardio');
+  await page.click('[data-form="cardio-step"] .button--primary');
+  await expect.poll(() => getUsed(page)).toBeGreaterThan(lifted);
+
+  const total = await getUsed(page);
+  await goTo(page, 'progress');
+  const progress = page.locator('#calories-progress');
+  await expect(progress.locator('dd').first()).toHaveText(String(total));
+  await expect(progress.locator('.calorie-bars li').last()).toContainText(`${total}`);
+  await expect(progress.locator('.calorie-bars li').last()).toContainText('Today');
+});
+
+test('a workout left open in an older version gets its weights', async ({ page }) => {
+  await openWithLog(page, {
+    profile: PROFILE,
+    build: (data, { toDateKey }) => {
+      const sets = () => [1, 2].map(() => ({ w: null, r: 8, done: false }));
+      const typed = [{ w: 12, r: 8, done: false }];
+      data.weights['2026-01-01'] = { date: '2026-01-01', w: 80, unit: 'kg' };
+      data.sessions.old = {
+        id: 'old',
+        date: toDateKey(),
+        start: Date.now(),
+        last: Date.now(),
+        day: 0,
+        days: 3,
+        name: 'Full body A',
+        unit: 'kg',
+        status: 'active',
+        note: '',
+        ex: [
+          { id: 'legp', effort: null, why: '', rest: 120, sets: sets() },
+          { id: 'cpress', effort: null, why: '', rest: 120, sets: typed },
+        ],
+      };
+    },
+  });
+  await goTo(page, 'today');
+  await page.click('[data-action="workout:resume"]');
+  await expect(page.locator('.do-this__title')).toContainText(/with \d+ kg/);
+  const { sessions } = await getSaved(page);
+  expect(sessions.old.ex[0].sets.every(({ w }) => w > 0)).toBe(true);
+  expect(sessions.old.ex[1].sets[0].w).toBe(12);
+});
+
+test('yoga counts towards the calories, and Kegels do not', async ({ page }) => {
+  const openWith = async (build) => {
+    await openWithLog(page, { profile: { ...PROFILE, train: 'yoga' }, build });
+    await openToday(page);
+  };
+  await openWith((data, { toDateKey }) => {
+    data.practice = { a: { date: toDateKey(), at: 1, kind: 'pelvic', program: 'pelvic', min: 60 } };
+  });
+  expect(await getUsed(page)).toBe(0);
+  await openWith((data, { toDateKey }) => {
+    data.practice = { a: { date: toDateKey(), at: 1, kind: 'yoga', program: 'm-strong', min: 60 } };
+  });
+  expect(await getUsed(page)).toBeGreaterThan(50);
 });

@@ -8,6 +8,8 @@ import { SECONDS_PER_SET } from './duration.js';
 
 /** Multiples of resting energy, from the 2024 Adult Compendium of Physical Activities. */
 const LIFTING = { loaded: 3.5, unloaded: 3 };
+/** Hatha and general yoga, from the same tables. */
+const YOGA = 2.3;
 const HOURS_A_DAY = 24;
 const USUAL_REST = 90;
 
@@ -34,6 +36,8 @@ export function getExerciseEnergy(profile, entry, { isPlanned = false } = {}) {
 
 export const getWorkoutEnergy = (profile, session) =>
   session.ex.reduce((total, entry) => total + (getExerciseEnergy(profile, entry) ?? 0), 0);
+
+export const getYogaEnergy = (profile, minutes) => getEnergy(profile, YOGA, minutes);
 
 /** Rounded, because it is not more exact than that. */
 export const roundEnergy = (kcal) => (kcal < 50 ? Math.round(kcal / 5) * 5 : Math.round(kcal / 10) * 10);

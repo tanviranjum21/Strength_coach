@@ -7,6 +7,7 @@ import { getSetGoal } from '../../domain/targets.js';
 import { getBodyUnit, getProfile, getWeightsOldestFirst, today } from '../../services/selectors.js';
 import { remove, restore, state } from '../../services/store.js';
 import { toCsv } from '../../services/csv.js';
+import { caloriesProgress } from '../components/calories-used.js';
 import { weekPicture } from '../components/week-picture.js';
 import { segmented, selectOptions } from '../components/fields.js';
 import { fold, foldLink } from '../components/fold.js';
@@ -396,6 +397,7 @@ export const progressView = {
     selectedLift = chooseLift(ids, profile.unit);
     return html`
       ${doesLift(profile) ? progressHero(sessions) : doesYoga(profile) ? yogaProgressHero() : daysHero()}
+      ${caloriesProgress()}
       <div class="container tabs-row">
         ${segmented({
           id: 'progress-tab',
