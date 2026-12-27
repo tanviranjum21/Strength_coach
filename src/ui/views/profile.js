@@ -195,8 +195,8 @@ export const profileView = {
       </section>
       ${nextSteps()} ${totals(sessions, profile)}
       <div class="container folds">
-        ${trainingFold(profile)} ${doesLift(profile) && gainsList(sessions, profile)} ${weightSummary()}
-        ${details(profile)}
+        ${trainingFold(profile)} ${doesLift(profile) && gainsList(sessions, profile)}
+        ${!profile.hideScales && weightSummary()} ${details(profile)}
       </div>
     `;
   },

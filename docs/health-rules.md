@@ -45,6 +45,20 @@ missing one day made little difference.
   Samaritans on 116 123 and SHOUT on 85258. The app does not diagnose and alerts nobody.
 - A low mood in setup shows the same help at once.
 
+## Lose fat, keep strength
+
+No clinician has reviewed this programme.
+
+- **Pace:** 0.5 to 1 kg a week, as the [NHS](https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/keep-weight-off/)
+  advises. After three weeks, an average loss above 1 kg a week over two weeks brings advice to eat more and ease off.
+- **Not offered** in pregnancy, in the six months after a birth, under 18, when underweight, or to anybody with an eating
+  disorder now or before, or with food and weight on their mind a lot. They are pointed to their GP and to Beat.
+- **Insulin, tablets that can cause low blood sugar, or weight-loss injections:** it waits until their care team knows.
+- **No calories,** no target date, and food is never something to work off. The scales can be hidden everywhere but the
+  GP report and the log.
+- **Fasting:** with type 2 diabetes training is off on those days, and people are told to ask their care team first. For
+  everybody else the smallest size is suggested. This is caution, not a published rule.
+
 ## The daily check-in
 
 Before each workout people say how today is. These are common coaching practice, not medical limits.

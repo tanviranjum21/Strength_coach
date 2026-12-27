@@ -19,6 +19,9 @@ import { healthView } from './ui/views/health.js';
 import { installView } from './ui/views/install.js';
 import { journeyView } from './ui/views/journey.js';
 import { kegelsView } from './ui/views/kegels.js';
+import { knownView } from './ui/views/known.js';
+import { leanView } from './ui/views/lean.js';
+import { letterView } from './ui/views/letter.js';
 import { logView } from './ui/views/log.js';
 import { patternView } from './ui/views/pattern.js';
 import { planView } from './ui/views/plan.js';
@@ -31,6 +34,7 @@ import { reportView } from './ui/views/report.js';
 import { setupView, startView } from './ui/views/setup.js';
 import { supportView } from './ui/views/support.js';
 import { todayView } from './ui/views/today.js';
+import { weekView } from './ui/views/week.js';
 import { welcomeView } from './ui/views/welcome.js';
 import { yogaView } from './ui/views/yoga.js';
 import { startWorkoutClock } from './ui/workout-clock.js';
@@ -46,6 +50,10 @@ registerViews(
     log: logView,
     habits: habitsView,
     pattern: patternView,
+    known: knownView,
+    week: weekView,
+    letter: letterView,
+    lean: leanView,
     journey: journeyView,
     breathe: breatheView,
     support: supportView,

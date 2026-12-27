@@ -49,12 +49,18 @@ function learnFromWorkouts(sessions) {
 }
 
 /**
- * @param {{ profile: object, sessions: object, days: object, mood?: string, daysAway: number|null, today: string }} options
+ * @param {{ profile: object, sessions: object, days: object, mood?: string, daysAway: number|null, today: string,
+ *   prefer?: { size: string, reason: string }|null, comeback?: string|null }} options
+ *   `prefer` is what the day or the week asks for, and `comeback` what brought them back before.
  * @returns {{ size: string, reason: string } | null} Null while there is nothing to go on.
  */
-export function suggestSize({ profile, sessions, days, mood, daysAway, today }) {
+export function suggestSize({ profile, sessions, days, mood, daysAway, today, prefer, comeback }) {
   if (['tired', 'rough'].includes(mood)) return { size: 'small', reason: 'tired' };
-  if (daysAway !== null && daysAway >= DAYS_AWAY) return { size: 'small', reason: 'back' };
+  if (daysAway !== null && daysAway >= DAYS_AWAY)
+    return SIZE_KEYS.includes(comeback)
+      ? { size: comeback, reason: 'comeback' }
+      : { size: 'small', reason: 'back' };
+  if (prefer) return prefer;
   if (profile.size) return { size: profile.size, reason: 'chosen' };
   const skips = Object.values(days).filter(
     ({ date, kept }) => kept?.train === false && date < today && date >= addDays(today, -7),

@@ -1,39 +1,39 @@
 /** Today: one small step at a time, and nothing else to decide. Everything else is in log.js. */
 import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
+import { LIFE, TIME_NAMES, greet, replyToKept, replyToMood, replyToSkip } from '../../content/coach.js';
+import { LEAN_NAME, LEAN_OVER, LEAN_TEXT } from '../../content/lean.js';
 import { formatClockTime, pluralize } from '../../content/format.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
 import {
   GENTLE,
   JOURNEY_TEXT,
-  KEPT_REPLIES,
   MOODS,
-  MOOD_REPLIES,
   SKIPPED_REPLIES,
-  SKIPPED_REPLY,
   getHabitName,
   getShortName,
   getStepText,
 } from '../../content/steps.js';
-import { FEWEST_REASONS } from '../../domain/barriers.js';
 import { estimateMinutes, getPace } from '../../domain/check-in.js';
 import { DAY_MS, parseDateKey } from '../../domain/dates.js';
 import { getHoldReason } from '../../domain/health.js';
+import { LEAN_WEEKS, canStartLean } from '../../domain/lean.js';
+import { isDayOff } from '../../domain/life.js';
 import { getFlowSeconds } from '../../domain/practice.js';
 import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
 import { getSizes } from '../../domain/sizes.js';
 import { getHabitKeys, getWhys, isAboutLastNight } from '../../domain/steps.js';
 import { doesLift, doesYoga } from '../../domain/training.js';
-import {
-  getMyPattern,
-  getSuggestedSize,
-  giveReason,
-  isKeepingReasons,
-  noteAsked,
-  setAskWhy,
-  shouldAskWhy,
-} from '../../services/barriers.js';
+import { giveReason, isKeepingReasons, noteAsked, setAskWhy, shouldAskWhy } from '../../services/barriers.js';
 import { getCheckIn, planToday } from '../../services/check-in.js';
+import {
+  declineLean,
+  getMyFacts,
+  getMyLeanWeek,
+  getMyTrial,
+  getSuggestedSize,
+  isLetterNew,
+} from '../../services/coach.js';
 import { setDraft } from '../../services/drafts.js';
 import { getSuggestion } from '../../services/practice.js';
 import { getActiveSession, getName, getProfile, today } from '../../services/selectors.js';
@@ -131,18 +131,35 @@ const optionList = (action, options) => html`
 function getGreeting() {
   const away = getDaysAway();
   const streak = getCurrentStreak();
-  if (away === null) return 'This is day one. We keep it small.';
-  if (away >= 3) return 'It is good to see you. Nothing to catch up on. We start with today.';
-  if (away === 2 && streak)
-    return `Yesterday got away, and that is fine. Today keeps your ${pluralize(streak, 'day')}.`;
-  return streak ? `${pluralize(streak, 'day')} so far. Here is today.` : 'A new start, one small step.';
+  const kind =
+    away === null
+      ? 'first'
+      : away >= 3
+        ? 'back'
+        : away === 2 && streak
+          ? 'missed'
+          : streak
+            ? 'streak'
+            : 'fresh';
+  return greet(getProfile(), kind, streak);
 }
 
 function getCoachLine(steps, mood) {
+  const profile = getProfile();
   const done = steps.filter(({ status }) => status === 'done').length;
   if (!steps.some(({ status }) => status === 'open')) return null;
+  // Somebody who wants quiet still gets an answer on a rough day, and a welcome after a while away.
+  if (profile.chat === 'quiet' && mood !== 'rough' && !(getDaysAway() >= 3 && !mood)) return null;
   if (!mood) return getGreeting();
-  return done ? KEPT_REPLIES[(done - 1) % KEPT_REPLIES.length] : MOOD_REPLIES[mood];
+  return done ? replyToKept(profile, done) : replyToMood(profile, mood);
+}
+
+/** What was learned about the time of day, for those who like to hear it. */
+function getTimeLine() {
+  const { chat, trial } = getProfile();
+  if (['morning', 'evening'].includes(trial?.id)) return `You are trying ${trial.id}s for two weeks.`;
+  const { value } = getMyFacts().time;
+  return value && chat !== 'quiet' ? `${TIME_NAMES[value]} usually work for you.` : '';
 }
 
 /* The card for each kind of step */
@@ -185,7 +202,7 @@ function liftCard(profile, isMix) {
   const detail =
     getMood() === 'tired'
       ? 'We make it lighter and shorter. Turning up is the part that counts.'
-      : `How much do you want to do? Every size counts.${isLighter ? ' It is a lighter week.' : ''}`;
+      : `How much do you want to do? Every size counts.${isLighter ? ' It is a lighter week.' : ''} ${getTimeLine()}`;
   return card(
     `Today is ${workout.name}`,
     detail,
@@ -559,13 +576,75 @@ const personalOffer = () =>
 const getOffer = () =>
   personalOffer() ||
   trainingOffer() ||
+  leanOffer() ||
   pushCard() ||
   habitOffer() ||
   installCard() ||
   (!getName() && html`<section class="container section">${nameForm('What should we call you?')}</section>`);
 
-const patternLink = () =>
-  getMyPattern().total >= FEWEST_REASONS && html`<a href="#pattern">What gets in my way</a>`;
+/** A new letter waits from Sunday to Tuesday. Somebody who wants quiet finds it in the menu. */
+const letterCard = () =>
+  getProfile().chat !== 'quiet' &&
+  isLetterNew() &&
+  html`
+    <section class="container section">
+      <a class="panel note-card" id="letter-card" href="#letter">
+        <b>Your Sunday letter is here</b><span>What went well, and one change to say yes or no to</span>
+      </a>
+    </section>
+  `;
+
+const trialCard = () =>
+  getMyTrial()?.isOver &&
+  html`
+    <section class="container section">
+      <a class="panel note-card" id="trial-card" href="#known">
+        <b>Your two-week trial is over</b><span>See how it went, and decide</span>
+      </a>
+    </section>
+  `;
+
+/** Why training is not on the list today. */
+function dayOffNote() {
+  const life = state.days[today()]?.life;
+  if (!life || !isDayOff(getProfile(), state.days, today())) return null;
+  return html`<p>${LIFE[life].name} today, so training waits. <a href="#week">My week</a></p>`;
+}
+
+function leanLine() {
+  const lean = getMyLeanWeek();
+  if (!lean) return null;
+  const { week, part, isOver } = lean;
+  return html`
+    <a class="journey-line" id="lean-line" href="#lean">
+      <span class="cluster cluster--apart">
+        <b>${LEAN_NAME}</b>
+        <span>${isOver ? LEAN_OVER.name : `Week ${week}: ${LEAN_TEXT[part.key].name}`}</span>
+      </span>
+      ${progressBar(isOver ? 1 : week / LEAN_WEEKS)}
+    </a>
+  `;
+}
+
+/** Asked once, of people who came to lose weight. */
+function leanOffer() {
+  const profile = getProfile();
+  if (!getWhys(profile).includes('weight') || profile.prog || profile.leanAsked || !canStartLean(profile))
+    return null;
+  return html`
+    <section class="container section" id="lean-offer">
+      <h2>${LEAN_NAME}</h2>
+      <p>
+        A twelve-week programme that builds up slowly and bends when life gets in the way. No calorie
+        counting.
+      </p>
+      <div class="cluster">
+        <a class="button button--primary" href="#lean">Have a look</a>
+        ${button('lean:decline', 'No thanks', { kind: 'link' })}
+      </div>
+    </section>
+  `;
+}
 
 function getMainCard({ active, isAskingMood, steps, current }) {
   if (active) return activeCard(active);
@@ -621,12 +700,14 @@ export const todayView = {
       </section>
       <div class="container--narrow today__rest">
         ${holdNotice(profile)} ${talkNotice()} ${!isAskingMood && !active && stepList(steps, current)}
+        ${!active && !isAskingMood && [letterCard(), trialCard()]}
         ${!active && !isAskingMood && done > 0 && getOffer()}
         <section class="container section today__links">
-          ${!isAskingMood && !active && weekRow()} ${journeyLine()}
+          ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${leanLine()} ${journeyLine()}
           <div class="cluster cluster--apart">
             <a href="#habits">My habits</a>
-            ${patternLink()}
+            <a href="#week">My week</a>
+            <a href="#known">What I know about you</a>
             <a href="#log">Log and extras</a>
             ${mood && !active && open.length > 0 && button('mood:change', 'I feel different now', { kind: 'link' })}
           </div>
@@ -697,7 +778,7 @@ onActions({
       skipped = { key: dataset.value, undo };
       return showCard();
     }
-    moveOn(SKIPPED_REPLIES[dataset.value] ?? SKIPPED_REPLY, undo);
+    moveOn(SKIPPED_REPLIES[dataset.value] ?? replyToSkip(getProfile()), undo);
   },
   'step:open'({ dataset }) {
     resetCard();
@@ -771,6 +852,11 @@ onActions({
       undo();
       renderInPlace();
     });
+  },
+  'lean:decline'() {
+    declineLean();
+    renderInPlace(null);
+    showToast('Fine. It stays in the menu if you change your mind.');
   },
   'habit-offer:later'() {
     postponeHabit();

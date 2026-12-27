@@ -17,6 +17,8 @@ export const HABIT_KEYS = [
   'outside',
   'protein',
   'veg',
+  'plate',
+  'drink',
 ];
 export const MOST_AT_START = 3;
 export const MOST_HABITS = 5;

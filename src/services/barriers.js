@@ -1,9 +1,7 @@
 /** Why something did not happen today. Kept with the log only for people who agreed to that. */
 import { REASONS, getPattern } from '../domain/barriers.js';
-import { suggestSize } from '../domain/sizes.js';
 import { getDraft, setDraft } from './drafts.js';
 import { getProfile, today } from './selectors.js';
-import { getDaysAway, getMood } from './steps.js';
 import { restore, save, state } from './store.js';
 
 const DRAFT = 'reasons';
@@ -45,16 +43,6 @@ export function forgetReasons() {
 }
 
 export const getMyPattern = () => getPattern(state, today());
-
-export const getSuggestedSize = () =>
-  suggestSize({
-    profile: getProfile(),
-    sessions: state.sessions,
-    days: state.days,
-    mood: getMood(),
-    daysAway: getDaysAway(),
-    today: today(),
-  });
 
 /** @param {string|undefined} size Undefined lets the app suggest one again. */
 export const setUsualSize = (size) => save('profile', { ...getProfile(), size });

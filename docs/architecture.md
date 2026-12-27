@@ -104,6 +104,20 @@ Kegels for those who do them. `ui/views/today.js` shows one step at a time. Ever
 - `profile.own` holds habits somebody wrote, `profile.cues` what each habit is tied to, and `days/<date>.extra` and
   `dropped` what was added or swapped out for one day.
 
+### Learning, and closing the loop
+
+- `domain/learned.js` reads four facts from the log: time of day, workout size, hardest weekday and comeback. A correction in
+  `profile.known` (or `profile.size`) always wins, and `none` means "do not use this".
+- `services/coach.js` ties it together. `getSuggestedSize()` goes from the most specific reason to the least: a tired day,
+  days away, how today is marked, what was agreed for the week, a trial, the hardest day, then the person.
+- `days/<date>.life` marks a different day, also ahead of time. `domain/life.js` moves training off nights and days off,
+  and off fasting days for people with type 2 diabetes.
+- `domain/letter.js` writes the Sunday letter and picks one change. A yes saves `profile.weekly`, which counts for that one
+  week. Nothing changes without a yes, and a hard week never leads to more training.
+- `domain/trials.js` compares two weeks with the two before. The words never say that the change was the cause.
+- `domain/lean.js` is the weight programme. `profile.prog` holds only the start. The safety answers are never saved.
+- `profile.voice` and `profile.chat` set how the screens talk. Phone notifications do not use them yet.
+
 ## During a workout
 
 `ui/rest-timer.js` counts down rests and held sets, and `ui/workout-clock.js` shows the time left or spent. Both work

@@ -51,6 +51,7 @@ function describeMilestone(profile, cardioGoal, fatLoss) {
     case 'fit':
       return `Reach ${cardioGoal} minutes of cardio four weeks in a row.`;
     case 'fat':
+      if (profile.hideScales) return 'Hit your workouts four weeks in a row, and get stronger at one lift.';
       return fatLoss
         ? `Reach ${formatBodyWeight({ w: fatLoss.goal, unit: profile.unit }, getBodyUnit())}, which is 5% less than your first weigh-in. Half a kilo a week is a good pace. Skip this if you are not overweight.`
         : 'Log your weight to set a first milestone of 5%.';
@@ -66,7 +67,7 @@ function describeMilestone(profile, cardioGoal, fatLoss) {
 export function goalTargets(profile) {
   const cardio = getCardioPlan(profile);
   const protein = getProteinTarget();
-  const fatLoss = getFatLossMilestone(profile, getWeightsOldestFirst());
+  const fatLoss = !profile.hideScales && getFatLossMilestone(profile, getWeightsOldestFirst());
   const items = [
     [profile.days, 'workouts a week'],
     [cardio.goal, `minutes of cardio, such as ${cardio.sessions} × ${cardio.minutes}`],

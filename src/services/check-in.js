@@ -4,6 +4,7 @@ import { formatList, pluralize } from '../content/format.js';
 import { WEEKDAYS } from '../content/options.js';
 import { fitWorkout, getHabits, getUsualDay } from '../domain/check-in.js';
 import { daysBetween, weekdayOf } from '../domain/dates.js';
+import { getLifePlace } from '../domain/life.js';
 import { getSugarNow } from '../domain/readings.js';
 import { buildWeek, getFinishedSessions, isLighterWeek } from '../domain/schedule.js';
 import { getStreak } from '../domain/streak.js';
@@ -20,6 +21,8 @@ export function getCheckIn() {
   const draft = getDraft(DRAFT);
   const chosen = profile.size && { time: getSizeTime(profile, profile.size) };
   const usual = { ...getUsualDay(profile), ...getHabits(profile, state.sessions), ...chosen };
+  const place = getLifePlace(profile, state.days, today());
+  if (place) usual.place = place;
   return draft?.date === today() ? { ...usual, ...draft.answers } : usual;
 }
 

@@ -218,8 +218,11 @@ const weightChart = (hasWeights) => html`
         : html`<p>Log your weight on the Today tab, ideally in the morning, two or three times a week.</p>`
     }
     <p class="small muted">
-      To build muscle with little fat, aim to gain about 0.25% to 0.5% of body weight a week. If you are new
-      to lifting, you can build muscle at a steady weight.
+      ${
+        getProfile().focus === 'fat'
+          ? 'A steady loss is 0.5 to 1 kg a week, about 1 to 2 lb. One heavy day means nothing, so look at the line.'
+          : 'To build muscle with little fat, aim to gain about 0.25% to 0.5% of body weight a week. If you are new to lifting, you can build muscle at a steady weight.'
+      }
     </p>
   </div>
 `;
@@ -339,7 +342,10 @@ const PANELS = {
   body: () => {
     const weights = newestFirst(state.weights);
     return html`
-      <section class="container section">${weightChart(weights.length > 0)}</section>
+      ${
+        !getProfile().hideScales &&
+        html`<section class="container section">${weightChart(weights.length > 0)}</section>`
+      }
       <div class="container folds">
         ${foldLink({ href: '#health', title: 'Health readings', note: 'Blood pressure and sugar' })}
         ${foldLink({ href: '#report', title: 'Report for my GP', note: 'Print or save' })}

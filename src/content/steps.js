@@ -12,6 +12,8 @@ export const HABIT_TEXT = {
   outside: { name: 'Get five minutes of daylight', short: 'Outside' },
   protein: { name: 'Protein with one meal', short: 'Protein' },
   veg: { name: 'Add one fruit or veg', short: 'Veg' },
+  plate: { name: 'Make half of one plate veg', short: 'Plate' },
+  drink: { name: 'Swap one sugary drink', short: 'Drink' },
 };
 
 /** What a habit is tied to. Keys are stored in `profile.cues`, so never rename them. */
@@ -81,6 +83,16 @@ const STEP_TEXT = {
   veg: () => ({
     title: 'Add one fruit or veg to a meal',
     detail: 'A banana, a handful of peas, an apple on the way out.',
+    yes: 'Done',
+  }),
+  plate: () => ({
+    title: 'Make half of one plate veg',
+    detail: 'Frozen or tinned counts. Eat the rest as you like it.',
+    yes: 'Done',
+  }),
+  drink: () => ({
+    title: 'Swap one sugary drink',
+    detail: 'For water, tea or a sugar-free one.',
     yes: 'Done',
   }),
   protein: () => ({

@@ -2,6 +2,7 @@
 import { addDays, daysBetween } from '../domain/dates.js';
 import { isWaitingForTeam, countPelvicRounds } from '../domain/practice.js';
 import { getHoldReason } from '../domain/health.js';
+import { isTrainingDue } from '../domain/life.js';
 import {
   DEFAULT_TIMES,
   MOST_HABITS,
@@ -11,7 +12,6 @@ import {
   getNextHabits,
   isAboutLastNight,
   isHavingAHardTime,
-  isTrainingDay,
   rankHabits,
 } from '../domain/steps.js';
 import { getKeptDays, getStreak } from '../domain/streak.js';
@@ -59,7 +59,7 @@ function getTraining() {
   if (kind === 'none' || getHoldReason(profile)) return null;
   if (kind === 'yoga' && profile.care && !getSuggestion()) return null;
   const { goal, dates } = getWeekLog();
-  if (dates.length >= goal.total || !isTrainingDay(profile, trained, today())) return null;
+  if (dates.length >= goal.total || !isTrainingDue(profile, trained, state.days, today())) return null;
   return isDone ? 'done' : 'todo';
 }
 

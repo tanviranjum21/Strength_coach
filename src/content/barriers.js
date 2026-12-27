@@ -12,6 +12,15 @@ export const SIZE_REASONS = {
   skips: 'Easier to begin after a busy week',
   unfinished: 'Long ones have been hard to finish',
   finished: 'You usually finish this one',
+  comeback: 'This got you going again before',
+  hardDay: 'This is often your hardest day',
+  weekly: 'What we agreed for this week',
+  trial: 'You are trying this for two weeks',
+  lean: 'Short is the plan for these weeks',
+  late: 'Fits before a late shift',
+  travel: 'Needs no equipment',
+  kids: 'Fits a day at home with the children',
+  fasting: 'Gentle while you are fasting',
 };
 
 export const REASON_TEXT = {
