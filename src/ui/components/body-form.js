@@ -64,15 +64,26 @@ const weightFields = (unit, { weight, pounds }) =>
       ]
     : numberField('body-now', 'weight', 'Weight in kg', 'kg', weight);
 
-/** @param {{ sex?: string, unit: string, fields: object, hideCalories?: boolean }} answers */
-export const bodyFields = ({ sex, unit, fields, hideCalories }) => html`
-  ${choices('body', UNIT_OPTIONS, unit === 'st' ? 'st' : 'kg')}
+export const unitQuestion = (unit) => choices('body', UNIT_OPTIONS, unit === 'st' ? 'st' : 'kg');
+
+export const heightQuestion = (unit, fields) => html`
   <p class="question"><b>Your height</b></p>
   <div class="cluster">${heightFields(unit, fields)}</div>
+`;
+
+export const weightQuestion = (unit, fields) => html`
   <p class="question"><b>Your weight</b></p>
   <div class="cluster">${weightFields(unit, fields)}</div>
+`;
+
+export const sexQuestion = (sex) => html`
   <p class="question"><b>Your sex</b></p>
   ${choices('sex', SEX_OPTIONS, sex ?? '')}
+`;
+
+/** @param {{ sex?: string, unit: string, fields: object, hideCalories?: boolean }} answers */
+export const bodyFields = ({ sex, unit, fields, hideCalories }) => html`
+  ${unitQuestion(unit)} ${heightQuestion(unit, fields)} ${weightQuestion(unit, fields)} ${sexQuestion(sex)}
   <p class="small muted">
     Men and women start with different weights. Leave it out and you get the lighter ones.
   </p>

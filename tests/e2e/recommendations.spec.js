@@ -221,3 +221,46 @@ test('yoga counts towards the calories, and Kegels do not', async ({ page }) => 
   });
   expect(await getUsed(page)).toBeGreaterThan(50);
 });
+
+test('details that are missing are asked for where a workout starts', async ({ page }) => {
+  const { sex: _sex, age: _age, height: _height, ...bare } = PROFILE;
+  await openWithLog(page, { profile: bare, build: () => {} });
+  await openToday(page);
+  await goTo(page, 'check-in');
+  const panel = page.locator('#missing-details');
+  await expect(panel.locator('h2')).toHaveText('Add your weight, height, age and sex first');
+  const target = page.locator('#check-in-result .exercise-row__target').first();
+  const guess = await target.textContent();
+
+  await panel.locator('.button--primary').click();
+  await expect(page.locator('#error-details')).toContainText('Fill in what you can');
+  await page.fill('#body-now', '95');
+  await panel.locator('label:has(#body-st)').click();
+  await expect(page.locator('#body-now')).toHaveValue('14');
+  await panel.locator('.button--primary').click();
+
+  // Only what is still missing stays, and the workout below has changed already.
+  await expect(panel.locator('h2')).toHaveText('Add your height, age and sex first');
+  await expect(page.locator('#body-now')).toHaveCount(0);
+  await expect(target).not.toHaveText(guess);
+  await page.fill('#body-feet', '6');
+  await panel.locator('label:has(#age-a30)').click();
+  await panel.locator('label:has(#sex-x)').click();
+  await panel.locator('.button--primary').click();
+  await expect(panel).toHaveCount(0);
+  const { profile } = await getSaved(page);
+  expect(profile).toMatchObject({ height: 183, age: 'a30', sex: 'x', body: 'st' });
+  await page.click('[data-action="check-in:start"]');
+  await expect(page.locator('.do-this')).toBeVisible();
+});
+
+test('missing details can wait until tomorrow, and never stop a workout', async ({ page }) => {
+  await openWithLog(page, { profile: { ...PROFILE, height: undefined }, build: weigh });
+  await openToday(page);
+  await goTo(page, 'check-in');
+  await expect(page.locator('#details-title')).toHaveText('Add your height first');
+  await page.click('#details-later');
+  await expect(page.locator('#missing-details')).toHaveCount(0);
+  await page.click('[data-action="check-in:start"]');
+  await expect(page.locator('.do-this')).toBeVisible();
+});

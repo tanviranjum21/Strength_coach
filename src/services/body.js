@@ -30,6 +30,21 @@ const toShow = (kcal) => (canShow() && kcal ? roundEnergy(kcal) || null : null);
 /** For somebody who gave no weight the estimate is for a typical one, and `isMissingWeight` says so. */
 const getBody = () => ({ ...getTrainee(), kilos: getTrainee().kilos ?? TYPICAL_KILOS });
 
+/**
+ * What the suggestions need and nobody has said yet. "I would rather not say" is an answer, and somebody who hid the
+ * scales is not asked for a weight.
+ * @returns {('weight'|'height'|'age'|'sex')[]}
+ */
+export function getMissingDetails() {
+  const { kilos, height, age, sex, care, hideScales } = getTrainee();
+  return [
+    !kilos && !hideScales && 'weight',
+    !height && 'height',
+    !(age ?? care?.age) && 'age',
+    !(sex ?? care?.sex) && 'sex',
+  ].filter(Boolean);
+}
+
 export const isMissingWeight = () => canShow() && !getTrainee().kilos;
 
 const measureCardio = ({ type, min, set }) => getEnergy(getBody(), getActivityMet(type, set), min);

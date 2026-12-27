@@ -1880,3 +1880,13 @@ body.is-practising {
   white-space: nowrap;
   text-align: right;
 }
+
+/* Asked for where a workout starts */
+.missing-details {
+  padding-top: var(--space-5);
+}
+
+/* The panel is yellow in both themes, so the text on it is always dark. */
+.missing-details :is(.button--link, .form-error) {
+  color: var(--iron-900);
+}

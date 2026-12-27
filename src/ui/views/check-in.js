@@ -22,6 +22,7 @@ import { save, state } from '../../services/store.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { choices } from '../components/fields.js';
 import { checkList } from '../components/health.js';
+import { missingDetails } from '../components/missing-details.js';
 import { getTreatToday } from '../components/treats.js';
 import { readingAdvice, readingForm } from '../components/readings.js';
 import { onActions, onInputs } from '../events.js';
@@ -184,6 +185,7 @@ export const checkInView = {
           <p class="lead">${getOpener()}</p>
         </div>
       </section>
+      ${missingDetails()}
       <section class="container section split check-in">
         <div class="check-in__questions">
           ${todaysReadings(getProfile())}

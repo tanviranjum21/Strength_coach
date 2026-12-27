@@ -65,7 +65,9 @@ No clinician has reviewed this programme.
 ## First weights, cardio and calories
 
 The code is in [`starting-weight.js`](../src/domain/starting-weight.js), [`cardio.js`](../src/domain/cardio.js) and
-[`energy.js`](../src/domain/energy.js). Height, weight and sex are optional.
+[`energy.js`](../src/domain/energy.js). Height, weight, age and sex are optional. What is missing is
+asked for at the top of the check-in before a workout, and can be put off for a day. The weight is not asked for when the
+scales are hidden.
 
 - **First weight:** a share of body weight for each exercise. No published table exists for this, so the shares are our
   own judgement and are meant to be too light. For comparison, one bench press at full strength in the Cooper Clinic norms,
