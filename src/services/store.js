@@ -44,6 +44,7 @@ let sending = null;
 let saveTimer = 0;
 let retryTimer = 0;
 let onChange = () => {};
+let onSave = () => {};
 
 export const countPending = () => Object.keys(pending).length;
 export const cancelScheduledSaves = () => [saveTimer, retryTimer].forEach(clearTimeout);
@@ -66,17 +67,21 @@ function apply(key, value) {
   else state[collection][id] = value;
 }
 
-function change(key, value) {
+function change(key, value, isTakenBack) {
   apply(key, value);
   pending[key] = value === undefined ? { d: 1 } : { v: value };
   persist();
   scheduleSend(SAVE_DELAY_MS);
+  onSave(isTakenBack);
 }
 
-export const save = (key, value) => change(key, value);
-export const remove = (key) => change(key, undefined);
+/** @param {(isTakenBack: boolean) => void} listener Called after each change made here. */
+export const whenSaved = (listener) => (onSave = listener);
+
+export const save = (key, value) => change(key, value, false);
+export const remove = (key) => change(key, undefined, true);
 /** For undo: puts a value back, or removes it when there was none. */
-export const restore = (key, value) => change(key, value);
+export const restore = (key, value) => change(key, value, true);
 
 function setNotice(message) {
   notice = message;

@@ -60,8 +60,9 @@ export const welcomeView = {
       <div>
         <h2>Bad days are part of it</h2>
         <p>
-          Tell me it is a rough day, and you choose: train, do one gentle thing, or rest. Miss a day and your
-          streak is safe. The days you showed up are never taken away.
+          Tell me it is a rough day, and you choose: train, do one gentle thing, or rest. A day counts when
+          you finish its short list. Miss one and your streak is safe. The days you finished are never taken
+          away.
         </p>
       </div>
       <div>

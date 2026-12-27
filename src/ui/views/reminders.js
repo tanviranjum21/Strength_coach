@@ -77,9 +77,9 @@ function pushField(reminder, isTraining) {
         PUSH_ADVICE[status] ??
         html`
           ${isTraining && pushChoice('push', reminder.push, 'Remind me 30 minutes before I train')}
-          ${pushChoice('pushStreak', reminder.pushStreak, 'Nudge me each day: in the morning, before my streak ends, and before bedtime if I chose one')}
+          ${pushChoice('pushStreak', reminder.pushStreak, 'Push me each day: in the morning, when I miss a workout, while my day is not finished, and before bedtime if I chose one')}
           <label class="field field--short question">
-            Morning nudge at
+            Morning push at
             <input
               class="input--short"
               id="reminder-morning"
@@ -109,12 +109,12 @@ export const remindersView = {
     const selected = reminder.days?.length ? reminder.days : (SUGGESTED_DAYS[total] ?? SUGGESTED_DAYS[7]);
     return html`
       <section class="container container--narrow section">
-        <h1>${total ? 'When will you train?' : 'When shall I nudge you?'}</h1>
+        <h1>${total ? 'When will you train?' : 'When shall I push you?'}</h1>
         <p class="lead">
           ${
             total
               ? `Your plan has ${nameSessions(profile, total)} a week. On the other days I ask only for something small.`
-              : 'A nudge at the right moment helps more than willpower. I go quiet if you do.'
+              : 'A push at the right moment helps more than willpower. I go quiet if you do.'
           }
         </p>
         <form data-form="reminders">

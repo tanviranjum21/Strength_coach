@@ -16,7 +16,7 @@ import {
   getWeightsOldestFirst,
 } from '../../services/selectors.js';
 import { state, userId } from '../../services/store.js';
-import { getCurrentStreak, getDaysShownUp } from '../../services/steps.js';
+import { getCurrentStreak, getFinishedDays } from '../../services/steps.js';
 import { getWeekLog } from '../../services/training.js';
 import { progressBar } from '../components/fields.js';
 import { fold } from '../components/fold.js';
@@ -29,10 +29,10 @@ import { html } from '../html.js';
 import { journeyLine } from './today.js';
 
 function getHeadline() {
-  const total = getDaysShownUp().size;
+  const total = getFinishedDays().size;
   const whys = getWhys(getProfile());
   if (!total) return 'Your first small step is waiting on Today.';
-  const shown = `${pluralize(total, 'day')} you showed up`;
+  const shown = `${pluralize(total, 'day')} finished`;
   return whys.length ? `${shown}, for ${describeWhys(whys)}.` : `${shown}.`;
 }
 

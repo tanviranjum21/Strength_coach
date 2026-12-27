@@ -29,6 +29,7 @@ import { getCurrentView, navigate, render } from '../router.js';
 import { allowSound, buzz, chime, shortBeep } from '../sound.js';
 import { canSpeak, hush, isVoiceOn, setVoice, speak } from '../voice.js';
 import { showToast } from '../toast.js';
+import { nextStepButton } from './today.js';
 import { getChosenFlow } from './yoga.js';
 
 const TICK_MS = 200;
@@ -388,8 +389,13 @@ const done = (goal = getWeekGoal(getProfile()), dates = getYogaDatesThisWeek()) 
       `
     }
     <div class="cluster player__after">
-      <button type="button" class="button button--primary button--large" data-action="practice:close">
-        Finish
+      ${run.kind === 'yoga' && nextStepButton()}
+      <button
+        type="button"
+        class="button ${run.kind === 'yoga' ? 'button--link' : 'button--primary button--large'}"
+        data-action="practice:close"
+      >
+        ${run.kind === 'yoga' ? 'Close' : 'Finish'}
       </button>
     </div>
   </section>

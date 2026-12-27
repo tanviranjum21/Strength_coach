@@ -8,14 +8,13 @@ import { getCardioGoal } from '../../domain/targets.js';
 import { getCoachNote } from '../../services/coach-notes.js';
 import { clearDrafts, getDraft, setDraft } from '../../services/drafts.js';
 import {
-  createId,
   getBodyUnit,
   getCardioMinutesThisWeek,
   getProfile,
   getWeightsOldestFirst,
   today,
 } from '../../services/selectors.js';
-import { remove, restore, save, state } from '../../services/store.js';
+import { restore, save, state } from '../../services/store.js';
 import { fold, foldLink, openFold } from '../components/fold.js';
 import { exerciseRow } from '../components/exercise-row.js';
 import { bodyWeightFields, readBodyWeight } from '../components/body-weight.js';
@@ -29,7 +28,7 @@ import { TREAT_OPTIONS } from '../../content/treats.js';
 import { countPelvicRounds, isWaitingForTeam } from '../../domain/practice.js';
 import { doesLift, doesYoga, wantsKegels } from '../../domain/training.js';
 import { getPelvic, getSuggestion } from '../../services/practice.js';
-import { markKept } from '../../services/steps.js';
+import { logCardio } from '../../services/steps.js';
 import { READING_TYPES, formatReading } from '../../content/readings.js';
 import { getLatest, getUsefulTypes } from '../../services/readings.js';
 import { formatBodyWeight, formatDay, parseNumber } from '../../content/format.js';
@@ -211,7 +210,7 @@ export const logView = {
       <section class="container section">
         <a href="#today">Back to today</a>
         <h1 class="heading-large log__title">Log and extras</h1>
-        <p>Add what you like. None of it is needed to keep your day.</p>
+        <p>Add what you like. Cardio logged here also counts for today’s step.</p>
       </section>
       ${holdNotice(profile)} ${habitPlates()}
       <div class="container folds">
@@ -266,20 +265,15 @@ onForms({
   cardio(form) {
     const minutes = parseNumber(form.elements.minutes.value);
     if (!minutes || minutes > 1000) return showToast('Enter the minutes, from 1 to 1000.');
-    const key = `cardio/${createId()}`;
-    save(key, {
-      date: today(),
+    const undo = logCardio({
       type: form.elements.type.value,
       min: Math.round(minutes),
       hard: Boolean(form.elements.hard?.checked),
     });
-    const day = state.days[today()];
-    if (minutes >= 10) markKept('walk');
     clearDrafts('cardio-minutes');
     render();
     showToast('Cardio added.', () => {
-      remove(key);
-      restore(`days/${today()}`, day);
+      undo();
       render();
     });
   },

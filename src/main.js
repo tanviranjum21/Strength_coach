@@ -4,6 +4,7 @@ import { connect, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
 import { hasUpdate, onUpdateChange, startOffline, updateNow, wasJustUpdated } from './services/offline.js';
 import { refreshPush } from './services/push.js';
+import { settleDay } from './services/steps.js';
 import { getActiveSession } from './services/selectors.js';
 import { listenForEvents, onActions } from './ui/events.js';
 import { $, html } from './ui/html.js';
@@ -131,6 +132,7 @@ if (wasJustUpdated()) showToast('Updated. You have the newest version.');
 startOffline({ isBusy: () => isMidTask() || Boolean(account?.isBusy || account?.isRecovering) });
 
 connect((change) => {
+  if (change === 'data') settleDay();
   if (change === 'notice') showNotice();
   else if (!isMidTask()) render();
   if (change === 'data') refreshPush();

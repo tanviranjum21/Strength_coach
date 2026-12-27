@@ -34,28 +34,33 @@ export function getWorkoutStreak(trained, reminder, today = toDateKey()) {
 }
 
 const hasShownUp = ({ kept }) => Object.values(kept ?? {}).some(Boolean);
+const getDates = (days, isIncluded) =>
+  Object.values(days ?? {})
+    .filter(isIncluded)
+    .map(({ date }) => date);
 
-/** Every day with a step kept, a workout or yoga. */
-export const getKeptDays = ({ days = {}, sessions, practice }) =>
+/** From this day on, a day counts when all of it is done. Before it one step was enough, and those days stay earned. */
+export const WHOLE_DAYS_FROM = '2026-12-27';
+
+/** Every day with something done, however little. */
+export const getActiveDays = (log) => new Set([...getTrainedDays(log), ...getDates(log.days, hasShownUp)]);
+
+/** Every day that counts. services/steps.js marks a day as `full` when its last step is done. */
+export const getKeptDays = (log) =>
   new Set([
-    ...getTrainedDays({ sessions, practice }),
-    ...Object.values(days)
-      .filter(hasShownUp)
-      .map(({ date }) => date),
+    ...[...getActiveDays(log)].filter((date) => date < WHOLE_DAYS_FROM),
+    ...getDates(log.days, ({ full }) => full),
   ]);
 
 /**
- * Days shown up. Missing one is fine, and two in a row start it again. Today cannot be missed until it is over.
+ * Finished days. Missing one is fine, and two in a row start it again. Today cannot be missed until it is over.
  * supabase/reminders.sql repeats this rule: change both.
  */
 export function getStreak(log, reminder, today = toDateKey()) {
   const kept = getKeptDays(log);
   const trained = getTrainedDays(log);
-  const first = Object.values(log.days ?? {})
-    .filter(hasShownUp)
-    .map(({ date }) => date)
-    .sort()[0];
-  if (!first) return getWorkoutStreak(trained, reminder, today);
+  const first = [...getDates(log.days, hasShownUp), WHOLE_DAYS_FROM].sort()[0];
+  if (first > today) return getWorkoutStreak(trained, reminder, today);
   let count = 0;
   let missed = 0;
   for (let day = today; day >= first; day = addDays(day, -1)) {

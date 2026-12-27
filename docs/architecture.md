@@ -75,14 +75,16 @@ file alone leaves old copies on people's phones.
 4. The service worker shows the notification.
 
 `reminder_for()` writes the reminder before training. A person on hold for a doctor does not get it.
-`nudge_for()` writes the rest: one in the morning, one in the evening if nothing was kept and a streak would suffer, and
-one half an hour before a chosen bedtime. It gets quieter the longer somebody is away, and stops after three weeks. A
-nudge never mentions health, mood or a private reason for coming.
+`nudge_for()` writes the rest: one in the morning, one two hours after a missed workout, one in the evening while the day
+is not finished, a last call at 21:15 when a streak would end that night, and one half an hour before a chosen bedtime.
+Each is written from what the person did: today's workout, how many are done this week, what is left (`days/<date>.left`)
+and the streak at stake. It gets quieter the longer somebody is away, and stops after three weeks. A push never mentions
+health, mood or a private reason for coming, and `left` leaves out Kegels and rough days.
 
-## The day in small steps
+## The day, step by step
 
-`domain/steps.js` turns the profile into a short list for today: the habits somebody chose, training when it is due, and
-Kegels for those who do them. `ui/views/today.js` shows one step at a time. Everything else that can be logged is in
+`domain/steps.js` turns the profile into a short list for today: the habits somebody chose, training when it is due, today's
+part of the weekly cardio for people who lift, and Kegels for those who do them. `ui/views/today.js` shows one step at a time. Everything else that can be logged is in
 `ui/views/log.js`.
 
 - `profile.whys` (every reason for coming), `age`, `life` and `feel` come from setup and decide only what is suggested
@@ -91,8 +93,13 @@ Kegels for those who do them. `ui/views/today.js` shows one step at a time. Ever
   `bedAt` and `upAt` are what somebody agreed to.
 - `days/<date>.kept` holds the answer for each step: `true` for kept, `false` for not today.
 - `days/<date>.mood` is saved only with `profile.selfAgreed`. Otherwise it lives in a draft until the day is over.
-- A day with one step kept counts. The streak forgives one missed day, and two in a row start it again. The number of
-  days shown up never goes down, and the journey is measured with it.
+- A day counts when every step is done. For bedtime and getting up an answer is enough, because last night cannot be
+  done over. `settleDay()` in `services/steps.js` runs after every save and marks the day as `full`, because only that day
+  knows what it asked for. Undo is the only thing that takes the mark back.
+- Days before `WHOLE_DAYS_FROM` counted with one step and stay earned. `supabase/reminders.sql` repeats the rule.
+- A workout of any size counts with three in four of its sets ticked. Ending it earlier leaves the step open until midnight.
+- The streak forgives one missed day, and two in a row start it again. The number of finished days never goes down, and
+  the journey is measured with it.
 
 ### Sizes, reasons and choices
 
@@ -117,7 +124,8 @@ Kegels for those who do them. `ui/views/today.js` shows one step at a time. Ever
 - `domain/trials.js` compares two weeks with the two before. The words never say that the change was the cause.
 - `domain/lean.js` holds the programmes: `lean` for losing fat, `life` for a healthier life. `profile.prog` holds which
   one, its weeks and its start. The safety answers are never saved. Sources are in `content/evidence.js`.
-- `profile.voice` and `profile.chat` set how the screens talk. Phone notifications do not use them yet.
+- `profile.voice` and `profile.chat` set how the screens talk. Phone notifications leave out the pushier two
+  for `quiet`, and do not use the voice yet.
 
 ## During a workout
 

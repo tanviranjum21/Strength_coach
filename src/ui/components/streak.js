@@ -27,11 +27,11 @@ function getDayStatus(day, kept) {
 }
 
 function describeStreak(count, kept) {
-  if (!count) return 'One small step today starts it.';
-  if (kept.has(today())) return 'Today is in. Miss a day and you are fine. Two in a row and it starts again.';
+  if (!count) return 'Finish everything on today’s list and it begins.';
+  if (kept.has(today())) return 'Today is finished. One day off is fine. Two in a row and it starts again.';
   return kept.has(addDays(today(), -1))
-    ? 'Miss a day and you are fine. Two in a row and it starts again.'
-    : 'You missed yesterday, and that is fine. One small step today keeps it.';
+    ? 'A day counts once everything on its list is done.'
+    : 'Yesterday was not finished. Finish today, or it starts again.';
 }
 
 /** This week, a mark for each day somebody showed up. */

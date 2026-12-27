@@ -4,7 +4,7 @@ import { describeWhys } from '../../content/start.js';
 import { JOURNEY_TEXT } from '../../content/steps.js';
 import { JOURNEY_DAYS, getWhys } from '../../domain/steps.js';
 import { getProfile } from '../../services/selectors.js';
-import { getDaysShownUp, getProgress } from '../../services/steps.js';
+import { getFinishedDays, getProgress } from '../../services/steps.js';
 import { progressBar } from '../components/fields.js';
 import { icon } from '../components/icons.js';
 import { programmePlan } from '../components/programme.js';
@@ -44,12 +44,12 @@ function path(total) {
 export const journeyView = {
   tab: 'today',
   render() {
-    const total = getDaysShownUp().size;
+    const total = getFinishedDays().size;
     const whys = getWhys(getProfile());
     return html`
       <section class="hero">
         <div class="container container--narrow section">
-          <h1>${total ? `You showed up ${pluralize(total, 'day')}` : 'Your journey starts today'}</h1>
+          <h1>${total ? `${pluralize(total, 'day')} finished` : 'Your journey starts today'}</h1>
           <p class="lead">
             ${whys.length ? `All of it for ${describeWhys(whys)}.` : 'Every one of them counts.'} A break
             never takes a day away from you.

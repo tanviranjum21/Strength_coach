@@ -33,12 +33,29 @@ export const getHabitName = (key, profile) => HABIT_TEXT[key]?.name ?? getOwnNam
 
 const SHORT_NAMES = {
   ...Object.fromEntries(Object.entries(HABIT_TEXT).map(([key, { short }]) => [key, short])),
-  train: 'Train',
+  cardio: 'Cardio',
   kegels: 'Kegels',
   gentle: 'Your choice',
 };
 
 export const getShortName = (key, profile) => SHORT_NAMES[key] ?? getOwnName(key, profile);
+
+/** The size of each step, for the day's list. @type {Record<string, (times: { bedAt: string, upAt: string }) => string>} */
+export const STEP_NOTES = {
+  bed: ({ bedAt }) => `by ${formatClockTime(bedAt)}`,
+  up: ({ upAt }) => `by ${formatClockTime(upAt)}`,
+  phone: () => 'not in bed',
+  water: () => 'one glass',
+  breathe: () => '2 min',
+  stretch: () => '2 min',
+  walk: () => '10 min',
+  outside: () => '5 min',
+  protein: () => 'one meal',
+  veg: () => 'one portion',
+  plate: () => 'half veg',
+  drink: () => 'one swap',
+  kegels: () => 'one round',
+};
 
 /** @type {Record<string, (profile: object) => { title: string, detail: string, yes?: string, no?: string }>} */
 const STEP_TEXT = {
@@ -117,17 +134,17 @@ export function getStepText(key, profile) {
 
 /** What the coach answers. Skipping is part of life, so it is never told off. */
 export const KEPT_REPLIES = [
-  'Nice.',
-  'That counts.',
+  'Nice. On to the next one.',
   'Good. That is how it builds.',
-  'Done, and it was not that hard.',
+  'You are on a roll. Keep going.',
+  'Look at you go.',
 ];
 export const SKIPPED_REPLIES = {
   bed: 'It happens. Tonight is a new go.',
   up: 'It happens. Tomorrow is a new go.',
   phone: 'It happens. Tonight is a new go.',
 };
-export const SKIPPED_REPLY = 'That is fine. Not every day has room for it.';
+export const SKIPPED_REPLY = 'Left for now. Do it later and today still counts.';
 
 export const MOODS = {
   good: 'Good',
@@ -140,21 +157,21 @@ export const MOOD_REPLIES = {
   good: 'Good. Let us use it.',
   ok: 'OK is plenty to work with.',
   tired: 'Then we keep it light today.',
-  rough: 'Thank you for telling me. Train or take it easy, you choose. Any of these counts as your day.',
+  rough: 'Thank you for telling me. Train or do one gentle thing and today counts. Rest is fine too.',
 };
 
 export const GENTLE = {
   breathe: { name: 'Breathe with me', detail: 'Two minutes, sitting down' },
   yoga: { name: 'Light yoga', detail: 'Five slow minutes' },
   outside: { name: 'Step outside', detail: 'Five minutes of daylight, at any pace' },
-  rest: { name: 'Rest today', detail: 'Choosing to rest counts too' },
+  rest: { name: 'Rest today', detail: 'A day off. Your streak survives one' },
 };
 
 /** Said once, on the day it is reached. No promises about health, only about the habit. */
 export const JOURNEY_TEXT = {
   1: ['Day one', 'You started. That is the hardest one.'],
   3: ['Three days', 'It is no longer a one-off.'],
-  7: ['One week', 'Seven days you showed up. You know now that it fits your life.'],
+  7: ['One week', 'Seven days finished. You know now that it fits your life.'],
   14: ['Two weeks', 'The days you do not feel like it are the ones that build it.'],
   21: ['Three weeks', 'Three weeks of small steps. Look how little it took each day.'],
   30: ['Thirty days', 'A month of keeping your word to yourself.'],

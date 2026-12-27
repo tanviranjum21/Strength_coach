@@ -121,3 +121,6 @@ export async function expectNoSidewaysScroll(page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow, `${page.url()} is wider than the screen`).toBeLessThanOrEqual(0);
 }
+
+/** Ends a workout with most of its sets left. */
+export const finishEarly = (page) => page.click('[data-action="workout:finish-early"]');

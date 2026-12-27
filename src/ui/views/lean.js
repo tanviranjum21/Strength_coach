@@ -19,7 +19,7 @@ import { MOST_HABITS, getHabitKeys, getWhys, isHabitSafe } from '../../domain/st
 import { doesLift } from '../../domain/training.js';
 import { getMyLeanWeek, setLeanLength, setScales, startLean, stopLean } from '../../services/coach.js';
 import { getBodyUnit, getProfile, today } from '../../services/selectors.js';
-import { answerStep, getDaysShownUp, toggleHabit } from '../../services/steps.js';
+import { answerStep, getFinishedDays, toggleHabit } from '../../services/steps.js';
 import { state } from '../../services/store.js';
 import { setTraining } from '../../services/training.js';
 import { progressBar, segmented } from '../components/fields.js';
@@ -128,7 +128,7 @@ function progress({ prog, unit, hideScales }) {
   const lifts = getStrengthChanges(state.sessions, unit, prog.since);
   const isLean = prog.id === 'lean';
   const trend = isLean && getWeightTrend(state.weights, prog.since, today());
-  const days = [...getDaysShownUp()].filter((date) => date >= prog.since).length;
+  const days = [...getFinishedDays()].filter((date) => date >= prog.since).length;
   return html`
     <section class="container section">
       <h2>Your progress</h2>

@@ -87,7 +87,7 @@ test('a reason is not saved without a yes, and leaving it is fine', async ({ pag
   expect((await getDay(page)).reasons).toBeUndefined();
   // Small things are asked about once a day at most.
   await page.click('[data-action="step:skip"]');
-  await expect(card(page)).toContainText('Not every day has room');
+  await expect(card(page)).toContainText('Cardio, 10 minutes');
 });
 
 test('somebody can stop the question, and turn it on again', async ({ page }) => {
@@ -96,7 +96,7 @@ test('somebody can stop the question, and turn it on again', async ({ page }) =>
   await page.click('[data-action="step:skip"]');
   await page.click('[data-action="reason:never"]');
   await page.click('[data-action="step:skip"]');
-  await expect(card(page)).toContainText('Not every day has room');
+  await expect(card(page)).toContainText('Cardio, 10 minutes');
   await goTo(page, 'pattern');
   await expect(page.locator('#ask-why')).not.toBeChecked();
   await page.check('#ask-why');

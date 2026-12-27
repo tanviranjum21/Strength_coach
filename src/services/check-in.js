@@ -65,7 +65,7 @@ export function getOpener() {
     return `${last.name} felt very hard last time. Be honest about your energy today.`;
   }
   const streak = getStreak(state, getProfile().rem);
-  if (streak >= 2) return `${pluralize(streak, 'day')} of showing up. This workout is part of it.`;
+  if (streak >= 2) return `${pluralize(streak, 'day')} in a row. This workout is part of it.`;
   return `${last.name} is behind you. What does today look like?`;
 }
 

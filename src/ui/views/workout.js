@@ -8,6 +8,7 @@ import { getBestScore, getHistory, getNextTarget, getPersonalBests } from '../..
 import { buildWeek, getNextWorkoutIndex, getSwapOptions } from '../../domain/schedule.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
 import { getStyle } from '../../domain/splits.js';
+import { countSets } from '../../domain/training.js';
 import { compareWeight } from '../../content/milestones.js';
 import { createId, getActiveSession, getProfile, today } from '../../services/selectors.js';
 import { clearCheckIn } from '../../services/check-in.js';
@@ -38,7 +39,7 @@ import { canKeepScreenOn } from '../screen.js';
 import { allowSound } from '../sound.js';
 import { workoutClock } from '../workout-clock.js';
 import { clearChosenWorkout } from './log.js';
-import { todayView } from './today.js';
+import { getAfterWorkout, nextStepButton, todayView } from './today.js';
 
 const EFFORTS = { easy: 'Easy', right: 'Just right', hard: 'Very hard' };
 /** Only the first exercises need warm-up sets. */
@@ -348,6 +349,16 @@ function exerciseRail(session) {
           </li>
         `;
       })}
+      ${
+        !editingId &&
+        getAfterWorkout().map(
+          ([name, note]) => html`
+            <li>
+              <div class="rail__item rail__item--after"><b>Then: ${name}</b><span>${note}</span></div>
+            </li>
+          `,
+        )
+      }
     </ol>
   `;
 }
@@ -482,9 +493,7 @@ export const summaryView = {
               ${pluralize(minutes, 'minute')}${volume > 0 && `, ${formatWhole(volume)} ${session.unit} lifted`}.
               ${likeness && `That is ${likeness}.`}
             </p>
-            <button type="button" class="button button--accent button--large" data-action="go:today">
-              Back to today
-            </button>
+            ${nextStepButton()}
           </div>
           ${weekPicture({ animate })}
         </div>
@@ -550,12 +559,35 @@ export function startWorkout(index, plan, checkIn) {
   navigate('workout');
 }
 
-function finishWorkout() {
+/** Ending early is allowed. It just has to be a choice, because it leaves the day open. */
+function askAboutTheRest({ done, total, needed }) {
+  openDialog(html`
+    <h2 id="dialog-title">${pluralize(needed - done, 'set')} short</h2>
+    <p>
+      You did ${done} of ${total}. It is saved either way, but ${needed} are needed for the workout to count
+      towards your streak.
+    </p>
+    <button
+      type="button"
+      class="button button--primary button--large button--wide"
+      data-action="dialog:close"
+    >
+      Keep going
+    </button>
+    <button type="button" class="dialog__choice" data-action="workout:finish-early">
+      <b>Stop here for now</b><span>You can pick it up again later today.</span>
+    </button>
+  `);
+}
+
+function finishWorkout({ isSure = false } = {}) {
   const session = getSession();
   if (!session.ex.some((entry) => entry.sets.some((set) => set.done))) {
     return showToast('Tick at least one set first.');
   }
   const wasEditing = editingId !== null;
+  const count = countSets(session);
+  if (!wasEditing && !isSure && !count.isEnough) return askAboutTheRest(count);
   session.status = 'done';
   saveSession(session);
   stopRest();
@@ -649,7 +681,19 @@ whenHeld(({ sessionId, exerciseId, index, setIndex }, seconds) => {
 });
 
 onActions({
-  'workout:finish': finishWorkout,
+  'workout:finish': () => finishWorkout(),
+  'workout:finish-early'() {
+    closeDialog();
+    finishWorkout({ isSure: true });
+  },
+  /** Carries on with a workout that was ended early today. */
+  'workout:reopen'({ dataset }) {
+    const session = state.sessions[dataset.value];
+    if (!session || getActiveSession()) return navigate('today');
+    saveSession({ ...session, status: 'active', last: Date.now() });
+    editingId = null;
+    navigate('workout');
+  },
   'workout:resume'() {
     editingId = null;
     navigate('workout');

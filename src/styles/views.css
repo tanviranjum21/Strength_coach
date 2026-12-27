@@ -160,25 +160,99 @@
   gap: var(--space-4);
 }
 
+.day-title {
+  margin: 0;
+}
 .day-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  margin-block: var(--space-3);
 }
-
 .day-steps li {
-  flex: 1 1 4rem;
-  min-width: 0;
-  max-width: 7rem;
+  position: relative;
+}
+/* The line from one step to the next. */
+.day-steps li:not(:last-child)::after {
+  position: absolute;
+  top: calc(50% + 1rem);
+  left: calc(var(--space-1) + 1rem - 1px);
+  width: 2px;
+  height: calc(100% - 2rem);
+  background: var(--color-line-strong);
+  content: '';
+}
+.day-steps__item {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font: 400 var(--text-body) / 1.2 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.day-steps__item b {
+  font-weight: 500;
+}
+.day-steps__item[aria-current='step'] b {
+  font-weight: 700;
+}
+.day-steps__note {
+  color: var(--color-muted);
+}
+.day-steps__mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2.5px solid var(--color-line-strong);
+  border-radius: 50%;
+}
+.day-steps__item[aria-current='step'] .day-steps__mark {
+  border-color: var(--color-primary);
+  background: radial-gradient(circle, var(--color-primary) 35%, transparent 38%);
+}
+.day-steps__item[data-status='done'] .day-steps__mark {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-on-success);
+}
+.day-steps__item[data-status='skipped'] .day-steps__mark {
+  border-style: dashed;
+}
+.day-steps__goal {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-weight: 600;
+}
+.day-steps__goal .flame {
+  width: 1.25rem;
+  height: 1.5rem;
 }
 
+.cardio-step {
+  display: grid;
+  grid-template-columns: 1fr 6rem;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.cardio-step .field {
+  margin: 0;
+}
+.cardio-step .button {
+  grid-column: 1 / -1;
+}
 /* Somebody's own habit can have a long name. */
-.day-steps__name {
-  max-width: 100%;
+.day-steps__item b {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .day-steps__mark--add {
   border-style: dashed;
   font-size: var(--text-title);
@@ -205,49 +279,6 @@
   gap: var(--space-2);
   align-items: center;
   padding-left: var(--space-6);
-}
-
-.day-steps__item {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: center;
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: var(--space-1);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-muted);
-  font: 500 var(--text-small) / 1.2 var(--font-body);
-  cursor: pointer;
-}
-
-.day-steps__item[aria-current='step'] {
-  color: var(--color-ink);
-  font-weight: 700;
-}
-
-.day-steps__mark {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 2.5px solid var(--color-line-strong);
-  border-radius: 50%;
-}
-
-.day-steps__item[aria-current='step'] .day-steps__mark {
-  border-color: var(--color-primary);
-}
-
-.day-steps__item[data-status='done'] .day-steps__mark {
-  border-color: var(--color-success);
-  background: var(--color-success);
-  color: var(--color-on-success);
-}
-
-.day-steps__item[data-status='skipped'] .day-steps__mark {
-  border-style: dashed;
 }
 
 .journey-line {

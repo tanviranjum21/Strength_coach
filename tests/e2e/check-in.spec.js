@@ -1,4 +1,5 @@
 import {
+  finishEarly,
   choose,
   completeSetup,
   expect,
@@ -18,7 +19,7 @@ test('a usual day is one extra tap and the planned workout', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('How are you today, Mia?');
   await expect(page.locator('#check-in-result')).toContainText('Your planned workout, as it is.');
   await page.click('[data-action="check-in:start"]');
-  await expect(page.locator('.rail__item')).toHaveCount(5);
+  await expect(page.locator('.rail__item[data-action]')).toHaveCount(5);
 });
 
 test('fits the workout to the day and keeps the plan', async ({ page }) => {
@@ -53,6 +54,7 @@ test('fits the workout to the day and keeps the plan', async ({ page }) => {
 
   await page.locator('#exercise-0 [data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
+  await finishEarly(page);
   await expect(page.locator('#main')).toContainText('You were tired and trained anyway.');
   await openCheckIn(page);
   await expect(page.locator('.hero')).toContainText('Last time you had sore knees.');
@@ -89,6 +91,7 @@ test('offers to protect a joint that keeps getting sore', async ({ page }) => {
     await page.click('[data-action="check-in:start"]');
     await page.locator('[data-action="workout:tick"]').first().click();
     await page.click('[data-action="workout:finish"]');
+    await finishEarly(page);
   }
   await openCheckIn(page);
   await choose(page, 'sore', 'back');

@@ -8,6 +8,7 @@ import {
   openToday,
   openWithLog,
   startSetup,
+  startWorkout,
   test,
 } from './helpers.js';
 
@@ -43,11 +44,11 @@ test('a day is one small step after another, and ends', async ({ page }) => {
   await expect(card(page)).toContainText('water');
   await page.click('[data-action="step:keep"]');
   await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'done');
-  await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+  // One tap is a start, not a day.
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
   await expect(card(page).locator('h2')).toBeFocused();
   await page.locator('#toast button').click();
   await expect(page.locator('#step-water')).toHaveAttribute('data-status', 'open');
-  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
   await page.click('[data-action="step:keep"]');
 
   await expect(card(page)).toContainText('Today is Full body A');
@@ -57,18 +58,72 @@ test('a day is one small step after another, and ends', async ({ page }) => {
     const pass = page.locator('[data-action="reason:pass"]');
     if (await pass.count()) await pass.click();
   }
-  await expect(card(page)).toContainText('You are done for today');
-  expect((await getToday(page)).kept).toMatchObject({ water: true, train: false });
+  await expect(card(page)).toContainText('Today does not count yet');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
+  const day = await getToday(page);
+  expect(day.kept).toMatchObject({ water: true, train: false, cardio: false });
+  expect(day.full).toBeUndefined();
+  expect(day.left).toContain('train');
 });
 
-test('a rough day offers something gentle, and rest keeps the streak', async ({ page }) => {
+test('a rough day offers something gentle, and rest is a day off', async ({ page }) => {
   await openWithLog(page, { profile: PROFILE, build: () => {} });
   await page.click('#mood-choose-rough');
   await expect(page.locator('.day-steps li')).toHaveCount(1);
   await expect(card(page).getByRole('link')).toHaveText('I would like to talk to somebody');
   await page.click('#step-gentle-rest');
-  await expect(card(page)).toContainText('You are done for today');
+  await expect(card(page)).toContainText('Rest well');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
+  await page.locator('#toast button').click();
+  await page.click('#step-gentle-outside');
+  await expect(card(page)).toContainText('Day finished');
   await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+});
+
+/** Ticks sets in the open workout until this many are done. */
+async function tickSets(page, count) {
+  for (let done = 0; done < count; done++) {
+    if (!(await page.locator('[data-action="workout:tick"]:not([aria-pressed="true"])').count()))
+      await page.click('.exercise-card .button--accent[data-action="workout:go"]');
+    await page.locator('[data-action="workout:tick"]:not([aria-pressed="true"])').first().click();
+  }
+}
+
+test('the workout, cardio and habits lead on to each other, and only all of them make a day', async ({
+  page,
+}) => {
+  await openWithLog(page, { profile: { ...PROFILE, eq: 'b' }, build: () => {} });
+  await openToday(page);
+  await expect(page.locator('.day-steps b')).toHaveText(['Water', 'Full body A', 'Cardio']);
+  await page.click('[data-action="step:keep"]');
+  await startWorkout(page);
+  await expect(page.locator('.rail')).toContainText('Then: Cardio');
+  await tickSets(page, 1);
+  await page.click('[data-action="workout:finish"]');
+  await expect(page.locator('#dialog')).toContainText('short');
+  await page.click('[data-action="workout:finish-early"]');
+  await page.click('[data-action="go:today"]');
+
+  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'open');
+  await page.click('#step-train');
+  await page.click('#workout-reopen');
+  const left = await page.locator('.rail__item[data-action] span').allTextContents();
+  const total = left.reduce((sum, text) => sum + Number(text.match(/of (\d+)/)[1]), 0);
+  await tickSets(page, total - 1);
+  await page.click('[data-action="workout:finish"]');
+  await expect(page.locator('[data-action="go:today"]')).toContainText('Next: Cardio, 10 min');
+  await page.click('[data-action="go:today"]');
+
+  await page.fill('#cardio-step-minutes', '4');
+  await page.click('[data-form="cardio-step"] button');
+  await expect(card(page)).toContainText('6 minutes of cardio to go');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
+  await page.click('[data-form="cardio-step"] button');
+  await expect(card(page)).toContainText('Day finished');
+  await expect(page.locator('.streak-chip .figure')).toHaveText('1');
+  expect((await getToday(page)).full).toBe(true);
+  await page.locator('#toast button').click();
+  await expect(page.locator('.streak-chip .figure')).toHaveText('0');
 });
 
 test('a rough day still leaves the choice to train', async ({ page }) => {
@@ -238,7 +293,7 @@ test('people from before the questions are asked once, one at a time', async ({ 
 const buildWeek = (state, lib) => {
   for (let ago = 1; ago <= 8; ago++) {
     const date = lib.addDays(lib.toDateKey(), -ago);
-    state.days[date] = { date, kept: { water: true }, ...(ago < 4 && { mood: 'rough' }) };
+    state.days[date] = { date, kept: { water: true }, full: true, ...(ago < 4 && { mood: 'rough' }) };
   }
 };
 

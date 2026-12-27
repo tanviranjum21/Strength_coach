@@ -97,7 +97,6 @@ test('a mix puts yoga on the day after lifting', async ({ page }) => {
   await page.click('[data-action="practice:close"]');
   await expect(page.locator('.hero')).toContainText('Hey');
   await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
-  await expect(page.locator('.streak-chip .figure')).toHaveText('2');
   await goTo(page, 'progress');
   await page.click('#progress-tab-yoga');
   await expect(page.locator('.figures')).toContainText('1 of 2');

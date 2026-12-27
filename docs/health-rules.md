@@ -40,7 +40,9 @@ missing one day made little difference.
 
 - **Water** is never suggested with a heart condition, because some people are told to drink less. **A walk** is not
   suggested while somebody waits for a doctor.
-- **A rough day** asks for one gentle thing, and rest is one of the answers.
+- **A rough day** asks for one gentle thing and then counts as finished. Rest is an answer too: it is a day off, and the
+  streak survives one of those.
+- **Cardio** is a part of the weekly minutes: 10 to 15 after a workout, 10 to 40 on other days, and 10 when tired.
 - **Three rough days in seven** show where to find help, as the NHS lists it: 999, 111 and the mental health option,
   Samaritans on 116 123 and SHOUT on 85258. The app does not diagnose and alerts nobody.
 - A low mood in setup shows the same help at once.

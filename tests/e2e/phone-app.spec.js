@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FakeSupabase } from './fake-supabase.js';
 import {
+  finishEarly,
   completeSetup,
   expect,
   expectNoSidewaysScroll,
@@ -76,6 +77,7 @@ test.describe('without signal', () => {
     await page.locator('[data-action="workout:tick"]').first().click();
     await page.reload();
     await page.click('[data-action="workout:finish"]');
+    await finishEarly(page);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('done');
     expect(Object.values((await getSaved(page)).sessions)[0].status).toBe('done');
 
@@ -196,7 +198,9 @@ test('an iPhone is told how to add the app, and to sign in so the log comes too'
   await page.fill('#w-0-0', '40');
   await page.locator('[data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
+  await finishEarly(page);
   await openToday(page);
+  await page.click('[data-action="step:keep"]');
   await page.locator('#install-card a').click();
   await expect(page.locator('.install-steps')).toContainText('Add to Home Screen');
   await expect(page.locator('.install-steps')).toContainText('Sign in once inside the app');

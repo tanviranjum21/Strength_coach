@@ -1,8 +1,8 @@
-/** Today's small steps, the streak they build, and how somebody feels today. */
-import { addDays, daysBetween } from '../domain/dates.js';
+/** Today's steps, the streak they build, and how somebody feels today. */
+import { addDays, daysBetween, mondayOf } from '../domain/dates.js';
 import { isWaitingForTeam, countPelvicRounds } from '../domain/practice.js';
 import { getHoldReason } from '../domain/health.js';
-import { isTrainingDue } from '../domain/life.js';
+import { getWeekly, isDayOff, isTrainingDue } from '../domain/life.js';
 import {
   DEFAULT_TIMES,
   MOST_HABITS,
@@ -12,19 +12,24 @@ import {
   getNextHabits,
   isAboutLastNight,
   isHavingAHardTime,
+  isStepLeft,
+  isWholeDay,
   rankHabits,
 } from '../domain/steps.js';
-import { getKeptDays, getStreak } from '../domain/streak.js';
-import { getTrainedDays, wantsKegels } from '../domain/training.js';
+import { getActiveDays, getKeptDays, getStreak } from '../domain/streak.js';
+import { countCardioMinutes, getCardioGoal, getCardioToday } from '../domain/targets.js';
+import { countSets, doesLift, getTrainedDays, getYogaDates, wantsKegels } from '../domain/training.js';
 import { getCheckIn, keepCheckIn } from './check-in.js';
 import { clearDrafts, getDraft, setDraft } from './drafts.js';
 import { getPelvic, getSuggestion } from './practice.js';
-import { getProfile, today } from './selectors.js';
-import { remove, restore, save, state } from './store.js';
+import { createId, getCardioMinutesThisWeek, getProfile, today } from './selectors.js';
+import { remove, restore, save, state, whenSaved } from './store.js';
 import { getTodays, getWeekLog } from './training.js';
 
 const MOOD_DRAFT = 'mood';
 const WALK_MINUTES = 10;
+/** Enough on a tired day, and on one that is different. */
+const SHORT_CARDIO = 10;
 /** Steps that also fill one of the daily plates. */
 const PLATE_OF = { water: 'drinks', veg: 'veg' };
 
@@ -46,21 +51,60 @@ export function setMood(mood) {
   const checkIn = getCheckIn();
   if (['tired', 'rough'].includes(mood)) keepCheckIn({ ...checkIn, feel: 'tired' });
   else if (checkIn.feel === 'tired') keepCheckIn({ ...checkIn, feel: 'ok' });
+  settleDay();
 }
 
 export const needsATalk = () => isHavingAHardTime(state.days, today());
+
+/** Today's workout when it was ended with too many sets left, or undefined. */
+export function getShortWorkout() {
+  const finished = Object.values(state.sessions).filter(
+    ({ date, status }) => date === today() && status === 'done',
+  );
+  return finished.some((session) => countSets(session).isEnough) ? undefined : finished[0];
+}
 
 /** Null when today is for rest, or a doctor has to say yes first. */
 function getTraining() {
   const profile = getProfile();
   const { kind, isDone } = getTodays();
   const trained = getTrainedDays(state);
-  if (trained.has(today())) return 'done';
+  if (trained.has(today())) {
+    const didYoga = getYogaDates(state.practice, today()).length > 0;
+    return !didYoga && getShortWorkout() ? 'short' : 'done';
+  }
   if (kind === 'none' || getHoldReason(profile)) return null;
   if (kind === 'yoga' && profile.care && !getSuggestion()) return null;
   const { goal, dates } = getWeekLog();
   if (dates.length >= goal.total || !isTrainingDue(profile, trained, state.days, today())) return null;
   return isDone ? 'done' : 'todo';
+}
+
+/** Cardio belongs to a plan with lifting. Everybody else has the walk as a habit. */
+export function getCardio() {
+  const profile = getProfile();
+  const life = getDay().life;
+  if (!doesLift(profile) || getHoldReason(profile)) return null;
+  if (isDayOff(profile, state.days, today()) || life === 'fasting') return null;
+  const done = Object.values(state.cardio)
+    .filter(({ date }) => date === today())
+    .reduce((sum, entry) => sum + countCardioMinutes(entry), 0);
+  const isTrainingToday = Boolean(getTraining());
+  const { goal: week, dates } = getWeekLog();
+  const trainedBefore = dates.filter((date) => date < today()).length;
+  const daysLeft = 7 - daysBetween(mondayOf(today()), today());
+  const goal = getCardioToday({
+    goal: getCardioGoal(profile) * (getWeekly(profile, today())?.isHalf ? 0.5 : 1),
+    before: getCardioMinutesThisWeek() - done,
+    isTrainingDay: isTrainingToday,
+    trainingDaysLeft: Math.min(
+      daysLeft - 1,
+      Math.max(0, week.total - trainedBefore - (isTrainingToday ? 1 : 0)),
+    ),
+    daysLeft,
+  });
+  if (!goal) return null;
+  return { done, goal: getMood() === 'tired' || life ? Math.min(goal, SHORT_CARDIO) : goal };
 }
 
 function getKegels() {
@@ -75,22 +119,56 @@ export const getSteps = () =>
     profile: getProfile(),
     day: { ...getDay(), mood: getMood() },
     training: getTraining(),
+    cardio: getCardio(),
     kegels: getKegels(),
     today: today(),
   });
 
 export const getCurrentStreak = () => getStreak(state, getProfile().rem, today());
-export const getDaysShownUp = () => getKeptDays(state);
-/** Days since the last day shown up before today, or null for somebody new. */
+export const getFinishedDays = () => getKeptDays(state);
+/** Days since anything was done before today, or null for somebody new. */
 export function getDaysAway() {
-  const last = [...getDaysShownUp()]
+  const last = [...getActiveDays(state)]
     .filter((date) => date < today())
     .sort()
     .at(-1);
   return last ? daysBetween(last, today()) : null;
 }
-export const getProgress = () => getJourney(getDaysShownUp().size);
-export const getHabitOffer = () => getNextHabits(getProfile(), getDaysShownUp().size, today());
+export const getProgress = () => getJourney(getFinishedDays().size);
+export const getHabitOffer = () => getNextHabits(getProfile(), getFinishedDays().size, today());
+
+/**
+ * Marks today as finished once every step is done, and notes what is left for the evening's notification.
+ * A finished day opens again only when something is taken back, never because the plan changed.
+ * @param {boolean} [isTakenBack]
+ */
+export function settleDay(isTakenBack = false) {
+  if (!getProfile()) return;
+  const date = today();
+  const day = state.days[date];
+  const steps = getSteps();
+  const full = isWholeDay(steps) || (day?.full && !isTakenBack) || undefined;
+  const isStarted = steps.some(({ status }) => status === 'done');
+  // Nothing that would say how somebody feels, or why they are here.
+  const open = steps.filter((step) => isStepLeft(step) && step.key !== 'kegels').map(({ key }) => key);
+  const left = !full && isStarted && getMood() !== 'rough' && open.length ? open : undefined;
+  if (full === day?.full && String(left) === String(day?.left)) return;
+  save(`days/${date}`, { ...day, date, full, left });
+}
+whenSaved(settleDay);
+
+/** Adds cardio to the log. @returns {() => void} Undo. */
+export function logCardio({ type, min, hard = false }) {
+  const date = today();
+  const before = state.days[date];
+  const key = `cardio/${createId()}`;
+  save(key, { date, type, min, hard });
+  if (min >= WALK_MINUTES) markKept('walk');
+  return () => {
+    remove(key);
+    restore(`days/${date}`, before);
+  };
+}
 
 /** Marks a step as kept from anywhere in the app. */
 export function markKept(key) {
@@ -137,7 +215,8 @@ export function getExtras() {
   const shown = getSteps().map(({ key }) => key);
   const profile = getProfile();
   return [...rankHabits(profile), ...(profile.own ?? []).map(({ id }) => id)].filter(
-    (key) => !shown.includes(key) && !isAboutLastNight(key),
+    // Cardio is the walk already.
+    (key) => !shown.includes(key) && !isAboutLastNight(key) && !(key === 'walk' && shown.includes('cardio')),
   );
 }
 

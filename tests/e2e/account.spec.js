@@ -1,5 +1,14 @@
 import { FakeSupabase } from './fake-supabase.js';
-import { completeSetup, expect, goTo, openRow, openToday, test, startWorkout } from './helpers.js';
+import {
+  finishEarly,
+  completeSetup,
+  expect,
+  goTo,
+  openRow,
+  openToday,
+  test,
+  startWorkout,
+} from './helpers.js';
 
 const EMAIL = 'one@example.com';
 const PASSWORD = 'password1';
@@ -28,6 +37,7 @@ async function logOneSet(page) {
   await page.fill('#w-0-0', '40');
   await page.locator('[data-action="workout:tick"]').first().click();
   await page.click('[data-action="workout:finish"]');
+  await finishEarly(page);
 }
 
 const savedPaths = (supabase, email = EMAIL) => [...(supabase.rowsOf(email)?.keys() ?? [])];
@@ -50,7 +60,7 @@ test('entries logged before signing up move into the account and reach other dev
   await submitAccount(laptop, 'in', EMAIL, PASSWORD);
   await expect(laptop.getByRole('heading', { level: 1 })).toContainText('Hey Sam');
   await openToday(laptop);
-  await expect(laptop.locator('#step-train')).toHaveAttribute('data-status', 'done');
+  await expect(laptop.locator('#step-train')).toContainText('1 of');
 
   await goTo(laptop, 'log');
   await openRow(laptop, 'cardio-log');

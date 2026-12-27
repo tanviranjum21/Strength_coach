@@ -49,17 +49,18 @@ export function pushCard() {
   return html`
     <section class="container section" id="push-card">
       <div class="panel">
-        <h2>Shall I nudge you?</h2>
+        <h2>Shall I push you?</h2>
         <p>
-          A start in the morning, a save before your streak ends, and one before you train or go to bed. I go
-          quiet if you do. ${needed?.[2] ?? 'You can change it under Days and reminders.'}
+          A call in the morning, one before you train, and another if your list is not finished by the
+          evening. I name what is left and what is at stake. I go quiet if you do.
+          ${needed?.[2] ?? 'You can change it under Days and reminders.'}
         </p>
         <div class="cluster">
           ${
             needed
               ? html`<a class="button button--primary" href="${needed[0]}">${needed[1]}</a>`
               : html`<button type="button" class="button button--primary" data-action="push-card:on">
-                  Yes, nudge me
+                  Yes, push me
                 </button>`
           }
           <button type="button" class="button button--link" data-action="push-card:hide">Not now</button>

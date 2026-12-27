@@ -1,6 +1,6 @@
 -- Reminders on the phone and by email. Run in Supabase after schema.sql: SQL Editor, paste, Run. Safe to run again.
--- Every 5 minutes the database looks for people whose workout starts within 30 minutes, and for people who want a nudge
--- in the morning, before their streak ends in the evening, or before bedtime.
+-- Every 5 minutes the database looks for people whose workout starts within 30 minutes, and for people who want a push
+-- in the morning, after a workout they missed, in the evening while the day is open, or before bedtime.
 -- Phone notifications work as soon as this has run. Emails also need private.setup_email(), further down.
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
@@ -64,16 +64,30 @@ language sql stable set search_path = '' as $$
     and jsonb_typeof(data->'kept') = 'object' and jsonb_path_exists(data, '$.kept.* ? (@ == true)')
 $$;
 
+-- The day from which all of a day's list has to be done. Same as WHOLE_DAYS_FROM in src/domain/streak.js.
+create or replace function private.whole_days_from() returns date language sql immutable set search_path = '' as $$ select date '2026-12-27' $$;
+
+-- Days that count. Same rule as getKeptDays() in src/domain/streak.js. The app marks a day as full.
+create or replace function private.days_kept(uid uuid) returns date[]
+language sql stable set search_path = '' as $$
+  select coalesce(array_agg(distinct d), '{}') from (
+    select d from unnest(private.trained(uid) || private.steps_kept(uid)) d where d < private.whole_days_from()
+    union all
+    select (data->>'date')::date from public.entries
+    where user_id = uid and path like 'data/users/' || uid || '/lists/days/%' and data->>'full' = 'true'
+      and data->>'date' between (current_date - 3000)::text and (current_date + 1)::text) x
+$$;
+
 -- Same rule as getStreak() in src/domain/streak.js: missing one day is fine, two in a row start it again.
 create or replace function private.day_streak(uid uuid, r jsonb, today date) returns int
 language plpgsql stable set search_path = '' as $$
-declare trained date[] := private.trained(uid); steps date[] := private.steps_kept(uid); days int[]; first_day date; d date := today; n int := 0; missed int := 0;
+declare trained date[] := private.trained(uid); kept date[] := private.days_kept(uid); days int[]; first_day date; d date := today; n int := 0; missed int := 0;
 begin
   select coalesce(array_agg(distinct x::int), '{}') into days from jsonb_array_elements_text(coalesce(r->'days', '[]')) x where x ~ '^[0-6]$';
-  select min(x) into first_day from unnest(steps) x;
-  if first_day is null then return private.streak(trained, days, (r->>'since')::date, today); end if;
+  select least(min(x), private.whole_days_from()) into first_day from unnest(private.steps_kept(uid)) x;
+  if first_day > today then return private.streak(trained, days, (r->>'since')::date, today); end if;
   while d >= first_day loop
-    if d = any (steps) or d = any (trained) then n := n + 1; missed := 0;
+    if d = any (kept) then n := n + 1; missed := 0;
     elsif d <> today then
       missed := missed + 1;
       if missed = 2 then return n; end if;
@@ -83,6 +97,44 @@ begin
   return n + private.streak(trained, days, (r->>'since')::date, first_day - 1);
 end $$;
 
+-- What the next workout is called. The names are repeated from src/domain/splits.js.
+create or replace function private.workout_name(uid uuid, p jsonb) returns text
+language plpgsql stable set search_path = '' as $$
+declare nd int := (p->>'days')::int; k int; w text;
+begin
+  -- With yoga in the week, the app decides on the day which one is up.
+  if p->>'train' = 'yoga' then return 'Your yoga'; elsif p->>'train' = 'mix' then return 'Your training'; end if;
+  -- The names below belong to the default way to split a week.
+  if coalesce(p->>'style', '') not in ('', case nd when 4 then 'ul' when 5 then 'mix' else 'full' end) then return 'Your workout'; end if;
+  select ((data->>'day')::int + 1) % nd into k from public.entries
+    where user_id = uid and path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done' and (data->>'days')::int = nd
+    order by (data->>'start')::numeric desc limit 1;
+  w := (case nd when 2 then array['Full body A','Full body B'] when 3 then array['Full body A','Full body B','Full body C']
+    when 4 then array['Upper A','Lower A','Upper B','Lower B'] when 5 then array['Upper','Lower','Push','Pull','Legs'] end)[coalesce(k, 0) + 1];
+  return coalesce(w, 'Your workout');
+end $$;
+
+-- Same rules as in src/domain/life.js and src/domain/lean.js: training moves off a marked day, and a first stretch of the
+-- programme or a week that was agreed to be lighter asks for less.
+create or replace function private.is_day_off(uid uuid, p jsonb, d date) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from public.entries where user_id = uid and path = 'data/users/' || uid || '/lists/days/' || d
+    and (data->>'life' in ('night', 'off') or (data->>'life' = 'fasting' and coalesce(p->'health', '[]') ? 't2')))
+$$;
+
+create or replace function private.week_goal(p jsonb, today date) returns int
+language plpgsql immutable set search_path = '' as $$
+declare train text := coalesce(p->>'train', 'lift'); lifts int; yoga int;
+begin
+  lifts := case when train in ('yoga', 'none') then 0 else (p->>'days')::int end;
+  yoga := case train when 'yoga' then coalesce((p->>'yogaDays')::int, 3) when 'mix' then coalesce((p->>'yogaDays')::int, 2) else 0 end;
+  if p->'prog'->>'since' is not null and (today - (p->'prog'->>'since')::date) / 7 < (case p->'prog'->>'weeks' when '8' then 2 else 3 end) then lifts := least(lifts, 2); end if;
+  return case when p->'weekly'->>'monday' = date_trunc('week', today)::date::text and p->'weekly'->>'isHalf' = 'true' then ceil((lifts + yoga) / 2.0) else lifts + yoga end;
+end $$;
+
+create or replace function private.count_days(n int) returns text
+language sql immutable set search_path = '' as $$ select n || case n when 1 then ' day' else ' days' end $$;
+
 -- What one person should be sent at a given moment, or no row. The channel is 'email' or 'push'.
 drop function if exists private.reminder_for(uuid, timestamptz);
 create or replace function private.reminder_for(uid uuid, at timestamptz, channel text)
@@ -90,7 +142,7 @@ returns table (for_day date, subject text, headline text, body text)
 language plpgsql stable set search_path = '' as $$
 declare
   p jsonb; r jsonb; l private.reminder_log; who text; days int[]; t time; now_l timestamp; today date; on_at timestamptz;
-  done date[]; n int; d date; last_sent date; start_l timestamp; hit boolean := false; nd int; k int; w text; clock text; runs text;
+  done date[]; n int; d date; last_sent date; start_l timestamp; hit boolean := false; w text; clock text; runs text; call text;
 begin
   select data into p from public.entries where user_id = uid and path = 'data/users/' || uid || '/profile';
   r := p->'rem';
@@ -115,46 +167,42 @@ begin
   n := private.day_streak(uid, r, today);
   foreach d in array array[today, today + 1] loop
     start_l := d + t;
-    if now_l < start_l - interval '30 minutes' or now_l >= start_l + interval '15 minutes' or last_sent >= d or d = any (done) then continue; end if;
+    if now_l < start_l - interval '30 minutes' or now_l >= start_l + interval '15 minutes' or last_sent >= d or d = any (done) or private.is_day_off(uid, p, d) then continue; end if;
     if extract(dow from d)::int = any (days) then hit := true; exit; end if;
   end loop;
   if not hit then return; end if;
+  -- The week's training is done, so the app has nothing to train today either.
+  if (select count(*) from unnest(done) x where x >= date_trunc('week', d)::date) >= private.week_goal(p, d) then return; end if;
 
   -- Only letters, spaces, hyphens and apostrophes, so a name cannot carry a link or markup into the email.
   select left(trim(regexp_replace(coalesce(nullif(p->>'name', ''), u.raw_user_meta_data->>'name', ''), '[^[:alpha:] ''-]', '', 'g')), 30) into who from auth.users u where u.id = uid;
-  who := coalesce(nullif(who, ''), 'there');
-  nd := (p->>'days')::int;
-  select ((data->>'day')::int + 1) % nd into k from public.entries
-    where user_id = uid and path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'done' and (data->>'days')::int = nd
-    order by (data->>'start')::numeric desc limit 1;
-  w := (case nd when 2 then array['Full body A','Full body B'] when 3 then array['Full body A','Full body B','Full body C']
-    when 4 then array['Upper A','Lower A','Upper B','Lower B'] when 5 then array['Upper','Lower','Push','Pull','Legs'] end)[coalesce(k, 0) + 1];
-  -- The names above belong to the default way to split a week.
-  if coalesce(p->>'style', '') not in ('', case nd when 4 then 'ul' when 5 then 'mix' else 'full' end) then w := null; end if;
-  -- With yoga in the week, the app decides on the day which one is up.
-  w := case p->>'train' when 'yoga' then 'Your yoga' when 'mix' then 'Your training' else coalesce(w, 'Your workout') end;
+  call := coalesce(', ' || nullif(who, ''), ''); who := coalesce(nullif(who, ''), 'there');
+  w := private.workout_name(uid, p);
   clock := to_char(t, 'HH24:MI'); runs := n || '-day streak';
   for_day := d;
   if n = 0 then
-    subject := (array['Hey ' || who || ', ' || w || ' is at ' || clock, 'Ready to start a streak, ' || who || '?', w || ' at ' || clock || '. Just show up.'])[1 + (d - date '2026-01-01') % 3];
+    subject := (array[w || ' at ' || clock || call, 'A new streak starts at ' || clock || call, 'Shoes on' || call || '. ' || w || ' at ' || clock])[1 + (d - date '2026-01-01') % 3];
     headline := 'Hey ' || who || ', it is almost time';
-    body := w || ' starts at ' || clock || '. Finish it and your streak begins.';
+    body := w || ' starts at ' || clock || '. The first five minutes are the hard ones. After that you are just training.';
   else
-    subject := (array['Keep your ' || runs || ' going, ' || who, w || ' at ' || clock || '. Just show up.', 'Hey ' || who || ', your ' || runs || ' is waiting'])[1 + (d - date '2026-01-01') % 3];
+    subject := (array[w || ' at ' || clock || '. Your ' || n || '-day streak is on the line', 'Your ' || n || '-day streak is waiting' || call, 'Shoes on' || call || '. Today can be day ' || (n + 1)])[1 + (d - date '2026-01-01') % 3];
     headline := 'Hey ' || who || ', you are on a ' || runs;
     body := w || ' starts at ' || clock || '. Not up for all of it? Say so in the app and it gets lighter.';
   end if;
   return next;
 end $$;
 
--- A nudge for the small steps: in the morning, before a streak ends in the evening, and before bedtime.
+-- The pushes between reminders: in the morning, two hours after a workout that did not happen, in the evening while the day
+-- is still open, late when a streak would end that night, and before bedtime. Each is written from what this person did.
 -- How somebody feels, their health and a private reason for being here never appear in one.
 create or replace function private.nudge_for(uid uuid, at timestamptz)
 returns table (kind text, for_day date, title text, body text)
 language plpgsql stable set search_path = '' as $$
 declare
-  p jsonb; r jsonb; l private.reminder_log; who text; now_l timestamp; today date; kept date[]; last_day date; gap int; n int; total int; on_day date;
-  morning time; bed time; habits text[]; step text; k text; d date; pick int;
+  p jsonb; r jsonb; l private.reminder_log; day jsonb; nm text; who text; now_l timestamp; today date; d date; k text;
+  active date[]; kept date[]; trained date[]; days int[]; last_day date; on_day date; gap int; n int; total int; goal int; week int;
+  morning time; bed time; t time; evening timestamp; habits text[]; todo text[]; todo_text text; step text; w text; clock text; why text; pick int;
+  lifts boolean; due boolean; at_risk boolean; is_full boolean;
 begin
   select data into p from public.entries where user_id = uid and path = 'data/users/' || uid || '/profile';
   r := p->'rem';
@@ -162,65 +210,128 @@ begin
   select * into l from private.reminder_log where user_id = uid;
   now_l := at at time zone (r->>'tz'); today := now_l::date;
   morning := coalesce(nullif(r->>'morning', ''), '08:00')::time;
+  t := coalesce(nullif(r->>'time', ''), '18:00')::time; clock := to_char(t, 'HH24:MI');
   select coalesce(array_agg(x), '{}') into habits from jsonb_array_elements_text(coalesce(p->'habits', '["water","walk"]')) x;
+  select coalesce(array_agg(distinct x::int), '{}') into days from jsonb_array_elements_text(coalesce(r->'days', '[]')) x where x ~ '^[0-6]$';
   bed := case when 'bed' = any (habits) then coalesce(nullif(p->>'bedAt', ''), '22:30')::time end;
 
+  -- Look at the clock before reading anybody's log.
   if now_l >= today + morning and now_l < today + morning + interval '30 minutes' then k := 'morning'; d := today;
-  elsif now_l::time >= time '19:30' and now_l::time < time '20:00' then k := 'evening'; d := today;
-  elsif bed is not null then
+  elsif t <= time '16:30' and now_l >= today + t + interval '2 hours' and now_l < today + t + interval '2 hours 30 minutes' then k := 'missed'; d := today;
+  elsif now_l::time >= time '21:15' and now_l::time < time '21:35' then k := 'late'; d := today;
+  elsif now_l::time >= time '19:30' and now_l::time < time '21:15' then k := 'evening'; d := today;
+  end if;
+  if bed is not null and (k is null or k in ('evening', 'late')) then
     foreach d in array array[today, today + 1] loop
-      if now_l >= d + bed - interval '30 minutes' and now_l < d + bed - interval '10 minutes' then k := 'bed'; exit; end if;
+      if now_l >= d + bed - interval '30 minutes' and now_l < d + bed - interval '10 minutes' then
+        if k is null or (l.nudges->>k)::date >= today then k := 'bed'; end if;
+        exit;
+      end if;
     end loop;
+    if k is distinct from 'bed' then d := today; end if;
   end if;
   if k is null or (l.nudges->>k)::date >= d then return; end if;
 
-  kept := private.steps_kept(uid) || private.trained(uid);
-  select max(x), count(distinct x) into last_day, total from unnest(kept) x;
+  trained := private.trained(uid); active := private.steps_kept(uid) || trained; kept := private.days_kept(uid);
+  select max(x) into last_day from unnest(active) x;
+  total := cardinality(kept); is_full := today = any (kept);
   on_day := least(to_timestamp((r->>'pushAt')::bigint / 1000.0), at)::date;
   gap := today - coalesce(last_day, on_day);
   -- Quieter the longer somebody is away, and silent after three weeks.
   if gap > 21 or (gap > 4 and (k <> 'morning' or gap not in (5, 7, 10, 14, 21))) then return; end if;
-  if k <> 'bed' and today = any (kept) then return; end if;
-  n := private.day_streak(uid, r, today);
-  if k = 'evening' and n = 0 then return; end if;
+  if k <> 'bed' and is_full then return; end if;
+  -- Nobody wants a push in the middle of a workout.
+  if k <> 'morning' and exists (select 1 from public.entries where user_id = uid and path like 'data/users/' || uid || '/lists/sessions/%' and data->>'status' = 'active' and data->>'date' = today::text) then return; end if;
 
-  select left(trim(regexp_replace(coalesce(nullif(p->>'name', ''), u.raw_user_meta_data->>'name', ''), '[^[:alpha:] ''-]', '', 'g')), 30) into who from auth.users u where u.id = uid;
-  who := coalesce(', ' || nullif(who, ''), '');
+  n := private.day_streak(uid, r, today);
+  at_risk := n > 0 and not (today - 1) = any (kept);
+  lifts := coalesce(p->>'train', '') not in ('yoga', 'none') and (p->>'hold') is distinct from 'true';
+  goal := private.week_goal(p, today);
+  select count(*) into week from unnest(trained) x where x >= date_trunc('week', today)::date;
+  -- Same days as isTrainingDay() in src/domain/steps.js, but only where somebody chose them.
+  due := goal > week and (p->>'hold') is distinct from 'true' and not today = any (trained) and not private.is_day_off(uid, p, today) and (extract(dow from today)::int = any (days)
+    or (extract(dow from today - 1)::int = any (days) and today - 1 >= (r->>'since')::date and not (today - 1) = any (trained)));
+  if k = 'missed' and not due then return; end if;
+  -- They asked for as little as possible.
+  if k in ('missed', 'late') and p->>'chat' = 'quiet' then return; end if;
+  -- Somebody who trained before breakfast needs no morning call, and one reminder about the same workout is enough.
+  if k = 'morning' and (today = any (trained) or (due and r->>'push' = 'true' and abs(extract(epoch from t - morning)) <= 5400)) then return; end if;
+  if k = 'late' and not at_risk then return; end if;
+  if k = 'evening' then
+    -- After the workout they planned, not during it.
+    evening := today + case when due and t > time '17:00' then least(t + interval '2 hours', time '20:45') else time '19:30' end;
+    if t > time '21:00' and due then evening := today + time '19:30'; end if;
+    if now_l < evening or now_l >= evening + interval '30 minutes' then return; end if;
+  end if;
+
+  select left(trim(regexp_replace(coalesce(nullif(p->>'name', ''), u.raw_user_meta_data->>'name', ''), '[^[:alpha:] ''-]', '', 'g')), 30) into nm from auth.users u where u.id = uid;
+  who := coalesce(', ' || nullif(nm, ''), '');
+  w := private.workout_name(uid, p);
+  select data into day from public.entries where user_id = uid and path = 'data/users/' || uid || '/lists/days/' || today;
+  select coalesce(array_agg(case x when 'train' then case when today = any (trained) then 'the rest of your workout' else lower(left(w, 1)) || substr(w, 2) end when 'cardio' then 'cardio' when 'walk' then 'a walk' when 'water' then 'a glass of water'
+      when 'protein' then 'protein with a meal' when 'veg' then 'one portion of veg' when 'breathe' then 'two minutes of breathing' when 'stretch' then 'two minutes of stretching' when 'outside' then 'five minutes of daylight' when 'plate' then 'one plate with half veg' when 'drink' then 'one sugary drink to swap' when 'own' then 'your own habit' when 'phone' then 'one question' when 'bed' then 'one question' when 'up' then 'one question' end), '{}')
+    into todo from (select x, min(i) i from (select case when v like 'own-%' then 'own' else v end x, i from jsonb_array_elements_text(case jsonb_typeof(day->'left') when 'array' then day->'left' else '[]' end) with ordinality y(v, i)) q
+    where x in ('train','cardio','walk','water','protein','veg','breathe','stretch','outside','plate','drink','phone','own','bed','up') group by x order by 2) z;
+  todo_text := case cardinality(todo) when 0 then null when 1 then todo[1] when 2 then todo[1] || ' and ' || todo[2] else todo[1] || ', ' || todo[2] || ' and ' || (cardinality(todo) - 2) || ' more' end;
   -- Same limits as isHabitSafe() in src/domain/steps.js.
   step := case
-    when 'water' = any (habits) and not coalesce(p->'health', '[]') ? 'heart' then 'A glass of water is enough to start.'
-    when 'walk' = any (habits) and (p->>'hold') is distinct from 'true' then 'Ten minutes of walking is enough.'
-    when 'breathe' = any (habits) then 'Two minutes of slow breathing is enough.'
-    when 'veg' = any (habits) then 'One piece of fruit is enough to start.'
-    when 'protein' = any (habits) then 'Protein with one meal is enough.'
-    else 'One small step is enough.' end;
-  pick := (d - date '2026-01-01') % 3;
+    when lifts then 'A short list and you are done.'
+    when 'walk' = any (habits) and (p->>'hold') is distinct from 'true' then 'Start with ten minutes of walking.'
+    when 'water' = any (habits) and not coalesce(p->'health', '[]') ? 'heart' then 'Start with a glass of water.'
+    when 'breathe' = any (habits) then 'Start with two minutes of slow breathing.'
+    when 'veg' = any (habits) then 'Start with one piece of fruit.'
+    when 'protein' = any (habits) then 'Start with protein in one meal.'
+    else 'Start with one small step.' end;
+  -- One closing line a day, and every third day one about the reason they came with.
+  why := ' ' || (array['Five minutes in, you will be glad you started.', 'Nobody ever regrets having done it.', 'Do it for the you of tonight.', 'Small and done beats big and planned.', 'Your body keeps count, and so do I.'])[1 + (d - date '2026-01-01') % 5];
+  if (d - date '2026-01-01') % 3 = 0 then why := coalesce(case p->>'why'
+    when 'strong' then ' Strong is built on ordinary days like this one.'
+    when 'healthy' then ' A healthy life is made of days like this one.'
+    when 'calm' then ' You always feel better after.'
+    when 'flexible' then ' Bodies that move a little every day stay easy to move.' end, why); end if;
+  pick := (d - date '2026-01-01') % 4;
   kind := k; for_day := d;
+
   if k = 'bed' then
-    title := (array['Half an hour to bedtime', 'Tomorrow starts tonight' || who, 'Time to wind down'])[1 + pick];
-    body := (array['Plug the phone in somewhere else and dim the lights.', 'Bed by ' || to_char(bed, 'HH24:MI') || '. In the morning I will ask how it went.', 'Whatever is left can wait until tomorrow.'])[1 + pick];
+    title := (array['Half an hour to bedtime', 'Tomorrow starts tonight' || who, 'Phone down' || who || '. Bed soon', 'Your bed called' || who])[1 + pick];
+    body := (array['Plug the phone in somewhere else and dim the lights.', 'Bed by ' || to_char(bed, 'HH24:MI') || '. In the morning I will ask how it went.', 'Whatever is left can wait until tomorrow.', 'Muscles grow while you sleep. Lights out by ' || to_char(bed, 'HH24:MI') || '.'])[1 + pick];
+  elsif k = 'late' then
+    title := (array['Last call for your ' || n || '-day streak' || who, 'Your ' || n || '-day streak ends tonight', 'Do not let your ' || n || '-day streak go' || who, 'Still time to save your ' || n || '-day streak'])[1 + pick];
+    body := coalesce(upper(left(todo_text, 1)) || substr(todo_text, 2) || ', and it is safe.', 'Finish today and it is safe.') || ' Not up to all of it? Tell me how you are in the app and I ask for less.';
+  elsif k = 'missed' then
+    title := (array['Did ' || clock || ' get away from you' || who || '?', w || ' is still waiting' || who, 'It is not too late' || who, 'Plan B for ' || lower(left(w, 1)) || substr(w, 2) || who || '?'])[1 + pick];
+    body := (array['Only 20 minutes left in you? Tell me at the start and I make it fit.', 'Short on time? I can make it 20 minutes.', 'A short workout beats none. I can fit it into 10 or 20 minutes.', 'Same workout, less time. Pick 20 minutes and go.'])[1 + pick]
+      || case when n > 0 then ' It keeps your ' || n || '-day streak alive.' else '' end;
+  elsif k = 'evening' and todo_text is not null then
+    title := case when at_risk then 'Tonight decides your ' || n || '-day streak' || who
+      when cardinality(todo) = 1 then (array['So close' || who || '. One thing left', 'One more to go' || who, 'You are one step away' || who, 'Do not stop at almost' || who])[1 + pick]
+      else (array['You started today' || who || '. Finish it', cardinality(todo) || ' to go' || who, 'Halfway does not count' || who, 'Good start' || who || '. Now the rest'])[1 + pick] end;
+    body := upper(left(todo_text, 1)) || substr(todo_text, 2) || '. Then today counts and your streak ' || case n when 0 then 'begins.' else 'goes to ' || (n + 1) || '.' end;
   elsif k = 'evening' then
-    title := case when gap >= 2 then 'Tonight saves your ' || n || case n when 1 then ' day' else ' days' end else 'There is still time today' || who end;
-    body := step || ' Rough day? Choosing to rest counts too.';
-  elsif total = 0 then
-    title := 'Good morning. Day one is here' || who; body := step;
+    title := case when at_risk then 'Tonight decides your ' || n || '-day streak' || who
+      when due then (array[w || ' is still on the list' || who, 'The hardest part is starting' || who, 'Future you is asking' || who, 'Got 20 minutes' || who || '?'])[1 + pick]
+      else (array['I have not seen you today' || who, 'Today is still open' || who, 'Your streak is asking for you' || who, 'Five minutes to spare' || who || '?'])[1 + pick] end;
+    if n = 0 and pick = 2 and not due then title := 'A good evening to begin' || who; end if;
+    body := case when due then 'I can fit ' || lower(left(w, 1)) || substr(w, 2) || ' into 20 minutes.' else step end
+      || case when n > 0 then ' Finish today and your streak goes to ' || (n + 1) || '.' else ' Finish today and a new streak begins.' end;
+  elsif total = 0 and last_day is null and gap <= 1 then
+    title := 'Day one' || who || '. Let us go';
+    body := case when due then w || ' at ' || clock || ', and a few small steps.' else step end || ' Finish today’s list and your streak begins.';
   elsif gap >= 5 then
-    title := (array['No catching up' || who || '. Just today', 'Your ' || total || case total when 1 then ' day is' else ' days are' end || ' still yours', 'Life happens' || who || '. Start again small'])[1 + pick];
-    body := step || ' Nothing you missed has to be made up.';
-  elsif gap >= 2 and n > 0 then
-    title := 'Yesterday got away. That is fine'; body := step || ' It keeps your ' || n || case n when 1 then ' day.' else ' days.' end;
-  elsif gap >= 2 then
-    title := 'A fresh start' || who; body := step;
+    title := (array['No catching up' || who || '. Just today', case when total > 1 then 'Your ' || total || ' finished days still count' || who else 'Shall we try again' || who || '?' end, 'Life happens' || who || '. Back to it', 'I kept your place' || who])[1 + pick];
+    body := 'One easy day is all it takes to be back. ' || step;
+  elsif at_risk then
+    title := (array['Yesterday got away' || who || '. Today cannot', 'Keep your ' || n || '-day streak alive' || who, 'Save your ' || n || '-day streak' || who, 'One miss is fine' || who || '. Two is not'])[1 + pick];
+    body := case when due then w || ' at ' || clock || '.' else step end || ' Finish today and your streak goes to ' || (n + 1) || '.';
   elsif total + 1 in (3, 7, 14, 21, 30, 45, 66, 100, 150, 200, 365) then
-    title := 'Today makes ' || (total + 1) || ' days' || who; body := step || ' Then a milestone is yours.';
+    title := 'Today makes ' || (total + 1) || ' finished days' || who;
+    body := case when due then w || ' at ' || clock || ', then the rest of your list.' else step end || ' A milestone is waiting at the end.';
+  elsif due then
+    title := (array[w || ' today' || who, 'Today is a training day' || who, 'Get your kit ready' || who, case when n > 0 then 'Day ' || (n + 1) || who || '. ' || w else 'A new streak starts with ' || lower(left(w, 1)) || substr(w, 2) end])[1 + pick];
+    body := w || ' at ' || clock || '. It is number ' || (week + 1) || ' of ' || goal || ' this week.' || why;
   else
-    title := (array['Good morning' || who || '. Day ' || (total + 1), n || case n when 1 then ' day' else ' days' end || ' in a row. Here is today', 'One small step' || who])[1 + pick];
-    body := step || case p->>'why'
-      when 'strong' then ' Strong is built on ordinary days like this one.'
-      when 'healthy' then ' A healthier life is made of mornings like this.'
-      when 'calm' then ' Take the day one breath at a time.'
-      when 'flexible' then ' A body that moves a little each day stays easier to move.'
-      else ' The rest of the day is yours.' end;
+    title := (array['Good morning' || who || case when n > 0 then '. ' || private.count_days(n) || ' and counting' else '' end, case when n > 0 then 'Make it ' || (n + 1) || ' today' || who else 'A new streak starts today' || who end, 'Easy day today' || who, 'Small steps today' || who])[1 + pick];
+    body := case when goal > 0 and week >= goal then 'All ' || goal || ' sessions done this week. ' when goal > 0 and lifts then 'No workout today. ' else '' end || step || why;
   end if;
   return next;
 end $$;

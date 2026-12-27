@@ -32,6 +32,28 @@ export function getCardioPlan(profile, today) {
   return { goal, sessions, minutes: Math.ceil(goal / sessions / 5) * 5 };
 }
 
+const CARDIO_ON_A_TRAINING_DAY = { usual: 10, more: 15 };
+const MUCH_CARDIO = 120;
+const LONGEST_CARDIO = 40;
+
+/**
+ * Today's part of the weekly cardio: a short one after training, and the rest of it on the days between.
+ * @param {object} options
+ * @param {number} options.goal Minutes a week.
+ * @param {number} options.before Minutes this week before today, so that the target stays put during the day.
+ * @param {number} options.trainingDaysLeft This week, after today.
+ * @param {number} options.daysLeft This week, today included.
+ * @returns {number} Minutes, or 0 when the week's cardio is done.
+ */
+export function getCardioToday({ goal, before, isTrainingDay, trainingDaysLeft, daysLeft }) {
+  const left = goal - before;
+  if (left <= 0) return 0;
+  const short = CARDIO_ON_A_TRAINING_DAY[goal > MUCH_CARDIO ? 'more' : 'usual'];
+  if (isTrainingDay) return short;
+  const share = (left - short * trainingDaysLeft) / Math.max(1, daysLeft - trainingDaysLeft);
+  return Math.min(LONGEST_CARDIO, Math.max(10, Math.ceil(share / 5) * 5));
+}
+
 /** Grams a day, to the nearest 5. Lower per kilo where kidney trouble is more common. */
 export function getProteinGoal(profile, latestWeight) {
   if (!latestWeight) return null;

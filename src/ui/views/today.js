@@ -2,7 +2,8 @@
 import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
 import { LIFE, TIME_NAMES, greet, replyToKept, replyToMood, replyToSkip } from '../../content/coach.js';
 import { OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
-import { formatClockTime, pluralize } from '../../content/format.js';
+import { formatClockTime, formatList, parseNumber, pluralize } from '../../content/format.js';
+import { CARDIO_TYPES } from '../../content/options.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
 import {
@@ -10,20 +11,21 @@ import {
   JOURNEY_TEXT,
   MOODS,
   SKIPPED_REPLIES,
+  STEP_NOTES,
   getHabitName,
   getShortName,
   getStepText,
 } from '../../content/steps.js';
 import { estimateMinutes, getPace } from '../../domain/check-in.js';
-import { DAY_MS, parseDateKey } from '../../domain/dates.js';
+import { DAY_MS, addDays, parseDateKey } from '../../domain/dates.js';
 import { getHoldReason } from '../../domain/health.js';
 import { canStartLean, getProgrammeFor } from '../../domain/lean.js';
 import { isDayOff } from '../../domain/life.js';
 import { getFlowSeconds } from '../../domain/practice.js';
-import { buildWeek, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
+import { buildWeek, getFinishedSessions, getNextWorkoutIndex, isLighterWeek } from '../../domain/schedule.js';
 import { getSizes } from '../../domain/sizes.js';
-import { getHabitKeys, getWhys, isAboutLastNight } from '../../domain/steps.js';
-import { doesLift, doesYoga } from '../../domain/training.js';
+import { getHabitKeys, getWhys, isAboutLastNight, isStepLeft } from '../../domain/steps.js';
+import { countSets, doesLift, doesYoga } from '../../domain/training.js';
 import { giveReason, isKeepingReasons, noteAsked, setAskWhy, shouldAskWhy } from '../../services/barriers.js';
 import { getCheckIn, planToday } from '../../services/check-in.js';
 import {
@@ -40,15 +42,18 @@ import { getActiveSession, getName, getProfile, today } from '../../services/sel
 import {
   addHabit,
   answerStep,
+  getCardio,
   getCurrentStreak,
   getDaysAway,
-  getDaysShownUp,
+  getFinishedDays,
   getExtras,
   getHabitOffer,
   getMood,
   getProgress,
+  getShortWorkout,
   getSteps,
   getTimes,
+  logCardio,
   needsATalk,
   pickForToday,
   postponeHabit,
@@ -58,7 +63,7 @@ import { state } from '../../services/store.js';
 import { getTodays, getWeekLog } from '../../services/training.js';
 import { barbell } from '../components/barbell.js';
 import { stageNotice } from '../components/care.js';
-import { progressBar } from '../components/fields.js';
+import { progressBar, selectOptions } from '../components/fields.js';
 import { holdNotice } from '../components/health.js';
 import { icon } from '../components/icons.js';
 import { installCard } from '../components/install-card.js';
@@ -66,7 +71,7 @@ import { nameForm } from '../components/name-form.js';
 import { pushCard } from '../components/push-card.js';
 import { flame, weekRow } from '../components/streak.js';
 import { trainingOffer } from '../components/training-choice.js';
-import { onActions } from '../events.js';
+import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate, renderInPlace } from '../router.js';
 import { showToast } from '../toast.js';
@@ -195,14 +200,31 @@ function sizeList(index, workout) {
   `;
 }
 
+function getNextWorkout(profile) {
+  return buildWeek(profile)[getNextWorkoutIndex(profile, state.sessions) % profile.days];
+}
+
+/** A workout that was ended early can be picked up again on the same day. */
+function shortWorkoutCard(session) {
+  const { done, total, needed } = countSets(session);
+  return card(
+    `${pluralize(needed - done, 'set')} to go`,
+    `You did ${done} of ${total} sets of ${session.name}. Finish it and the workout counts.`,
+    html`<div class="cluster">
+      ${button('workout:reopen', 'Back to the workout', { value: session.id, kind: 'primary', id: 'workout-reopen' })}
+      ${button('step:skip', 'Not today', { kind: 'link', value: 'train' })}
+    </div>`,
+  );
+}
+
 function liftCard(profile, isMix) {
   const week = buildWeek(profile);
   const workout = week[getNextWorkoutIndex(profile, state.sessions) % profile.days];
   const isLighter = isLighterWeek(profile, state.sessions);
   const detail =
     getMood() === 'tired'
-      ? 'We make it lighter and shorter. Turning up is the part that counts.'
-      : `How much do you want to do? Every size counts.${isLighter ? ' It is a lighter week.' : ''} ${getTimeLine()}`;
+      ? 'We make it lighter and shorter, and it counts in full.'
+      : `How much do you want to do? Every size counts, once it is finished.${isLighter ? ' It is a lighter week.' : ''} ${getTimeLine()}`;
   return card(
     `Today is ${workout.name}`,
     detail,
@@ -234,16 +256,18 @@ function yogaCard(profile, isMix) {
   );
 }
 
-/** There is always an easier way to keep the day. */
+/** On a tired day there is an easier way. On any other day the smallest size is the easy one. */
 const otherWays = (instead) => html`
   <div class="cluster">
     ${instead && button(instead[1], instead[0], { kind: 'link', id: 'instead' })}
-    ${button('step:lighter', 'Something lighter', { kind: 'link' })}
+    ${getMood() === 'tired' && button('step:lighter', 'Something lighter', { kind: 'link' })}
     ${button('step:skip', 'Not today', { kind: 'link', value: 'train' })}
   </div>
 `;
 
 function trainCard(profile) {
+  const short = getShortWorkout();
+  if (short) return shortWorkoutCard(short);
   const { kind } = getTodays();
   const isMix = doesLift(profile) && doesYoga(profile);
   return kind === 'yoga' ? yogaCard(profile, isMix) : liftCard(profile, isMix);
@@ -276,14 +300,42 @@ function trainAnyway(profile) {
   `;
 }
 
+function cardioCard() {
+  const { done, goal } = getCardio();
+  const left = goal - done;
+  const didTrain = getSteps().some(({ key, status }) => key === 'train' && status === 'done');
+  return card(
+    done ? `${left} minutes of cardio to go` : `Cardio, ${goal} minutes`,
+    `${didTrain ? 'You are warm already. ' : ''}Go at a pace where you can talk but not sing. Split it up if you like.`,
+    html`
+      <form class="cardio-step" data-form="cardio-step">
+        <label class="field">
+          What
+          <select id="cardio-step-type" name="type">
+            ${selectOptions(CARDIO_TYPES.map((type) => ({ value: type, label: type })))}
+          </select>
+        </label>
+        <label class="field">
+          Minutes
+          <input id="cardio-step-minutes" name="minutes" inputmode="numeric" value="${left}" />
+        </label>
+        <button class="button button--primary button--large">Done</button>
+      </form>
+      <div class="cluster">${button('step:skip', 'Not today', { value: 'cardio', kind: 'link' })}</div>
+    `,
+  );
+}
+
 function gentleCard({ canGoBack }) {
   const profile = getProfile();
   const isOnHold = Boolean(getHoldReason(profile));
   const canDoYoga = !isOnHold && profile.care && getSuggestion();
-  const options = ['breathe', canDoYoga && 'yoga', !isOnHold && 'outside', 'rest'].filter(Boolean);
+  const options = ['breathe', canDoYoga && 'yoga', !isOnHold && 'outside', !canGoBack && 'rest'].filter(
+    Boolean,
+  );
   return card(
     canGoBack ? 'Something lighter' : 'What would help today?',
-    canGoBack ? 'Any of these keeps your day.' : null,
+    canGoBack ? 'Do one of these in place of the workout, and it counts.' : null,
     html`
       ${!canGoBack && trainAnyway(profile)}
       ${optionList(
@@ -319,6 +371,7 @@ function habitCard(key) {
 function stepCard({ key }) {
   if (key === 'gentle') return gentleCard({ canGoBack: false });
   if (key === 'train') return wantsLighter ? gentleCard({ canGoBack: true }) : trainCard(getProfile());
+  if (key === 'cardio') return cardioCard();
   if (key !== 'kegels') return habitCard(key);
   return card(
     'Do one round of Kegels',
@@ -368,7 +421,10 @@ function reasonCard() {
   );
 }
 
-/** What fits the reason for not training. Leaving it is always one of the answers. */
+/**
+ * What fits the reason for not training. Leaving it is always one of the answers. Something gentle takes the place of
+ * the workout only for somebody who is worn out or hurt.
+ */
 function getAlternatives(reason) {
   const profile = getProfile();
   const small = doesLift(profile) && [
@@ -388,10 +444,10 @@ function getAlternatives(reason) {
   const lists = {
     tired: [yoga, gentle('breathe'), small],
     stress: [gentle('breathe'), gentle('outside'), small],
-    time: [small, yoga, gentle('breathe')],
+    time: [small, yoga],
     pain: [around, gentle('breathe')],
-    fancy: [yoga, gentle('outside'), small],
-    other: [small, yoga, gentle('outside')],
+    fancy: [yoga, small],
+    other: [small, yoga],
   };
   return lists[reason].filter(Boolean);
 }
@@ -445,28 +501,48 @@ const activeCard = (session) => {
   );
 };
 
+/** Everything was answered, but not everything was done. There is still time. */
+function unfinishedCard(steps) {
+  const left = steps.filter(isStepLeft);
+  const streak = getCurrentStreak();
+  const away = getFinishedDays().has(addDays(today(), -1));
+  const names = formatList(left.map(({ key }) => getStepName(key).toLowerCase()));
+  const stakes = !streak
+    ? 'A streak begins with a finished day.'
+    : away
+      ? `One day off is fine. Two in a row and your ${pluralize(streak, 'day')} start again.`
+      : `Yesterday was off too, so your ${pluralize(streak, 'day')} end tonight unless today is finished.`;
+  return card(
+    'Today does not count yet',
+    `Still to do: ${names}. ${stakes}`,
+    html`<div class="cluster">
+      ${button('step:open', `Do it now: ${getStepName(left[0].key).toLowerCase()}`, { value: left[0].key, kind: 'primary', id: 'step-pick-up' })}
+    </div>`,
+  );
+}
+
 /** The end of the day: what it added up to, and permission to stop. */
 function doneCard(steps) {
-  const total = getDaysShownUp().size;
-  const streak = getCurrentStreak();
-  if (!getDaysShownUp().has(today())) {
+  if (steps.some(isStepLeft) && getMood() !== 'rough') return unfinishedCard(steps);
+  if (!getFinishedDays().has(today())) {
+    const streak = getCurrentStreak();
     return card(
-      'Not every day has room',
+      'Rest well',
       streak
-        ? `Your ${pluralize(streak, 'day')} are safe if you come back tomorrow.`
-        : 'Come back tomorrow. One step is enough.',
+        ? `Your ${pluralize(streak, 'day')} are waiting. One gentle thing tomorrow is enough.`
+        : 'Come back tomorrow. One gentle thing is enough.',
       null,
     );
   }
+  const total = getFinishedDays().size;
+  const streak = getCurrentStreak();
   const [name, words] = JOURNEY_TEXT[total] ?? [];
-  const didTrain = steps.some(({ key, status }) => key === 'train' && status === 'done');
   const { bedAt } = getTimes();
   const tonight =
     getHabitKeys(getProfile()).includes('bed') && `Tonight, be in bed by ${formatClockTime(bedAt)}.`;
   return card(
-    name ? `${name}. You are done for today` : 'You are done for today',
-    words ??
-      `That makes ${pluralize(total, 'day')} you showed up. ${didTrain ? 'Rest well.' : 'You can put the phone down now.'}`,
+    name ? `${name}. Day finished` : 'Day finished',
+    html`${words} That is <b>${pluralize(streak, 'day')} in a row</b>. You can put the phone down now.`,
     tonight && html`<p>${tonight}</p>`,
   );
 }
@@ -484,49 +560,110 @@ function quoteOfTheDay() {
   `;
 }
 
-const STATUS_NAMES = { done: 'done', skipped: 'not today', open: 'to do' };
+const STATUS_NAMES = { done: 'done', skipped: 'not done', open: 'to do' };
 
-const stepList = (steps, current) => html`
-  <section class="container section" aria-label="Today's steps">
-    <ol class="day-steps">
-      ${steps.map(
-        ({ key, status }) => html`
-          <li>
-            <button
-              type="button"
-              class="day-steps__item"
-              id="step-${key}"
-              data-action="step:open"
-              data-value="${key}"
-              data-status="${status}"
-              aria-current="${key === current?.key ? 'step' : 'false'}"
-            >
-              <span class="day-steps__mark">${status === 'done' && icon('check')}</span>
-              <span class="day-steps__name"
-                >${getShortName(key, getProfile())}<span class="visually-hidden"
-                  >, ${STATUS_NAMES[status]}</span
-                ></span
+function getStepName(key) {
+  if (key !== 'train') return getShortName(key, getProfile());
+  const profile = getProfile();
+  const { kind, isDone } = getTodays();
+  if (isDone && kind !== 'yoga') {
+    return getFinishedSessions(state.sessions).find(({ date }) => date === today())?.name ?? 'Workout';
+  }
+  return kind === 'yoga' ? 'Yoga' : getNextWorkout(profile).name;
+}
+
+/** The size of a step, so the whole day can be seen in one look. */
+function getStepNote(key) {
+  if (key === 'cardio') {
+    const { done, goal } = getCardio();
+    return done && done < goal ? `${done} of ${goal} min` : `${goal} min`;
+  }
+  if (key !== 'train') return STEP_NOTES[key]?.(getTimes());
+  const profile = getProfile();
+  const short = getShortWorkout();
+  if (short) return `${countSets(short).done} of ${pluralize(countSets(short).total, 'set')}`;
+  const { kind, isDone } = getTodays();
+  if (isDone) return '';
+  if (kind === 'yoga')
+    return profile.care ? `${Math.round(getFlowSeconds(getChosenFlow().flow) / 60)} min` : '';
+  // The size that is marked on the card, or all of it.
+  const full = estimateMinutes(getNextWorkout(profile).slots, { pace: getPace(state.sessions) });
+  const size = getSizes(profile, full).find((one) => one.key === getSuggestedSize()?.size);
+  return `${size && size.time !== 'full' ? size.time : full} min`;
+}
+
+/** The whole day as a path: what is done, what is up, and what comes after it. */
+function stepList(steps, current) {
+  const left = steps.filter(isStepLeft).length;
+  const streak = getCurrentStreak();
+  return html`
+    <section class="container section" aria-labelledby="day-title">
+      <div class="cluster cluster--apart">
+        <h2 class="day-title" id="day-title">Today’s path</h2>
+        <span>${steps.length - left} of ${steps.length} done</span>
+      </div>
+      <ol class="day-steps">
+        ${steps.map(
+          ({ key, status }) => html`
+            <li>
+              <button
+                type="button"
+                class="day-steps__item"
+                id="step-${key}"
+                data-action="step:open"
+                data-value="${key}"
+                data-status="${status}"
+                aria-current="${key === current?.key ? 'step' : 'false'}"
               >
+                <span class="day-steps__mark">${status === 'done' && icon('check')}</span>
+                <b>${getStepName(key)}</b>
+                <span class="day-steps__note">${getStepNote(key)}</span>
+                <span class="visually-hidden">, ${STATUS_NAMES[status]}</span>
+              </button>
+            </li>
+          `,
+        )}
+        ${
+          steps[0]?.key !== 'gentle' &&
+          getExtras().length > 0 &&
+          html`<li>
+            <button type="button" class="day-steps__item" id="step-add" data-action="step:add">
+              <span class="day-steps__mark day-steps__mark--add" aria-hidden="true">+</span>
+              <span>Add something</span>
             </button>
-          </li>
-        `,
-      )}
+          </li>`
+        }
+      </ol>
       ${
-        steps[0]?.key !== 'gentle' &&
-        getExtras().length > 0 &&
-        html`<li>
-          <button type="button" class="day-steps__item" id="step-add" data-action="step:add">
-            <span class="day-steps__mark day-steps__mark--add" aria-hidden="true">+</span>
-            <span>Add</span>
-          </button>
-        </li>`
+        left > 0 &&
+        html`<p class="day-steps__goal">
+          ${flame(true)} ${left === 1 ? 'One more' : `${left} more`} and your streak
+          ${streak ? `goes to ${streak + 1}` : 'begins'}.
+        </p>`
       }
-    </ol>
-  </section>
-`;
+    </section>
+  `;
+}
+
+/** What the day still asks for once this workout is over. */
+export const getAfterWorkout = () =>
+  getSteps()
+    .filter(({ key, status }) => key === 'cardio' && status === 'open')
+    .map(({ key }) => [getStepName(key), getStepNote(key)]);
+
+/** What to do after a workout or yoga, for the screens that follow one. */
+export function nextStepButton() {
+  const next = getSteps().find(({ status }) => status === 'open');
+  const isFinished = getFinishedDays().has(today());
+  return html`
+    <button type="button" class="button button--accent button--large" data-action="go:today">
+      ${next ? `Next: ${[getStepName(next.key), getStepNote(next.key)].filter(Boolean).join(', ')}` : isFinished ? 'Finish the day' : 'Back to today'}
+    </button>
+  `;
+}
 
 export function journeyLine() {
-  const total = getDaysShownUp().size;
+  const total = getFinishedDays().size;
   const { next, share } = getProgress();
   if (!next) return null;
   return html`
@@ -547,7 +684,7 @@ function habitOffer() {
     <section class="container section" id="habit-offer">
       <h2>Ready for one more?</h2>
       <p>
-        You have kept this up for ${pluralize(getDaysShownUp().size, 'day')}. Add one small thing from
+        You have kept this up for ${pluralize(getFinishedDays().size, 'day')}. Add one small thing from
         tomorrow, or stay as you are.
       </p>
       ${optionList(
@@ -683,9 +820,9 @@ export const todayView = {
     const steps = getSteps();
     const mood = getMood();
     const open = steps.filter(({ status }) => status === 'open');
-    const current = steps.find(({ key, status }) => key === selected && status !== 'done') ?? open[0];
+    const current = steps.find((step) => step.key === selected && isStepLeft(step)) ?? open[0];
     const isAskingMood = !active && !mood && open.length > 0;
-    const done = steps.filter(({ status }) => status === 'done').length;
+    const done = steps.length - steps.filter(isStepLeft).length;
     const streak = getCurrentStreak();
     const plates =
       !isAskingMood && !active && barbell(done, steps.length, { animate: isFreshPlate ? 'last' : null });
@@ -749,13 +886,20 @@ function showCard() {
   $('#next-step h2')?.focus({ preventScroll: true });
 }
 
-export function keep(key) {
-  const undo = answerStep(key, true);
+/** Says where the day stands after a step. */
+function celebrate(undo) {
   isFreshPlate = true;
   const steps = getSteps();
-  const done = steps.filter(({ status }) => status === 'done').length;
-  moveOn(`Kept. ${done} of ${steps.length} today.`, undo);
+  const left = steps.filter(isStepLeft).length;
+  moveOn(
+    left
+      ? `Done. ${steps.length - left} of ${steps.length} today.`
+      : `Day finished. ${pluralize(getCurrentStreak(), 'day')} in a row.`,
+    undo,
+  );
 }
+
+export const keep = (key) => celebrate(answerStep(key, true));
 
 /** Breathing is a habit of its own, and also a gentle way to keep a hard day. */
 function startBreathing(step) {
@@ -854,6 +998,7 @@ onActions({
       chooseLightYoga();
       return navigate('yoga');
     }
+    if (value === 'rest') return moveOn('Rested. That is allowed.', answerStep('gentle', false));
     keep('gentle');
   },
   'habit-offer:add'({ dataset: { value } }) {
@@ -872,5 +1017,13 @@ onActions({
   'habit-offer:later'() {
     postponeHabit();
     renderInPlace(null);
+  },
+});
+
+onForms({
+  'cardio-step'(form) {
+    const min = Math.round(parseNumber(form.elements.minutes.value) ?? 0);
+    if (min < 1 || min > 1000) return showToast('Enter the minutes, from 1 to 1000.');
+    celebrate(logCardio({ type: form.elements.type.value, min }));
   },
 });

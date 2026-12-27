@@ -12,6 +12,7 @@ import {
   isTrainingDay,
   rankHabits,
   suggestStart,
+  isWholeDay,
 } from '../../src/domain/steps.js';
 import { getStreak } from '../../src/domain/streak.js';
 import { getTodaysTraining, getWeekGoal } from '../../src/domain/training.js';
@@ -158,4 +159,35 @@ it('has no training for somebody who wants small habits only', () => {
   const profile = person({ train: 'none' });
   assert.equal(getWeekGoal(profile).total, 0);
   assert.equal(getTodaysTraining(profile, { sessions: {}, practice: {} }, TODAY).kind, 'none');
+});
+
+describe('a whole day', () => {
+  const day = (kept) => ({ kept });
+  const lifter = { habits: ['bed', 'water', 'walk'], habitsFrom: '2026-01-01' };
+  const options = { profile: lifter, training: 'todo', cardio: { done: 0, goal: 10 }, today: TODAY };
+
+  it('puts cardio after the workout, in place of the walk', () => {
+    const keys = getDaySteps(options).map(({ key }) => key);
+    assert.deepEqual(keys, ['bed', 'water', 'train', 'cardio']);
+  });
+
+  it('is not made by one tap', () => {
+    assert.equal(isWholeDay(getDaySteps({ ...options, day: day({ water: true }) })), false);
+  });
+
+  it('needs every step, but takes an honest no about last night', () => {
+    const done = { ...options, training: 'done', cardio: { done: 10, goal: 10 } };
+    assert.equal(isWholeDay(getDaySteps({ ...done, day: day({ bed: false, water: true }) })), true);
+    assert.equal(isWholeDay(getDaySteps({ ...done, day: day({ bed: true, water: false }) })), false);
+    assert.equal(
+      isWholeDay(getDaySteps({ ...done, training: 'short', day: day({ bed: true, water: true }) })),
+      false,
+    );
+  });
+
+  it('is one gentle thing when the day is rough, and never only rest', () => {
+    const rough = (gentle) => getDaySteps({ ...options, day: { mood: 'rough', kept: { gentle } } });
+    assert.equal(isWholeDay(rough(true)), true);
+    assert.equal(isWholeDay(rough(false)), false);
+  });
 });

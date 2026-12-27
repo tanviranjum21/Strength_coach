@@ -18,7 +18,7 @@ import { getLiftedKilos } from '../../domain/milestones.js';
 import { countYogaMinutes, isPelvic } from '../../domain/practice.js';
 import { doesLift, doesYoga, getWeekGoal, getYogaDates, wantsKegels } from '../../domain/training.js';
 import { getYogaMinutesThisWeek } from '../../services/practice.js';
-import { getDaysShownUp } from '../../services/steps.js';
+import { getFinishedDays } from '../../services/steps.js';
 import { getYogaDatesThisWeek } from '../../services/training.js';
 import { figures } from '../components/plan-summary.js';
 import { milestoneList } from '../components/milestones.js';
@@ -85,10 +85,10 @@ const emptyState = (profile) => html`
   </section>
 `;
 
-const daysHero = (total = getDaysShownUp().size) => html`
+const daysHero = (total = getFinishedDays().size) => html`
   <section class="hero">
     <div class="container section">
-      <h1>You showed up ${pluralize(total, 'day')}</h1>
+      <h1>${pluralize(total, 'day')} finished</h1>
       <p class="lead"><a class="hero__link" href="#journey">See your path</a></p>
     </div>
   </section>

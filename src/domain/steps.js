@@ -138,11 +138,12 @@ export function isTrainingDay(profile, trained, today) {
  * @param {object} options
  * @param {{ mood?: string, kept?: Record<string, boolean>, extra?: string[], dropped?: string[] }} options.day
  *   `extra` was picked for today only, and `dropped` was swapped for something else.
- * @param {'todo'|'done'|null} options.training Null on a rest day or on hold.
+ * @param {'todo'|'short'|'done'|null} options.training Null on a rest day or on hold. `short` is a workout ended early.
+ * @param {{ done: number, goal: number }|null} options.cardio Minutes today. Takes the place of the walk.
  * @param {{ done: number, rounds: number }|null} options.kegels
  * @returns {DayStep[]}
  */
-export function getDaySteps({ profile, day = {}, training = null, kegels = null, today }) {
+export function getDaySteps({ profile, day = {}, training = null, cardio = null, kegels = null, today }) {
   const { kept = {}, mood, extra = [], dropped = [] } = day;
   // One gentle thing is the whole of a rough day.
   if (mood === 'rough')
@@ -155,23 +156,36 @@ export function getDaySteps({ profile, day = {}, training = null, kegels = null,
       !(profile.newHabit?.key === key && profile.newHabit.from > today),
   );
   const added = extra.filter((key) => !habits.includes(key) && isHabitSafe(key, profile));
-  habits = [...habits, ...added].filter((key) => !dropped.includes(key));
-  if (!training && !kegels && !habits.length) habits = ['breathe'];
+  habits = [...habits, ...added].filter((key) => !dropped.includes(key) && !(cardio && key === 'walk'));
+  if (!training && !cardio && !kegels && !habits.length) habits = ['breathe'];
 
   const steps = habits.map((key) => ({ key, status: getStatus(kept[key]) }));
+  const exercise = [];
   if (training) {
     const status = training === 'done' || kept.gentle ? 'done' : getStatus(kept.train);
-    const lastSmall = steps.findLastIndex(({ key }) =>
-      ['bed', 'up', 'phone', 'water', 'breathe'].includes(key),
-    );
-    steps.splice(lastSmall + 1, 0, { key: 'train', status });
+    exercise.push({ key: 'train', status });
   }
+  if (cardio) {
+    const status = cardio.done >= cardio.goal ? 'done' : kept.cardio === false ? 'skipped' : 'open';
+    exercise.push({ key: 'cardio', status });
+  }
+  const lastSmall = steps.findLastIndex(({ key }) =>
+    ['bed', 'up', 'phone', 'water', 'breathe'].includes(key),
+  );
+  steps.splice(lastSmall + 1, 0, ...exercise);
   if (kegels) {
     const status = kegels.done >= kegels.rounds ? 'done' : kept.kegels === false ? 'skipped' : 'open';
     steps.push({ key: 'kegels', status });
   }
   return steps;
 }
+
+/** Last night cannot be done over, so an honest no is enough. Everything else has to be done. */
+export const isStepLeft = ({ key, status }) =>
+  isAboutLastNight(key) ? status === 'open' : status !== 'done';
+
+/** What makes a day count: everything it asked for, and never only an answer. */
+export const isWholeDay = (steps) => !steps.some(isStepLeft) && steps.some(({ status }) => status === 'done');
 
 /** One more habit, once the ones they have are holding. */
 export function getNextHabits(profile, totalDays, today) {
@@ -183,7 +197,7 @@ export function getNextHabits(profile, totalDays, today) {
     .slice(0, 3);
 }
 
-/** Days since they began, counted in days they showed up. A break never takes one back. */
+/** Days since they began, counted in finished days. A break never takes one back. */
 export const JOURNEY_DAYS = [1, 3, 7, 14, 21, 30, 45, 66, 100, 150, 200, 365];
 
 export function getJourney(totalDays) {

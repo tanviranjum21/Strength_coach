@@ -1,7 +1,7 @@
 /** The Sunday letter: what one week added up to, and one change for the next. */
 import { getPattern } from './barriers.js';
 import { addDays, mondayOf, weekdayOf } from './dates.js';
-import { getKeptDays } from './streak.js';
+import { getActiveDays } from './streak.js';
 import { getTrainedDays } from './training.js';
 
 const LONGEST_LOOK_BACK = 26;
@@ -44,7 +44,7 @@ export function getLetter(log, today, { goal, day }) {
   const monday = getLetterMonday(today);
   const sunday = addDays(monday, 6);
   const isInWeek = (date) => date >= monday && date <= sunday;
-  const kept = getKeptDays(log);
+  const kept = getActiveDays(log);
   // Nothing to say to somebody who began after it.
   if (![...kept].some((date) => date <= sunday)) return null;
   const trainedDays = getTrainedDays(log);

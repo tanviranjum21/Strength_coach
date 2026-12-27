@@ -176,6 +176,7 @@ test('a shift worker with high blood pressure: nights move training, and a late 
   await expectNoSidewaysScroll(page);
   await openToday(page);
   await expect(page.locator('#step-train')).toHaveCount(0);
+  await expect(page.locator('#step-cardio')).toHaveCount(0);
   await expect(page.locator('.today__links')).toContainText('Night shift today, so training waits');
 
   await goTo(page, 'week');

@@ -5,11 +5,11 @@
 import { addDays } from './dates.js';
 import { needsGentlePlan } from './health.js';
 import { getFinishedSessions } from './schedule.js';
+import { countSets } from './training.js';
 
 export const SIZE_KEYS = ['small', 'mid', 'full'];
 const RECENT_WORKOUTS = 6;
 const FEWEST_WORKOUTS = 3;
-const FINISHED_SHARE = 0.75;
 const DAYS_AWAY = 3;
 const SKIPS_IN_A_WEEK = 2;
 
@@ -29,16 +29,11 @@ export const getSizes = (profile, fullMinutes) =>
     ({ time }) => time === 'full' || time < fullMinutes,
   );
 
-function wasFinished({ ex }) {
-  const sets = ex.flatMap((entry) => entry.sets);
-  return sets.filter(({ done }) => done).length >= sets.length * FINISHED_SHARE;
-}
-
 /** What the last few workouts say, once there are enough of them. */
 function learnFromWorkouts(sessions) {
   const recent = getFinishedSessions(sessions)
     .slice(0, RECENT_WORKOUTS)
-    .map((session) => ({ size: getSizeOf(session.checkIn?.time), isWhole: wasFinished(session) }));
+    .map((session) => ({ size: getSizeOf(session.checkIn?.time), isWhole: countSets(session).isEnough }));
   if (recent.length < FEWEST_WORKOUTS) return null;
   const countWhole = (size) => recent.filter((one) => one.size === size && one.isWhole).length;
   const full = recent.filter(({ size }) => size === 'full');

@@ -1,4 +1,5 @@
 import {
+  finishEarly,
   choose,
   completeSetup,
   expect,
@@ -70,11 +71,12 @@ test('logs a workout, with rest timer, summary and undo', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#w-0-0')).toHaveValue('40');
   await page.click('[data-action="workout:finish"]');
+  await finishEarly(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('done');
   await expect(page.locator('#rest')).toBeHidden();
   await page.click('[data-action="go:today"]');
   await openToday(page);
-  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'done');
+  await expect(page.locator('#step-train')).toHaveAttribute('data-status', 'open');
 
   await goTo(page, 'progress');
   await page.click('#progress-tab-log');
@@ -141,8 +143,16 @@ test('the profile shows gains, and a name survives a change of setup', async ({ 
   expect((await getSaved(page)).profile.name).toBe('Mia');
 });
 
-test('workout days drive the streak', async ({ page }) => {
-  await openWithLog(page, { profile: { ...profile, name: 'Mia' }, build: buildMonth });
+test('finished days drive the streak', async ({ page }) => {
+  await openWithLog(page, {
+    profile: { ...profile, name: 'Mia' },
+    build: (state, lib) => {
+      for (let ago = 1; ago <= 12; ago++) {
+        const date = lib.addDays(lib.toDateKey(), -ago);
+        state.days[date] = { date, kept: { water: true }, full: true };
+      }
+    },
+  });
   await expect(page.locator('.streak-chip .figure')).toHaveText('12');
   await page.click('.streak-chip');
   await page.click('[data-action="streak:choose-days"]');

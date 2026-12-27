@@ -16,21 +16,21 @@ const GREETINGS = {
   gentle: {
     first: () => 'This is day one. We keep it small.',
     back: () => 'It is good to see you. Nothing to catch up on. We start with today.',
-    missed: (streak) => `Yesterday got away, and that is fine. Today keeps your ${days(streak)}.`,
-    streak: (streak) => `${days(streak)} so far. Here is today.`,
-    fresh: () => 'A new start, one small step.',
+    missed: (streak) => `Yesterday got away. Finish today and your ${days(streak)} are safe.`,
+    streak: (streak) => `${days(streak)} in a row. Finish today to make it ${streak + 1}.`,
+    fresh: () => 'Finish everything on today’s list and your streak begins.',
   },
   direct: {
     first: () => 'Day one. Pick one thing and do it.',
     back: () => 'You are back. Start with today.',
-    missed: (streak) => `One step today keeps your ${days(streak)}.`,
-    streak: (streak) => `${days(streak)}. Next one.`,
-    fresh: () => 'New start. One step.',
+    missed: (streak) => `Finish today or lose your ${days(streak)}.`,
+    streak: (streak) => `${days(streak)}. Make it ${streak + 1}.`,
+    fresh: () => 'New start. Finish today’s list.',
   },
   facts: {
     first: () => 'Day 1.',
     back: () => 'New count from today. Your total days stay.',
-    missed: (streak) => `Streak: ${days(streak)}. It ends if today is missed.`,
+    missed: (streak) => `Streak: ${days(streak)}. It ends if today is not finished.`,
     streak: (streak) => `Streak: ${days(streak)}.`,
     fresh: () => 'Streak: 0 days.',
   },
@@ -39,14 +39,14 @@ const GREETINGS = {
 const REPLIES = {
   gentle: { kept: KEPT_REPLIES, moods: MOOD_REPLIES, skipped: SKIPPED_REPLY },
   direct: {
-    kept: ['Done. Next.', 'Good. Keep going.', 'That counts.', 'Solid.'],
+    kept: ['Done. Next.', 'Good. Keep going.', 'Do not stop now.', 'Solid.'],
     moods: {
       good: 'Good. Use it.',
       ok: 'OK is enough. Start.',
       tired: 'Then go light. Turn up anyway, or rest.',
-      rough: 'Your call today: train, one gentle thing, or rest. All count.',
+      rough: 'Your call: train or one gentle thing, and today counts. Or rest.',
     },
-    skipped: 'Fine. Tomorrow.',
+    skipped: 'Left for now. Do it later and today counts.',
   },
   facts: {
     kept: ['Logged.'],
@@ -54,9 +54,9 @@ const REPLIES = {
       good: 'Noted.',
       ok: 'Noted.',
       tired: 'Noted. Weights are lower today.',
-      rough: 'Noted. Training, one gentle thing or rest all count today.',
+      rough: 'Noted. Training or one gentle thing finishes today. Rest is a day off.',
     },
-    skipped: 'Logged as not today.',
+    skipped: 'Not done yet. Today is still open.',
   },
 };
 

@@ -42,6 +42,15 @@ export const getYogaDates = (practice, since = '') => [
   ),
 ];
 
+/** A workout counts for the day once most of its sets are ticked, so one can be left out for a sore joint. */
+const ENOUGH_SETS = 0.75;
+export function countSets({ ex }) {
+  const sets = ex.flatMap((entry) => entry.sets);
+  const done = sets.filter((set) => set.done).length;
+  const needed = Math.ceil(sets.length * ENOUGH_SETS);
+  return { done, total: sets.length, needed, isEnough: done >= needed };
+}
+
 /** Every day with a workout or yoga. Kegels are too short to count. supabase/reminders.sql repeats this. */
 export const getTrainedDays = ({ sessions, practice = {} }) =>
   new Set([...getFinishedSessions(sessions).map(({ date }) => date), ...getYogaDates(practice)]);
