@@ -55,7 +55,7 @@ import {
   setMood,
 } from '../../services/steps.js';
 import { state } from '../../services/store.js';
-import { getTodays } from '../../services/training.js';
+import { getTodays, getWeekLog } from '../../services/training.js';
 import { barbell } from '../components/barbell.js';
 import { stageNotice } from '../components/care.js';
 import { progressBar } from '../components/fields.js';
@@ -614,6 +614,7 @@ function leanLine() {
   const lean = getMyLeanWeek();
   if (!lean) return null;
   const { id, weeks, week, part, isOver } = lean;
+  const { goal, lifts } = getWeekLog();
   return html`
     <a class="journey-line" id="lean-line" href="#lean">
       <span class="cluster cluster--apart">
@@ -623,6 +624,14 @@ function leanLine() {
         >
       </span>
       ${progressBar(isOver ? 1 : week / weeks)}
+      ${
+        !isOver &&
+        goal.lifts > 0 &&
+        html`<span
+          >${lifts.length} of ${pluralize(goal.lifts, 'workout')} done this week.
+          <u>See the exercises</u></span
+        >`
+      }
     </a>
   `;
 }
@@ -701,10 +710,11 @@ export const todayView = {
       </section>
       <div class="container--narrow today__rest">
         ${holdNotice(profile)} ${talkNotice()} ${!isAskingMood && !active && stepList(steps, current)}
+        ${!active && getMyLeanWeek() && html`<section class="container section">${leanLine()}</section>`}
         ${!active && !isAskingMood && [letterCard(), trialCard(), leanOffer()]}
         ${!active && !isAskingMood && done > 0 && getOffer()}
         <section class="container section today__links">
-          ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${leanLine()} ${journeyLine()}
+          ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${journeyLine()}
           <div class="cluster cluster--apart">
             <a href="#habits">My habits</a>
             <a href="#week">My week</a>

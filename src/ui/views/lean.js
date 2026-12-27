@@ -1,7 +1,8 @@
 /** "Lose fat, keep strength": who it is for, where somebody is, and strength next to the scales. */
-import { formatNumber, pluralize } from '../../content/format.js';
+import { formatNumber, formatShortDate, pluralize } from '../../content/format.js';
 import { LENGTH_TEXT, OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
 import { getHabitName } from '../../content/steps.js';
+import { addDays } from '../../domain/dates.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, hasCondition } from '../../domain/health.js';
 import {
@@ -18,7 +19,7 @@ import { MOST_HABITS, getHabitKeys, getWhys, isHabitSafe } from '../../domain/st
 import { doesLift } from '../../domain/training.js';
 import { getMyLeanWeek, setLeanLength, setScales, startLean, stopLean } from '../../services/coach.js';
 import { getBodyUnit, getProfile, today } from '../../services/selectors.js';
-import { getDaysShownUp, toggleHabit } from '../../services/steps.js';
+import { answerStep, getDaysShownUp, toggleHabit } from '../../services/steps.js';
 import { state } from '../../services/store.js';
 import { setTraining } from '../../services/training.js';
 import { progressBar, segmented } from '../components/fields.js';
@@ -30,6 +31,8 @@ import {
   readSafety,
   safetyQuestions,
 } from '../components/programme.js';
+import { holdNotice } from '../components/health.js';
+import { firstWorkout, startButton, thisWeek, todaysHabits } from '../components/this-week.js';
 import { onActions, onChanges, onForms, onInputs } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate, renderInPlace } from '../router.js';
@@ -41,11 +44,12 @@ let isNotForThem = false;
 /** Kept only while the page is open, because of the safety answers. */
 let draft = { weeks: USUAL_LENGTH };
 
-const hero = (title, lead) => html`
+const hero = (title, lead, action = null) => html`
   <section class="hero">
     <div class="container container--narrow section">
       <h1>${title}</h1>
       <p class="lead">${lead}</p>
+      ${action && html`<div class="cluster">${action}</div>`}
     </div>
   </section>
 `;
@@ -85,9 +89,10 @@ function joinForm() {
               ${safetyQuestions(safety)}`
           }
           <p class="form-error" id="error-lean" role="alert"></p>
-          <button class="button button--primary button--large">Start week one</button>
+          <button class="button button--primary button--large">Join and start week 1</button>
         </form>
       </section>
+      ${firstWorkout()}
       <section class="container section">
         <h2>What the ${weeks} weeks look like</h2>
         ${partList({ id, weeks })}
@@ -126,8 +131,10 @@ function progress({ prog, unit, hideScales }) {
   const days = [...getDaysShownUp()].filter((date) => date >= prog.since).length;
   return html`
     <section class="container section">
-      <h2>What counts</h2>
-      <p class="lead">You showed up on ${pluralize(days, 'day')} since you started.</p>
+      <h2>Your progress</h2>
+      <p class="lead">
+        ${days ? `You showed up on ${pluralize(days, 'day')} since you started.` : 'Your first workout or habit starts the count.'}
+      </p>
       <h3>Strength</h3>
       ${
         lifts.length
@@ -171,7 +178,7 @@ function habits({ id, part }) {
   const chosen = getHabitKeys(profile);
   return html`
     <section class="container section">
-      <h2>Pick a habit for these weeks</h2>
+      <h2>Choose your habits for these weeks</h2>
       <p>One is enough. None is fine too.</p>
       ${PART_HABITS[id][part.key]
         .filter((key) => isHabitSafe(key, profile))
@@ -200,10 +207,17 @@ function programme() {
   const { id, weeks, week, part, isOver } = lean;
   const text = isOver ? OVER_TEXT : getPartText(id, part.key);
   return html`
-    ${hero(isOver ? text.name : `Week ${week} of ${weeks}: ${text.name.toLowerCase()}`, text.words)}
+    ${hero(isOver ? text.name : `Week ${week} of ${weeks}: ${text.name.toLowerCase()}`, text.words, !isOver && startButton())}
     <div class="container--narrow today__rest">
       <section class="container section">
         ${progressBar(isOver ? 1 : week / weeks)}
+        ${
+          !isOver &&
+          html`<p id="lean-joined">
+            <b>You are in.</b> ${PROGRAMMES[id].name}, from ${formatShortDate(profile.prog.since)} to
+            ${formatShortDate(addDays(profile.prog.since, weeks * 7 - 1))}.
+          </p>`
+        }
         ${
           isOver &&
           html`<div class="cluster" id="lean-again">
@@ -229,14 +243,6 @@ function programme() {
           </p>`
         }
         ${
-          !doesLift(profile) &&
-          !getHoldReason(profile) &&
-          html`<p>
-            Strength training is a big part of why this works.
-            <a href="#profile">Add two short sessions</a> when you are ready.
-          </p>`
-        }
-        ${
           part.key === 'dip' &&
           !isOver &&
           html`<p class="cluster">
@@ -245,7 +251,7 @@ function programme() {
           </p>`
         }
       </section>
-      ${progress(profile)} ${habits(lean)}
+      ${holdNotice(profile)} ${!isOver && [thisWeek(), todaysHabits()]} ${progress(profile)} ${habits(lean)}
       <section class="container section">
         <h2>The whole ${weeks} weeks</h2>
         ${partList({ id, weeks, since: profile.prog.since, current: isOver ? null : part.key })}
@@ -285,6 +291,13 @@ addEventListener('hashchange', () => {
   draft = { weeks: draft.weeks };
 });
 
+/** Setup never asked people without training about equipment or experience. */
+function addLifting(message) {
+  setTraining(getProfile().train === 'yoga' ? 'mix' : 'lift');
+  navigate('setup');
+  showToast(message);
+}
+
 onForms({
   'lean-join'() {
     const id = getOffered();
@@ -304,10 +317,7 @@ onForms({
     startLean(id, draft.weeks);
     window.scrollTo(0, 0);
     if (id === 'life' || doesLift(before) || getHoldReason(before)) return renderInPlace(null);
-    // Strength is half of it, and setup never asked them about equipment or experience.
-    setTraining(before.train === 'yoga' ? 'mix' : 'lift');
-    navigate('setup');
-    showToast('Started. Now check your days and equipment for lifting.');
+    addLifting('You are in. Now check your days and equipment for lifting.');
   },
 });
 
@@ -333,6 +343,15 @@ onChanges({
 });
 
 onActions({
+  'lean:lift': () => addLifting('Added. Now check your days and equipment for lifting.'),
+  'lean:keep'({ dataset: { value } }) {
+    const undo = answerStep(value, true);
+    renderInPlace(null);
+    showToast('Kept.', () => {
+      undo();
+      renderInPlace();
+    });
+  },
   'lean:length'({ dataset }) {
     setLeanLength(Number(dataset.value));
     renderInPlace();

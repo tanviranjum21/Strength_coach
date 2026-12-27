@@ -1538,6 +1538,29 @@ body.is-practising {
 
 .facts,
 .week-days,
+#this-week > * + * {
+  margin-top: var(--space-4);
+}
+
+.programme-workout summary {
+  padding-block: var(--space-3);
+  font-weight: 600;
+}
+
+.programme-kept {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 3rem;
+}
+
+.programme-kept .icon,
+#week-done .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-primary-text);
+}
+
 .lean-parts {
   display: grid;
   gap: var(--space-5);

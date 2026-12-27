@@ -5,6 +5,7 @@ import {
   getSaved,
   goTo,
   openToday,
+  openWithLog,
   startSetup,
   test,
 } from './helpers.js';
@@ -91,4 +92,91 @@ test('no programme for somebody it is not safe for, and no need to have one', as
   expect(JSON.stringify(profile)).not.toContain('lean-');
   await openToday(page);
   await expect(page.locator('#lean-offer')).toHaveCount(0);
+});
+
+const MEMBER = {
+  name: 'Sara',
+  whys: ['weight'],
+  why: 'weight',
+  habits: ['water', 'walk'],
+  habitsFrom: '2026-01-01',
+  train: 'lift',
+  level: 'new',
+  days: 3,
+  eq: 'g',
+  focus: 'fat',
+  unit: 'kg',
+  sore: [],
+  health: [],
+  check: { sym: 'no' },
+  swaps: {},
+  since: '2026-01-01',
+};
+
+test('joining shows the exercises, and one tap starts the first workout', async ({ page }) => {
+  await openWithLog(page, { profile: MEMBER, build: () => {} });
+  await goTo(page, 'lean');
+  await expect(page.locator('#first-workout .exercise-row').first()).toBeVisible();
+  await choose(page, 'lean-not', 'no');
+  await choose(page, 'lean-meds', 'no');
+  await page.click('text=Join and start week 1');
+  await expect(page.locator('#lean-joined')).toContainText('You are in.');
+  await expect(page.locator('#week-count')).toContainText('0 of 2 workouts');
+  await expect(page.locator('#next-workout .exercise-row').first()).toBeVisible();
+  await expect(page.locator('#next-workout')).toContainText('20 minutes');
+  await expect(page.locator('.programme-workout')).toHaveCount(1);
+  await page.click('.programme-workout summary');
+  await expect(page.locator('.programme-workout .exercise-row').first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await page.click('#programme-keep-water');
+  await expect(page.locator('.programme-kept')).toHaveCount(1);
+  const planned = await page.locator('#next-workout .exercise-row h3').allTextContents();
+  await page.click('#programme-start');
+  await expect(page).toHaveURL(/#check-in/);
+  await page.click('[data-action="check-in:start"]');
+  await expect(page).toHaveURL(/#workout/);
+  const { sessions } = await getSaved(page);
+  expect(Object.values(sessions)[0].ex).toHaveLength(planned.length);
+  await goTo(page, 'lean');
+  await expect(page.locator('#programme-start')).toHaveText('Continue workout');
+});
+
+test('a finished workout counts, and the next one is up', async ({ page }) => {
+  await openWithLog(page, {
+    profile: { ...MEMBER, prog: { id: 'lean', weeks: 12, since: '2026-01-01' } },
+    build: (state, lib) => {
+      state.profile.prog.since = lib.toDateKey();
+      const date = lib.toDateKey();
+      state.sessions[date] = {
+        id: date,
+        date,
+        start: Date.now() - 3_600_000,
+        last: Date.now(),
+        day: 0,
+        days: 3,
+        name: 'Workout one',
+        unit: 'kg',
+        status: 'done',
+        ex: [{ id: 'bsq', sets: [{ w: 40, r: 8, done: true }] }],
+      };
+    },
+  });
+  await goTo(page, 'lean');
+  await expect(page.locator('#week-count')).toContainText('1 of 2 workouts');
+  await expect(page.locator('#week-done')).toContainText('Workout one');
+  await expect(page.locator('#next-workout')).toContainText('Workout 2');
+});
+
+test('without training in the plan, adding workouts is one tap', async ({ page }) => {
+  const prog = { id: 'life', weeks: 12, since: '2026-01-01' };
+  await openWithLog(page, {
+    profile: { ...MEMBER, whys: ['healthy'], why: 'healthy', train: 'none', prog },
+    build: (state, lib) => void (state.profile.prog.since = lib.toDateKey()),
+  });
+  await goTo(page, 'lean');
+  await expect(page.locator('#programme-start')).toHaveCount(0);
+  await page.click('[data-action="lean:lift"]');
+  await expect(page).toHaveURL(/#setup/);
+  expect((await getProfile(page)).train).toBe('lift');
 });

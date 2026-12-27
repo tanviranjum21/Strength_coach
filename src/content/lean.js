@@ -19,8 +19,8 @@ export const LENGTH_TEXT = {
 const PARTS = {
   start: {
     name: 'Start small',
-    lean: 'Two short sessions a week, and one food habit. That is all for now.',
-    life: 'Two short sessions a week, and one small habit. That is all for now.',
+    lean: 'Two short workouts a week, and one food habit. That is all for now.',
+    life: 'Two short workouts a week, and one small habit. That is all for now.',
   },
   build: {
     name: 'Build',
