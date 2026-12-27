@@ -3,6 +3,7 @@ import { addDays, daysBetween, mondayOf } from '../domain/dates.js';
 import { isWaitingForTeam, countPelvicRounds } from '../domain/practice.js';
 import { getHoldReason } from '../domain/health.js';
 import { getWeekly, isDayOff, isTrainingDue } from '../domain/life.js';
+import { getMovedTo } from '../domain/pause.js';
 import {
   DEFAULT_TIMES,
   MOST_HABITS,
@@ -64,6 +65,13 @@ export function getShortWorkout() {
   return finished.some((session) => countSets(session).isEnough) ? undefined : finished[0];
 }
 
+/** A workout that somebody moved to today, or undefined. */
+export function getMoved() {
+  const profile = getProfile();
+  const canTrain = doesLift(profile) && !isDayOff(profile, state.days, today());
+  return canTrain ? getMovedTo(state.sessions, today()) : undefined;
+}
+
 /** Null when today is for rest, or a doctor has to say yes first. */
 function getTraining() {
   const profile = getProfile();
@@ -74,6 +82,8 @@ function getTraining() {
     return !didYoga && getShortWorkout() ? 'short' : 'done';
   }
   if (kind === 'none' || getHoldReason(profile)) return null;
+  if (getDay().pause === 'moved') return null;
+  if (getMoved()) return 'todo';
   if (kind === 'yoga' && profile.care && !getSuggestion()) return null;
   const { goal, dates } = getWeekLog();
   if (dates.length >= goal.total || !isTrainingDue(profile, trained, state.days, today())) return null;
@@ -89,7 +99,8 @@ export function getCardio() {
   const done = Object.values(state.cardio)
     .filter(({ date }) => date === today())
     .reduce((sum, entry) => sum + countCardioMinutes(entry), 0);
-  const isTrainingToday = Boolean(getTraining());
+  // Moving the workout does not turn the day into a long cardio day.
+  const isTrainingToday = Boolean(getTraining()) || Boolean(getDay().pause);
   const { goal: week, dates } = getWeekLog();
   const trainedBefore = dates.filter((date) => date < today()).length;
   const daysLeft = 7 - daysBetween(mondayOf(today()), today());

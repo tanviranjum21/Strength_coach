@@ -17,12 +17,14 @@ export function isDayOff(profile, days, date) {
 /** Like isTrainingDay(), but a chosen day that was marked off moves to the next free one. */
 export function isTrainingDue(profile, trained, days, today) {
   if (isDayOff(profile, days, today)) return false;
-  if (isTrainingDay(profile, trained, today)) return true;
+  // A workout that moved to a day of its own was not missed.
+  const settled = new Set([...trained, ...Object.keys(days).filter((date) => days[date].pause === 'moved')]);
+  if (isTrainingDay(profile, settled, today)) return true;
   const { days: chosen, since } = profile.rem;
   for (let ago = 1; ago <= LONGEST_GAP; ago++) {
     const day = addDays(today, -ago);
     if (!isDayOff(profile, days, day)) return false;
-    if (chosen.includes(weekdayOf(day)) && day >= since && !trained.has(day)) return true;
+    if (chosen.includes(weekdayOf(day)) && day >= since && !settled.has(day)) return true;
   }
   return false;
 }

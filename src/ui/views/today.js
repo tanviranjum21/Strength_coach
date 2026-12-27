@@ -2,7 +2,14 @@
 import { REASON_REPLIES, REASON_TEXT, SIZES, SIZE_REASONS } from '../../content/barriers.js';
 import { LIFE, TIME_NAMES, greet, replyToKept, replyToMood, replyToSkip } from '../../content/coach.js';
 import { OVER_TEXT, PROGRAMMES, getPartText } from '../../content/lean.js';
-import { formatClockTime, formatList, parseNumber, pluralize } from '../../content/format.js';
+import {
+  formatClockTime,
+  formatDay,
+  formatList,
+  formatTime,
+  parseNumber,
+  pluralize,
+} from '../../content/format.js';
 import { CARDIO_TYPES } from '../../content/options.js';
 import { PROGRAMME_TEXT } from '../../content/practice.js';
 import { QUOTES } from '../../content/quotes.js';
@@ -37,6 +44,15 @@ import {
   isLetterNew,
 } from '../../services/coach.js';
 import { setDraft } from '../../services/drafts.js';
+import {
+  askForTime,
+  dropMoved,
+  getHalfway,
+  getLaterTime,
+  isOnBreak,
+  moveWorkout,
+  takeBreak,
+} from '../../services/pause.js';
 import { getSuggestion } from '../../services/practice.js';
 import { getActiveSession, getName, getProfile, today } from '../../services/selectors.js';
 import {
@@ -49,6 +65,7 @@ import {
   getExtras,
   getHabitOffer,
   getMood,
+  getMoved,
   getProgress,
   getShortWorkout,
   getSteps,
@@ -68,12 +85,15 @@ import { holdNotice } from '../components/health.js';
 import { icon } from '../components/icons.js';
 import { installCard } from '../components/install-card.js';
 import { nameForm } from '../components/name-form.js';
+import { breakCard, movedAwayNote, movedCard, moveCard, pauseCard } from '../components/halfway.js';
 import { pushCard } from '../components/push-card.js';
+import { button, card, optionList } from '../components/step-card.js';
 import { flame, weekRow } from '../components/streak.js';
 import { trainingOffer } from '../components/training-choice.js';
 import { onActions, onForms } from '../events.js';
 import { $, html } from '../html.js';
 import { navigate, renderInPlace } from '../router.js';
+import { stopRest } from '../rest-timer.js';
 import { showToast } from '../toast.js';
 import { chooseLightYoga, getChosenFlow } from './yoga.js';
 
@@ -86,50 +106,16 @@ let isFreshPlate = false;
 let skipped = null;
 /** Choosing something for today, in place of `insteadOf` or on top. @type {{ insteadOf?: string }|null} */
 let picking = null;
+/** Choosing another day for a workout that was left halfway. */
+let isMoving = false;
 
 function resetCard() {
   selected = null;
   wantsLighter = false;
   skipped = null;
   picking = null;
+  isMoving = false;
 }
-
-const button = (action, label, { value = '', kind = 'accent', id = '' } = {}) => html`
-  <button
-    type="button"
-    class="button button--${kind} ${kind === 'link' ? '' : 'button--large'}"
-    data-action="${action}"
-    data-value="${value}"
-    id="${id || `${action.replace(':', '-')}${value && `-${value}`}`}"
-  >
-    ${label}
-  </button>
-`;
-
-const card = (title, detail, buttons) => html`
-  <div class="next-step" id="next-step">
-    <h2 tabindex="-1">${title}</h2>
-    ${detail && html`<p>${detail}</p>`} ${buttons}
-  </div>
-`;
-
-const optionList = (action, options) => html`
-  <div class="tap-list">
-    ${options.map(
-      ([value, name, detail]) => html`
-        <button
-          type="button"
-          class="tap-list__item"
-          id="${action.replace(':', '-')}-${value}"
-          data-action="${action}"
-          data-value="${value}"
-        >
-          <b>${name}</b>${detail && html`<span>${detail}</span>`}
-        </button>
-      `,
-    )}
-  </div>
-`;
 
 /* What the coach says first */
 
@@ -204,19 +190,6 @@ function getNextWorkout(profile) {
   return buildWeek(profile)[getNextWorkoutIndex(profile, state.sessions) % profile.days];
 }
 
-/** A workout that was ended early can be picked up again on the same day. */
-function shortWorkoutCard(session) {
-  const { done, total, needed } = countSets(session);
-  return card(
-    `${pluralize(needed - done, 'set')} to go`,
-    `You did ${done} of ${total} sets of ${session.name}. Finish it and the workout counts.`,
-    html`<div class="cluster">
-      ${button('workout:reopen', 'Back to the workout', { value: session.id, kind: 'primary', id: 'workout-reopen' })}
-      ${button('step:skip', 'Not today', { kind: 'link', value: 'train' })}
-    </div>`,
-  );
-}
-
 function liftCard(profile, isMix) {
   const week = buildWeek(profile);
   const workout = week[getNextWorkoutIndex(profile, state.sessions) % profile.days];
@@ -267,7 +240,9 @@ const otherWays = (instead) => html`
 
 function trainCard(profile) {
   const short = getShortWorkout();
-  if (short) return shortWorkoutCard(short);
+  if (short) return pauseCard(short);
+  const moved = getMoved();
+  if (moved) return movedCard(moved);
   const { kind } = getTodays();
   const isMix = doesLift(profile) && doesYoga(profile);
   return kind === 'yoga' ? yogaCard(profile, isMix) : liftCard(profile, isMix);
@@ -492,15 +467,6 @@ const pickCard = () =>
 
 const moodCard = () => card('How are you today?', null, optionList('mood:choose', Object.entries(MOODS)));
 
-const activeCard = (session) => {
-  const ticked = session.ex.flatMap(({ sets }) => sets).filter(({ done }) => done).length;
-  return card(
-    'Carry on with your workout',
-    `${session.name} is in progress, ${ticked} sets ticked.`,
-    html`<div class="cluster">${button('workout:resume', 'Continue workout', { kind: 'primary' })}</div>`,
-  );
-};
-
 /** Everything was answered, but not everything was done. There is still time. */
 function unfinishedCard(steps) {
   const left = steps.filter(isStepLeft);
@@ -523,6 +489,7 @@ function unfinishedCard(steps) {
 
 /** The end of the day: what it added up to, and permission to stop. */
 function doneCard(steps) {
+  if (isOnBreak()) return breakCard();
   if (steps.some(isStepLeft) && getMood() !== 'rough') return unfinishedCard(steps);
   if (!getFinishedDays().has(today())) {
     const streak = getCurrentStreak();
@@ -565,6 +532,8 @@ const STATUS_NAMES = { done: 'done', skipped: 'not done', open: 'to do' };
 function getStepName(key) {
   if (key !== 'train') return getShortName(key, getProfile());
   const profile = getProfile();
+  const moved = getMoved();
+  if (moved) return moved.name;
   const { kind, isDone } = getTodays();
   if (isDone && kind !== 'yoga') {
     return getFinishedSessions(state.sessions).find(({ date }) => date === today())?.name ?? 'Workout';
@@ -580,7 +549,7 @@ function getStepNote(key) {
   }
   if (key !== 'train') return STEP_NOTES[key]?.(getTimes());
   const profile = getProfile();
-  const short = getShortWorkout();
+  const short = getShortWorkout() ?? getMoved();
   if (short) return `${countSets(short).done} of ${pluralize(countSets(short).total, 'set')}`;
   const { kind, isDone } = getTodays();
   if (isDone) return '';
@@ -794,7 +763,8 @@ function leanOffer() {
 }
 
 function getMainCard({ active, isAskingMood, steps, current }) {
-  if (active) return activeCard(active);
+  if (isMoving) return moveCard(getHalfway() ?? getMoved());
+  if (active) return pauseCard(active);
   if (isAskingMood) return moodCard();
   if (picking) return pickCard();
   if (skipped) return skipped.reason ? alternativesCard(skipped) : reasonCard();
@@ -851,7 +821,7 @@ export const todayView = {
         ${!active && !isAskingMood && [letterCard(), trialCard(), leanOffer()]}
         ${!active && !isAskingMood && done > 0 && getOffer()}
         <section class="container section today__links">
-          ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${journeyLine()}
+          ${!isAskingMood && !active && weekRow()} ${dayOffNote()} ${movedAwayNote()} ${journeyLine()}
           <div class="cluster cluster--apart">
             <a href="#habits">My habits</a>
             <a href="#week">My week</a>
@@ -985,6 +955,34 @@ onActions({
     moveOn(insteadOf ? 'Swapped for today.' : 'Added for today.', undo);
     selected = value;
     showCard();
+  },
+  'pause:time'() {
+    const time = formatTime(getLaterTime());
+    const undo = askForTime(getHalfway());
+    stopRest();
+    moveOn(`Take your time. See you at ${time}.`, undo);
+  },
+  'pause:break'() {
+    const undo = takeBreak(getHalfway());
+    stopRest();
+    moveOn('Break it is. What you did is saved.', undo);
+  },
+  'pause:move'() {
+    resetCard();
+    isMoving = true;
+    showCard();
+  },
+  'pause:back'() {
+    isMoving = false;
+    showCard();
+  },
+  'pause:day'({ dataset: { value } }) {
+    const undo = moveWorkout(getHalfway() ?? getMoved(), value);
+    stopRest();
+    moveOn(`Moved to ${formatDay(value)}.`, undo);
+  },
+  'pause:drop'() {
+    moveOn('Let go. We carry on with the plan.', dropMoved(getMoved()));
   },
   'step:breathe': () => startBreathing('breathe'),
   'step:lighter'() {

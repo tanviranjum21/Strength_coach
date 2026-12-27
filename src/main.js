@@ -1,6 +1,7 @@
 /** Starts the app. */
 import './analytics.js';
-import { connect, notice, userId } from './services/store.js';
+import { isLeftAlone } from './domain/pause.js';
+import { connect, isReady, notice, userId } from './services/store.js';
 import { account } from './services/account.js';
 import { hasUpdate, onUpdateChange, startOffline, updateNow, wasJustUpdated } from './services/offline.js';
 import { refreshPush } from './services/push.js';
@@ -10,7 +11,7 @@ import { listenForEvents, onActions } from './ui/events.js';
 import { $, html } from './ui/html.js';
 import { closeMenu, setUpMenu } from './ui/menu.js';
 import { startRestClock } from './ui/rest-timer.js';
-import { getCurrentView, registerViews, render } from './ui/router.js';
+import { getCurrentView, navigate, registerViews, render } from './ui/router.js';
 import { showToast } from './ui/toast.js';
 import { accountView } from './ui/views/account.js';
 import { breatheView } from './ui/views/breathe.js';
@@ -125,6 +126,14 @@ addEventListener('hashchange', () => {
   render();
   window.scrollTo(0, 0);
   showUpdate();
+});
+
+/** A tapped notification can ask something that is on Today. Somebody in the middle of a set is left alone. */
+navigator.serviceWorker?.addEventListener('message', ({ data }) => {
+  if (data?.open !== 'today' || !isReady) return;
+  const session = getActiveSession();
+  const isBusy = isMidTask() && !(session && isLeftAlone(session, Date.now()));
+  if (!isBusy) navigate('today');
 });
 
 onUpdateChange(showUpdate);

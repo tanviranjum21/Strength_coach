@@ -60,13 +60,16 @@ self.addEventListener('push', (event) => {
   );
 });
 
-/** Goes back to the app if it is open, without disturbing a workout. */
+/** Goes back to the app if it is open, and tells it what was asked. The app decides whether that can wait. */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const { url } = event.notification.data;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const [open] = windows;
-      return open ? open.focus() : self.clients.openWindow(event.notification.data.url);
+      if (!open) return self.clients.openWindow(url);
+      if (url.includes('#')) open.postMessage({ open: url.split('#')[1] });
+      return open.focus();
     }),
   );
 });

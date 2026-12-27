@@ -22,6 +22,7 @@ const FASTING_ADVICE =
 
 function dayRow(date) {
   const life = state.days[date]?.life;
+  const moved = Object.values(state.sessions).find(({ status, to }) => status === 'moved' && to === date);
   const hasDiabetes = life === 'fasting' && hasCondition(getProfile(), 't2');
   return html`
     <li class="week-day">
@@ -31,6 +32,7 @@ function dayRow(date) {
       <select id="life-${date}" name="${date}" data-change="week:mark">
         ${selectOptions(OPTIONS, life ?? '')}
       </select>
+      ${moved && html`<p class="small">You finish ${moved.name} on this day.</p>`}
       ${life && html`<p class="small">${hasDiabetes ? FASTING_ADVICE : LIFE[life].effect}</p>`}
     </li>
   `;

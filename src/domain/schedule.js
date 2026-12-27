@@ -154,7 +154,11 @@ export function getFinishedSessions(sessions) {
 /** Workouts are done in order, whatever day of the week it is. */
 export function getNextWorkoutIndex(profile, sessions) {
   const style = getStyle(profile);
-  const last = getFinishedSessions(sessions).find(
+  // One that moved to another day keeps its turn, so the next one is not the same again.
+  const inOrder = Object.values(sessions)
+    .filter(({ status }) => status === 'done' || status === 'moved')
+    .sort((a, b) => (b.firstStart ?? b.start) - (a.firstStart ?? a.start));
+  const last = inOrder.find(
     (session) =>
       session.days === profile.days && getStyle({ days: session.days, style: session.style }) === style,
   );

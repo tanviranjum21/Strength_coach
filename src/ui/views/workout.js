@@ -12,6 +12,7 @@ import { countSets } from '../../domain/training.js';
 import { compareWeight } from '../../content/milestones.js';
 import { createId, getActiveSession, getProfile, today } from '../../services/selectors.js';
 import { clearCheckIn } from '../../services/check-in.js';
+import { endPause, pickUp } from '../../services/pause.js';
 import { isSugarStopping } from '../../services/readings.js';
 import { remove, save, state } from '../../services/store.js';
 import { barbell } from '../components/barbell.js';
@@ -539,6 +540,7 @@ export function startWorkout(index, plan, checkIn) {
   editingId = null;
   clearChosenWorkout();
   clearCheckIn();
+  endPause();
   saveSession({
     id: createId(),
     date: today(),
@@ -576,6 +578,9 @@ function askAboutTheRest({ done, total, needed }) {
     </button>
     <button type="button" class="dialog__choice" data-action="workout:finish-early">
       <b>Stop here for now</b><span>You can pick it up again later today.</span>
+    </button>
+    <button type="button" class="dialog__choice" data-action="go:today">
+      <b>I need a break, or another day</b><span>Your sets are kept.</span>
     </button>
   `);
 }
@@ -690,7 +695,7 @@ onActions({
   'workout:reopen'({ dataset }) {
     const session = state.sessions[dataset.value];
     if (!session || getActiveSession()) return navigate('today');
-    saveSession({ ...session, status: 'active', last: Date.now() });
+    pickUp(session);
     editingId = null;
     navigate('workout');
   },

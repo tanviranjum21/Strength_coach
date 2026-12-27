@@ -80,6 +80,9 @@ is not finished, a last call at 21:15 when a streak would end that night, and on
 Each is written from what the person did: today's workout, how many are done this week, what is left (`days/<date>.left`)
 and the streak at stake. It gets quieter the longer somebody is away, and stops after three weeks. A push never mentions
 health, mood or a private reason for coming, and `left` leaves out Kegels and rough days.
+`pause_for()` asks if everything is alright when a workout was left alone for 30 minutes before it counts, and again when
+extra time is over. It opens `#today`, where the answers are. `nudge_for()` then keeps quiet in the evening, and all day after
+"a break for today".
 
 ## The day, step by step
 
@@ -100,6 +103,13 @@ part of the weekly cardio for people who lift, and Kegels for those who do them.
 - A workout of any size counts with three in four of its sets ticked. Ending it earlier leaves the step open until midnight.
 - The streak forgives one missed day, and two in a row start it again. The number of finished days never goes down, and
   the journey is measured with it.
+
+### A workout that was left halfway
+
+`domain/pause.js` and `services/pause.js` hold the answers. More time sets `session.later`. A break ends the workout with
+`days/<date>.pause` as `break`, and the day stays unfinished. Another day gives the session the status `moved` and a date
+in `to`: it keeps its sets, is up again on that day, and `pause` is `moved`, so today can still be finished without it. That
+works once for each workout (`session.moves`). `firstStart` keeps its turn in the order of workouts.
 
 ### Sizes, reasons and choices
 

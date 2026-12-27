@@ -77,7 +77,7 @@ function pushField(reminder, isTraining) {
         PUSH_ADVICE[status] ??
         html`
           ${isTraining && pushChoice('push', reminder.push, 'Remind me 30 minutes before I train')}
-          ${pushChoice('pushStreak', reminder.pushStreak, 'Push me each day: in the morning, when I miss a workout, while my day is not finished, and before bedtime if I chose one')}
+          ${pushChoice('pushStreak', reminder.pushStreak, 'Push me each day: in the morning, when I miss a workout or stop halfway, while my day is not finished, and before bedtime if I chose one')}
           <label class="field field--short question">
             Morning push at
             <input
