@@ -2,8 +2,9 @@
  * What somebody trains: `profile.train` is lift, mix, yoga or none (only small habits), and `profile.yogaDays` how often they do yoga.
  * Profiles from before that choice have neither. They keep every tab, and yoga stays an extra.
  */
-import { addDays, mondayOf } from './dates.js';
+import { addDays, mondayOf, weekdayOf } from './dates.js';
 import { getProgrammes, isPelvic } from './practice.js';
+import { isOwnPlan } from './own-plan.js';
 import { getFinishedSessions } from './schedule.js';
 
 export const TRAINING = ['lift', 'mix', 'yoga', 'none'];
@@ -73,6 +74,11 @@ export function getTodaysTraining(profile, { sessions, practice }, today) {
   if (didYoga) return { kind: 'yoga', isDone: true };
 
   const canDoYoga = !profile.care || getProgrammes(profile).length > 0;
+  // Somebody who built their own week decides which days are for lifting.
+  if (isOwnPlan(profile)) {
+    const isPlanned = profile.myWeek.days.some(({ wd }) => wd === weekdayOf(today));
+    return { kind: !isPlanned && canDoYoga && yogaDates.length < goal.yoga ? 'yoga' : 'lift', isDone: false };
+  }
   const isRecovering = liftDates.includes(addDays(today, -1));
   const isLiftingDone = liftDates.filter((date) => date >= mondayOf(today)).length >= goal.lifts;
   const isYogaNext = canDoYoga && yogaDates.length < goal.yoga && (isRecovering || isLiftingDone);

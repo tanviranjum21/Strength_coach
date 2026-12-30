@@ -40,7 +40,7 @@ const exerciseList = (index, time) => {
     <ul class="list">
       ${slots.map((slot) =>
         exerciseRow({
-          exercise: adaptExercise(EXERCISE_BY_ID[slot.ex], profile),
+          exercise: adaptExercise(EXERCISE_BY_ID[slot.ex], profile, slot.reps),
           target: getNextTarget(getTrainee(), state.sessions, slot, ease),
           unit: profile.unit,
         }),

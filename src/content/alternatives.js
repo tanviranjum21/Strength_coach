@@ -43,7 +43,12 @@ const NEEDS = {
 };
 
 /** Two exercises that need the same thing have the same words, so one answer counts for both. */
-export const getNeed = (id) => NEEDS[id] ?? (EXERCISE_BY_ID[id].equipment === 'd' ? 'dumbbells' : null);
+export function getNeed(id) {
+  const { equipment, made, barbell } = EXERCISE_BY_ID[id];
+  if (equipment === 'd') return 'dumbbells';
+  if (made && equipment === 'g') return barbell ? BARBELL : 'its machine or cable';
+  return NEEDS[id] ?? null;
+}
 
 /** After the NHS page on sprains and strains. See docs/health-rules.md. */
 export const PAIN_ADVICE =

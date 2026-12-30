@@ -8,6 +8,7 @@ import { AGES, FEELS, LIVES, WHYS, getReply, getTrainHint } from '../../content/
 import { EVIDENCE } from '../../content/evidence.js';
 import { getHabitName } from '../../content/steps.js';
 import { getHoldReason, needsGentlePlan } from '../../domain/health.js';
+import { isOwnPlan } from '../../domain/own-plan.js';
 import {
   DEFAULT_TIMES,
   MOST_AT_START,
@@ -151,11 +152,18 @@ function weekFields(answers) {
   const isGentle = needsGentlePlan(answers);
   if (!doesLift(answers)) return yogaDays(answers, 'Days you want to do yoga');
   const dayOptions = (isGentle ? [2, 3] : [2, 3, 4, 5]).map((days) => ({ value: days, label: days }));
+  // Whoever built their own week changes its days there.
+  const isOwn = isOwnPlan(getProfile() ?? {});
   return html`
-    <p><b>${doesYoga(answers) ? 'Days you can lift' : 'Days you can train'}</b></p>
-    ${choices('days', dayOptions, isGentle ? Math.min(3, answers.days) : answers.days)}
+    ${
+      isOwn
+        ? html`<p>You train by your own week. <a href="#my-plan">Change its days</a></p>`
+        : html`<p><b>${doesYoga(answers) ? 'Days you can lift' : 'Days you can train'}</b></p>
+            ${choices('days', dayOptions, isGentle ? Math.min(3, answers.days) : answers.days)}`
+    }
     ${
       isGentle &&
+      !isOwn &&
       html`<p class="small muted">Two or three days suits your health answers. Cardio fits on the others.</p>`
     }
     <p class="question"><b>What you can train with</b></p>

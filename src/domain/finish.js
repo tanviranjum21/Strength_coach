@@ -19,6 +19,7 @@ export function getMusclesWorked(sessions, session, profile) {
     let sets = 0;
     let isMain = false;
     for (const entry of session.ex) {
+      if (EXERCISE_BY_ID[entry.id]?.pattern === 'yoga') continue;
       const place = EXERCISE_BY_ID[entry.id]?.muscles.indexOf(name) ?? -1;
       const done = getDone(entry);
       if (place < 0 || !done) continue;

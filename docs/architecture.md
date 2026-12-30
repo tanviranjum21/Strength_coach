@@ -200,6 +200,12 @@ day. An easy day is stored with `easy: true`, so progression skips it.
 The week starts from a split in `domain/splits.js`. Swaps, set counts, removed and added exercises are stored in the
 profile (`swaps`, `edits`) and applied on top by `buildWeek()`, so the plan can always go back to how it was made.
 
+A week that somebody builds themselves is `profile.myWeek`, and `profile.style` is `own` while it is in use. `buildWeek()`
+then uses its days as they are, and only the health answers can change them. `myWeek.before` holds what to go back to.
+The builder works on a draft (`services/own-plan.js`), so nothing changes before it is saved. Exercises of their own are in
+`profile.made`. `services/known-exercises.js` adds them, and yoga poses, to the lookup of exercises. The check of a name is
+`domain/own-exercise.js`, and other names for library exercises are in `domain/exercise-names.js`.
+
 ## Common changes
 
 **Add a screen.** Create `ui/views/<name>.js` that exports a view, and register it in `main.js`.

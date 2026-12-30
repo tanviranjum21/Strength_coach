@@ -20,6 +20,7 @@ import { getYogaDatesThisWeek } from '../../services/training.js';
 import { careForm, careSummary, isAskingCare, stageNotice } from '../components/care.js';
 import { segmented } from '../components/fields.js';
 import { drawFigure } from '../components/figure.js';
+import { ownPlanInvite } from '../components/own-plan-invite.js';
 import { posePreview, playPosePreview } from '../components/pose-preview.js';
 import { rounds } from '../components/rounds.js';
 import { fold, foldLink } from '../components/fold.js';
@@ -159,6 +160,7 @@ export const yogaView = {
     return html`
       <h1 class="visually-hidden">Yoga</h1>
       ${holdNotice(profile)} ${stageNotice()} ${isOpen && todaysYoga(profile)} ${careSummary()}
+      ${isOpen && html`<div class="container">${ownPlanInvite({ isQuiet: true })}</div>`}
     `;
   },
   mount: playPosePreview,

@@ -1,10 +1,11 @@
-import { EQUIPMENT_SUMMARY, GOALS, SORE_AREAS } from '../../content/options.js';
-import { formatList, formatReps } from '../../content/format.js';
+import { EQUIPMENT_SUMMARY, GOALS, SORE_AREAS, WEEKDAYS } from '../../content/options.js';
+import { formatList, formatReps, pluralize } from '../../content/format.js';
 import { LENGTHS, MAX_PRIORITIES, REP_CHOICES, STYLES } from '../../content/plan-options.js';
 import { estimateMinutes } from '../../domain/check-in.js';
 import { EXERCISE_BY_ID, MUSCLES } from '../../domain/exercises.js';
 import { adaptExercise, needsGentlePlan } from '../../domain/health.js';
 import { buildWeek, getMostSets, getNextWorkoutIndex, getSwapOptions } from '../../domain/schedule.js';
+import { isOwnPlan } from '../../domain/own-plan.js';
 import { getStyle, getStyles } from '../../domain/splits.js';
 import {
   changeSets,
@@ -14,6 +15,7 @@ import {
   setPlanOption,
   setStyle,
   swapInPlan,
+  useCoachPlan,
 } from '../../services/plan.js';
 import { getProfile } from '../../services/selectors.js';
 import { state } from '../../services/store.js';
@@ -23,6 +25,7 @@ import { choices, segmented, selectOptions } from '../components/fields.js';
 import { stageNotice } from '../components/care.js';
 import { fold, isFoldOpen } from '../components/fold.js';
 import { guideButton } from '../components/guide.js';
+import { ownPlanInvite } from '../components/own-plan-invite.js';
 import { healthChanges, holdNotice } from '../components/health.js';
 import { goalTargets } from '../components/plan-summary.js';
 import { programmeInvite, programmePlan } from '../components/programme.js';
@@ -43,7 +46,9 @@ const toOptions = (record) => Object.entries(record).map(([value, label]) => ({ 
 const toDetailedOptions = (record) =>
   Object.entries(record).map(([value, { name, detail }]) => ({ value, label: name, detail }));
 
-function describePlan({ eq, sore }) {
+function describePlan(profile) {
+  const { eq, sore } = profile;
+  if (isOwnPlan(profile)) return 'You built this week yourself. I set the weights and keep count.';
   const avoided = sore?.length
     ? `, avoiding heavy load on your ${formatList(sore.map((area) => SORE_AREAS[area].toLowerCase()))}`
     : '';
@@ -148,13 +153,61 @@ function workoutEditor(profile) {
         selected: day,
         label: 'Workout',
       })}
-      <p class="plan-length">About ${estimateMinutes(slots)} minutes, ${slots.length} exercises.</p>
+      <p class="plan-length">
+        About ${estimateMinutes(slots)} minutes, ${pluralize(slots.length, 'exercise')}.
+      </p>
       <ul class="plan-slots" aria-label="${name}">
         ${slots.map((slot) => planSlot(slot, profile, slots))}
       </ul>
       <div class="cluster">
         <a class="button button--primary" href="#exercises">Add an exercise</a>
         ${hasEdits(profile) && html`<button type="button" class="button" data-action="plan:reset">Undo all my changes</button>`}
+      </div>
+    </section>
+  `;
+}
+
+/** A week somebody built: shown as it is, and changed in the builder. */
+function ownWorkouts(profile) {
+  const week = buildWeek(profile);
+  const day = getShownDay();
+  const { name, wd, slots } = week[day];
+  return html`
+    <section class="container section" id="workouts">
+      ${segmented({
+        id: 'plan-day',
+        action: 'plan:day',
+        options: week.map((workout, i) => ({ value: i, label: WEEKDAYS[workout.wd].slice(0, 3) })),
+        selected: day,
+        label: 'Day',
+      })}
+      <h2 class="own-title">${name}</h2>
+      <p class="plan-length">
+        About ${estimateMinutes(slots)} minutes, ${pluralize(slots.length, 'exercise')}.
+      </p>
+      <ul class="plan-slots" aria-label="${name}">
+        ${slots.map((slot) => {
+          const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile, slot.reps);
+          return html`
+            <li class="plan-slot plan-slot--own">
+              ${guideButton(exercise.id)}
+              <div>
+                <h3>${exercise.name}</h3>
+                <p class="small muted">
+                  ${slot.sets} × ${formatReps(exercise.reps, exercise.timed)}, rest ${slot.rest} s
+                </p>
+              </div>
+            </li>
+          `;
+        })}
+      </ul>
+      <div class="cluster">
+        <button type="button" class="button button--primary" data-action="own:day" data-value="${wd}">
+          Change ${WEEKDAYS[wd]}
+        </button>
+        <button type="button" class="button button--link" data-action="plan:coach">
+          Go back to my coach’s plan
+        </button>
       </div>
     </section>
   `;
@@ -201,6 +254,7 @@ function planShape(profile) {
               `
         }
       </form>
+      ${ownPlanInvite({ isQuiet: true })}
     </section>
   `;
 }
@@ -232,7 +286,7 @@ const howItWorks = (profile) =>
         <h3>Back off on purpose</h3>
         <p>
           Two sessions below the range drop the weight by 10%.
-          ${profile.level !== 'new' && 'After five steady weeks you get a lighter one.'}
+          ${profile.level !== 'new' && !isOwnPlan(profile) && 'After five steady weeks you get a lighter one.'}
         </p>
       </div>
     </div>`,
@@ -242,7 +296,7 @@ const TABS = { workouts: 'Workouts', shape: 'Make it yours', goal: 'Goal' };
 
 /** What each tab shows. */
 const PANELS = {
-  workouts: workoutEditor,
+  workouts: (profile) => (isOwnPlan(profile) ? ownWorkouts(profile) : workoutEditor(profile)),
   shape: planShape,
   goal: (profile) => html`
     <section class="container section">
@@ -258,6 +312,9 @@ const PANELS = {
 export const planView = {
   render() {
     const profile = getProfile();
+    const isOwn = isOwnPlan(profile);
+    const { shape: _shape, ...ownTabs } = TABS;
+    const shown = isOwn && tab === 'shape' ? 'workouts' : tab;
     return html`
       <section class="hero">
         <div class="container plan-header">
@@ -265,23 +322,28 @@ export const planView = {
             ${doesYoga(profile) && profile.train ? describeWeek(profile) : `${profile.days} days a week`}
           </h1>
           <div class="cluster">
-            <a class="button button--ghost" href="#setup">Change setup</a>
+            ${
+              isOwn
+                ? html`<a class="button button--accent" href="#my-plan">Change my week</a>`
+                : html`<a class="button button--ghost" href="#setup">Change setup</a>`
+            }
             <a class="button button--ghost" href="#exercises">All exercises</a>
           </div>
         </div>
       </section>
       ${holdNotice(profile)} ${stageNotice()} ${programmePlan() ?? programmeInvite()}
+      ${!isOwn && profile.level !== 'new' && html`<div class="container own-invite">${ownPlanInvite()}</div>`}
       <div class="container tabs-row">
         ${segmented({
           id: 'plan-tab',
           action: 'plan:tab',
-          options: toOptions(TABS),
-          selected: tab,
+          options: toOptions(isOwn ? ownTabs : TABS),
+          selected: shown,
           label: 'Part of the plan',
           isTabs: true,
         })}
       </div>
-      ${PANELS[tab](profile)}
+      ${PANELS[shown](profile)}
     `;
   },
 };
@@ -339,5 +401,9 @@ onActions({
     );
   },
   'plan:reset': () => showChange('Back to the plan as it was made.', resetEdits()),
+  'plan:coach'() {
+    shownDay = null;
+    showChange('Back to your coach’s plan. Your own week is kept.', useCoachPlan());
+  },
   'go:plan': () => navigate('plan'),
 });

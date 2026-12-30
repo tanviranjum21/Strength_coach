@@ -2,7 +2,8 @@
 import { addDays, mondayOf, toDateKey } from './dates.js';
 import { WARM_UP_MINUTES, countSeconds } from './duration.js';
 import { EXERCISES, EXERCISE_BY_ID, MUSCLES } from './exercises.js';
-import { isAllowed, needsGentlePlan } from './health.js';
+import { adaptExercise, isAllowed, needsGentlePlan } from './health.js';
+import { getOwnIndex, getOwnWeek, isOwnPlan } from './own-plan.js';
 import { getSplit, getStyle } from './splits.js';
 
 export const COMPOUND_PATTERNS = ['squat', 'hpush', 'vpush', 'hpull', 'vpull', 'hinge', 'lunge'];
@@ -13,7 +14,7 @@ export const AVAILABLE = { g: ['g', 'd', 'b'], d: ['d', 'b'], b: ['b'] };
 const FEWEST_SLOTS = 3;
 const FEWEST_SETS = 2;
 const HEAVY_EXTRA_REST = 30;
-export const SET_LIMITS = { fewest: 1, most: 6, mostWhenGentle: 3 };
+export const SET_LIMITS = { fewest: 1, most: 6, mostInOwnPlan: 10, mostWhenGentle: 3 };
 
 const EXERCISES_BY_PATTERN = {};
 for (const exercise of EXERCISES) (EXERCISES_BY_PATTERN[exercise.pattern] ??= []).push(exercise);
@@ -23,7 +24,7 @@ export const isUsable = (exercise, profile) =>
 
 /** Every exercise a slot may be swapped to, including harder ones. */
 export const getSwapOptions = (pattern, profile) =>
-  EXERCISES_BY_PATTERN[pattern].filter((exercise) => isUsable(exercise, profile));
+  (EXERCISES_BY_PATTERN[pattern] ?? []).filter((exercise) => isUsable(exercise, profile));
 
 /** Exercises the plan may choose by itself: kind to sore joints and suited to experience. */
 export function getCandidates(pattern, profile) {
@@ -129,12 +130,55 @@ function applyEdits(slots, dayIndex, profile) {
 
 export const getMostSets = (profile) =>
   needsGentlePlan(profile) ? SET_LIMITS.mostWhenGentle : SET_LIMITS.most;
+export const getMostOwnSets = (profile) =>
+  needsGentlePlan(profile) ? SET_LIMITS.mostWhenGentle : SET_LIMITS.mostInOwnPlan;
+
+/** What the coach would suggest for an exercise, to start from. */
+export function suggestSlot(id, profile) {
+  const exercise = EXERCISE_BY_ID[id];
+  const { sets, rest } = createSlot('', exercise, profile);
+  return { ex: id, sets, rest, reps: adaptExercise(exercise, profile).reps };
+}
+
+/** Exactly as somebody built it. Only their health answers still count: they swap an exercise or take sets off. */
+function buildOwnWeek(profile) {
+  return getOwnWeek(profile).map(({ name, wd, slots }) => {
+    const used = new Set(slots.map(({ ex }) => ex));
+    const fitted = slots.flatMap((slot, i) => {
+      const exercise = EXERCISE_BY_ID[slot.ex];
+      if (!exercise) return [];
+      const base = {
+        key: `own:${wd}:${i}`,
+        pat: exercise.pattern,
+        ex: exercise.id,
+        sets: Math.min(slot.sets, getMostOwnSets(profile)),
+        rest: slot.rest,
+      };
+      if (isAllowed(exercise, profile))
+        return [{ ...base, reps: slot.reps, ...(slot.w && { start: slot.w }) }];
+      const instead = getCandidates(exercise.pattern, profile).find(({ id }) => !used.has(id));
+      if (!instead) return [];
+      used.add(instead.id);
+      return [{ ...base, ex: instead.id }];
+    });
+    // A workout is never empty, whatever the answers rule out.
+    return {
+      name,
+      wd,
+      slots: fitted.length
+        ? fitted
+        : [createSlot(`own:${wd}:0`, getCandidates('squat', profile)[0], profile)],
+    };
+  });
+}
 
 /**
- * @typedef {{ key: string, pat: string, ex: string, sets: number, rest: number }} Slot
+ * @typedef {{ key: string, pat: string, ex: string, sets: number, rest: number, reps?: [number, number],
+ *   start?: { w: number, unit: string } }} Slot `reps` and `start` (the first weight) only in a week built by hand.
  * @returns {{ name: string, slots: Slot[] }[]}
  */
 export function buildWeek(profile) {
+  if (isOwnPlan(profile)) return buildOwnWeek(profile);
   const timesUsed = {};
   const wantsMore = (slot) => !needsGentlePlan(profile) && isPriority(slot, profile);
   return getSplit(profile).map(({ name, patterns }, dayIndex) => {
@@ -151,8 +195,11 @@ export function getFinishedSessions(sessions) {
     .sort((a, b) => b.start - a.start);
 }
 
-/** Workouts are done in order, whatever day of the week it is. */
-export function getNextWorkoutIndex(profile, sessions) {
+/** Workouts are done in order, whatever day of the week it is. A week built by hand has its own days. */
+export function getNextWorkoutIndex(profile, sessions, today = toDateKey()) {
+  if (isOwnPlan(profile)) {
+    return getOwnIndex(profile, new Set(getFinishedSessions(sessions).map(({ date }) => date)), today);
+  }
   const style = getStyle(profile);
   // One that moved to another day keeps its turn, so the next one is not the same again.
   const inOrder = Object.values(sessions)
@@ -165,9 +212,9 @@ export function getNextWorkoutIndex(profile, sessions) {
   return last ? (last.day + 1) % profile.days : 0;
 }
 
-/** A lighter week follows five full training weeks. Newcomers do not need one. */
+/** A lighter week follows five full training weeks. Newcomers do not need one, and who builds a week plans that too. */
 export function isLighterWeek(profile, sessions, today = toDateKey()) {
-  if (profile.level === 'new') return false;
+  if (profile.level === 'new' || isOwnPlan(profile)) return false;
   const finished = getFinishedSessions(sessions);
   const inWeek = (monday) => finished.filter((session) => mondayOf(session.date) === monday);
   const thisMonday = mondayOf(today);
@@ -183,6 +230,8 @@ export function isLighterWeek(profile, sessions, today = toDateKey()) {
 const emptyTally = () => Object.fromEntries(MUSCLES.map((muscle) => [muscle, 0]));
 
 function addSets(tally, exercise, sets) {
+  // A stretch is no strength work.
+  if (exercise?.pattern === 'yoga') return;
   exercise?.muscles.forEach((muscle, i) => (tally[muscle] += i === 0 ? sets : sets / 2));
 }
 

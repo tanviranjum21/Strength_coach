@@ -19,6 +19,8 @@ export const DIFFICULTY = {
   ...{ scalf: 1, calf: 1, dcalf: 2, bcalf: 3 },
   ...{ dbug: 1, plank: 2, splank: 3, cabc: 2, bdog: 1, hkr: 4 },
 };
+/** For one that somebody wrote, nobody has judged it. */
+const getDifficulty = (id) => DIFFICULTY[id] ?? 2;
 const LIGHTER_SHARE = 0.8;
 const FEWER_REPS_SHARE = 0.7;
 
@@ -37,6 +39,8 @@ const stressesAny = (exercise, joints) => joints.some((joint) => exercise.stress
  */
 export function getAlternatives(id, profile, { taken = [], reason = 'busy' } = {}) {
   const exercise = EXERCISE_BY_ID[id];
+  // Another exercise for the same muscle is no answer to a yoga pose.
+  if (exercise.pattern === 'yoga') return [];
   const isFree = (other) => other.id !== id && !taken.includes(other.id);
   const patterns = [...new Set(EXERCISES.map(({ pattern }) => pattern))];
   const same = getSwapOptions(exercise.pattern, profile).filter(isFree);
@@ -49,11 +53,11 @@ export function getAlternatives(id, profile, { taken = [], reason = 'busy' } = {
   const suits = (other) =>
     !stressesAny(other, joints) &&
     (profile.level === 'exp' || !other.advanced) &&
-    (reason !== 'hard' || DIFFICULTY[other.id] <= DIFFICULTY[id]);
+    (reason !== 'hard' || getDifficulty(other.id) <= getDifficulty(id));
   const found = same.filter(suits);
   /** In a queue, something as demanding. When it was too much, the gentlest one. */
   const getStep = (other) => {
-    const harder = DIFFICULTY[other.id] - DIFFICULTY[id];
+    const harder = getDifficulty(other.id) - getDifficulty(id);
     if (reason !== 'busy') return harder;
     return Math.max(0, harder) + (exercise.load && !other.load ? 2 : 0);
   };

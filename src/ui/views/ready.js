@@ -9,6 +9,7 @@ import { doesLift, getWeekGoal } from '../../domain/training.js';
 import { getName, getProfile } from '../../services/selectors.js';
 import { barbell } from '../components/barbell.js';
 import { fold } from '../components/fold.js';
+import { ownPlanInvite } from '../components/own-plan-invite.js';
 import { healthChanges, holdNotice } from '../components/health.js';
 import { programmePlan } from '../components/programme.js';
 import { goalTargets, weekOverview } from '../components/plan-summary.js';
@@ -51,6 +52,7 @@ export const readyView = {
         </div>
       </section>
       ${holdNotice(profile)} ${programmePlan()}
+      ${isLifting && profile.level !== 'new' && html`<div class="container own-invite">${ownPlanInvite()}</div>`}
       <section class="container section">
         <h2>What we agreed</h2>
         <ul class="list">

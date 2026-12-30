@@ -21,7 +21,7 @@ export function todaysWeights() {
   const profile = getProfile();
   const { slots, ease } = planToday(next.index, { ...getCheckIn(), time: next.size.time });
   const rows = slots.map((slot) => ({
-    exercise: adaptExercise(EXERCISE_BY_ID[slot.ex], profile),
+    exercise: adaptExercise(EXERCISE_BY_ID[slot.ex], profile, slot.reps),
     target: getNextTarget(getTrainee(), state.sessions, slot, ease),
   }));
   const weights = rows.map(({ target }) => target.w).filter(Boolean);

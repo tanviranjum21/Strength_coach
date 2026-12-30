@@ -14,6 +14,7 @@ import { SORE_JOINTS, getRecurringSoreness, getTimeLimits, getUsualDay } from '.
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { getHoldReason, hasCondition, needsGentlePlan } from '../../domain/health.js';
 import { getNextTarget } from '../../domain/progression.js';
+import { isOwnPlan } from '../../domain/own-plan.js';
 import { getNextWorkoutIndex } from '../../domain/schedule.js';
 import { describeHabit, getCheckIn, getOpener, keepCheckIn, planToday } from '../../services/check-in.js';
 import { getLatestToday, getUsefulTypes, isSugarStopping } from '../../services/readings.js';
@@ -86,7 +87,8 @@ const restAdvice = (profile) => html`
 function sorenessAdvice(profile, checkIn) {
   const joints = checkIn.sore.filter((area) => SORE_JOINTS.includes(area));
   if (!joints.length) return null;
-  const recurring = getRecurringSoreness(profile, state.sessions, checkIn.sore);
+  // Nobody changes a week that somebody built themselves.
+  const recurring = isOwnPlan(profile) ? [] : getRecurringSoreness(profile, state.sessions, checkIn.sore);
   return html`
     <div class="panel check-in__advice">
       ${recurring.map(

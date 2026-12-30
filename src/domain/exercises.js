@@ -14,6 +14,7 @@
  * @property {string[]} [stresses] Joints it loads heavily.
  * @property {boolean} [advanced] Kept from newcomers when there is another option.
  * @property {boolean} [timed] Measured in seconds.
+ * @property {boolean} [made] Written by the person, see own-exercise.js. It has no moving picture.
  * @property {boolean} [optional] Offered as a choice, and never picked by the plan unless nothing else suits.
  */
 
@@ -930,7 +931,13 @@ export const EXERCISES = [
   },
 ];
 
+/** The library, and what registerExercises() added: yoga poses and the exercises somebody wrote. */
 export const EXERCISE_BY_ID = Object.fromEntries(EXERCISES.map((exercise) => [exercise.id, exercise]));
+
+/** Makes more exercises known by their id. The plan never picks these by itself. */
+export function registerExercises(list) {
+  for (const exercise of list) EXERCISE_BY_ID[exercise.id] = exercise;
+}
 
 export const MUSCLES = [
   'Chest',

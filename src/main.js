@@ -29,6 +29,8 @@ import { knownView } from './ui/views/known.js';
 import { leanView } from './ui/views/lean.js';
 import { letterView } from './ui/views/letter.js';
 import { logView } from './ui/views/log.js';
+import { myExerciseView, myPlanAddView } from './ui/views/my-exercises.js';
+import { myPlanDayView, myPlanView } from './ui/views/my-plan.js';
 import { patternView } from './ui/views/pattern.js';
 import { planView } from './ui/views/plan.js';
 import { isPlaying, isPractising, practiceView, stopPractice } from './ui/views/practice.js';
@@ -78,6 +80,10 @@ registerViews(
     kegels: kegelsView,
     practice: practiceView,
     exercises: exercisesView,
+    'my-plan': myPlanView,
+    'my-plan-day': myPlanDayView,
+    'my-plan-add': myPlanAddView,
+    'my-exercise': myExerciseView,
     profile: profileView,
     reminders: remindersView,
     account: accountView,

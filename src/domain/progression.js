@@ -50,7 +50,7 @@ export function getBestScore(entry, exercise) {
 const topWeight = (entry) => Math.max(...entry.sets.map((set) => set.w || 0));
 const repsAt = (entry, weight) => entry.sets.filter((set) => (set.w || 0) === weight).map((set) => set.r);
 
-function firstTarget(exercise, sets, profile, ease) {
+function firstTarget(exercise, sets, profile, ease, start) {
   const [low] = exercise.reps;
   const spare = needsGentlePlan(profile) ? 5 : 3;
   const base = { sets, r: low, isStart: true };
@@ -58,7 +58,17 @@ function firstTarget(exercise, sets, profile, ease) {
     const measure = exercise.timed ? 'seconds' : 'reps';
     return { ...base, w: null, why: `First time. Do ${low} ${measure} and stop with a little left.` };
   }
+  if (start) {
+    const planned = convertWeight(start.w, start.unit, profile.unit);
+    return {
+      ...base,
+      w: ease ? roundToRack(planned * EASE_BACK, exercise, profile.unit) : planned,
+      why: 'The weight you planned.',
+    };
+  }
   const weight = getStartingWeight(exercise, profile, EXERCISE_BY_ID[exercise.id].reps);
+  if (!weight)
+    return { ...base, w: null, why: `First time. Pick a weight that leaves about ${spare} reps to spare.` };
   return {
     ...base,
     w: ease ? roundToRack(weight * EASE_BACK, exercise, profile.unit) : weight,
@@ -173,15 +183,16 @@ function unloadedTarget({ exercise, sets, history, reps, was }) {
  * @returns {{ sets: number, w: number|null, r: number, why: string, isStart?: boolean }}
  */
 export function getNextTarget(profile, sessions, slot, ease = null, now = Date.now()) {
-  const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
+  const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile, slot.reps);
   const { unit } = profile;
   const [low] = exercise.reps;
   const history = getHistory(sessions, exercise.id, unit, { includeLighter: false });
   const sets = ease ? Math.max(1, slot.sets - 1) : slot.sets;
   const last = history[0];
-  if (!last) return firstTarget(exercise, sets, profile, ease);
+  const weight = last && exercise.load ? topWeight(last) : null;
+  // Logged without a weight, so there is nothing to build on yet.
+  if (!last || weight === 0) return firstTarget(exercise, sets, profile, ease, slot.start);
 
-  const weight = exercise.load ? topWeight(last) : null;
   const reps = exercise.load ? repsAt(last, weight) : last.sets.map((set) => set.r);
   const lighterWeight = exercise.load ? roundLoad(weight * EASE_BACK, exercise, unit) : null;
   const was = exercise.load

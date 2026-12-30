@@ -258,7 +258,9 @@ function getPages({ kind, id, entry }) {
   if (kind === 'day') return getFinishedDays().has(today()) ? [dayPage()] : [];
   const session = state.sessions[id];
   if (session?.status !== 'done') return [];
-  return [workoutPage(session), musclePage(session), progressPage(session)];
+  // A workout of only yoga stretched, and has no sets to count.
+  const hasMuscles = getMusclesWorked(state.sessions, session, getProfile()).length > 0;
+  return [workoutPage(session), hasMuscles && musclePage(session), progressPage(session)].filter(Boolean);
 }
 
 function show() {

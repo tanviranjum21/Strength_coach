@@ -47,6 +47,7 @@ workout. It also asks about your health first, and changes the plan if it needs 
 - **Shows you how.** Every exercise has a moving demo you can pause and drag, and the three mistakes most people make.
 - **Lets you shape the plan.** Choose how the week is split, how long a workout may take, how heavy you like to lift and
   which muscles come first. Swap, add or remove any exercise.
+- **Lets you build your own.** Pick your days, exercises, sets, reps and rest, and add exercises that are not in the library.
 - **Tells you what to do, even on day one.** Your size, age, sex and experience give a first weight for every exercise, and a
   kind of cardio with its speed. Tap plus or minus to change it. It estimates the calories you use, set by set and day by day, unless you turn that off.
 - **Has a way out of every exercise.** Not available, too hard or it hurts: it asks what you can use and offers the best

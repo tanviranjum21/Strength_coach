@@ -92,7 +92,12 @@ function refreshFirstWeights() {
   const ease = session.deload ? 'week' : session.easy ? 'day' : null;
   for (const entry of session.ex) {
     if (!entry.start || !EXERCISE_BY_ID[entry.id].load || entry.sets.some(({ done }) => done)) continue;
-    const { w } = getNextTarget(getTrainee(), state.sessions, { ex: entry.id, sets: 1 }, ease);
+    const { w } = getNextTarget(
+      getTrainee(),
+      state.sessions,
+      { ex: entry.id, sets: 1, reps: entry.reps },
+      ease,
+    );
     entry.sets.forEach((set) => (set.w = w));
   }
   save(`sessions/${session.id}`, session);
@@ -107,7 +112,12 @@ export function fillMissingWeights() {
   const empty = session.ex.filter(isEmpty);
   if (!empty.length) return;
   for (const entry of empty) {
-    const { w, isStart } = getNextTarget(getTrainee(), state.sessions, { ex: entry.id, sets: 1 }, ease);
+    const { w, isStart } = getNextTarget(
+      getTrainee(),
+      state.sessions,
+      { ex: entry.id, sets: 1, reps: entry.reps },
+      ease,
+    );
     entry.sets.forEach((set) => (set.w = w));
     if (isStart) entry.start = true;
   }

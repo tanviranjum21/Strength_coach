@@ -29,7 +29,7 @@ export const weekOverview = (profile) => html`
           <h3>${name}</h3>
           <ul class="week-grid__list">
             ${slots.map((slot) => {
-              const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile);
+              const exercise = adaptExercise(EXERCISE_BY_ID[slot.ex], profile, slot.reps);
               return html`
                 <li>
                   <span>${exercise.name}</span>

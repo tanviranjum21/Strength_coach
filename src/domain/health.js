@@ -21,14 +21,20 @@ export const needsGentlePlan = (profile) => hasCondition(profile, 'bp', 'heart')
 
 export function isAllowed(exercise, profile) {
   if (!needsGentlePlan(profile)) return true;
+  // Nobody has checked how hard a hold is that somebody wrote themselves.
+  if (exercise.made && exercise.timed) return false;
   return !exercise.advanced && !STRAINING_EXERCISES.includes(exercise.id);
 }
 
-/** The exercise as this person should do it: health first, then the rep style they like. */
-export function adaptExercise(exercise, profile) {
+/**
+ * The exercise as this person should do it: health first, then the rep style they like.
+ * @param {[number, number]} [ownReps] The range they set themselves, in a week they built.
+ */
+export function adaptExercise(planned, profile, ownReps) {
+  const exercise = ownReps ? { ...planned, reps: ownReps } : planned;
   if (exercise.timed) return exercise;
   if (!needsGentlePlan(profile)) {
-    const reps = exercise.load && REP_STYLES[profile.reps]?.[exercise.reps.join('-')];
+    const reps = !ownReps && exercise.load && REP_STYLES[profile.reps]?.[exercise.reps.join('-')];
     return reps ? { ...exercise, reps } : exercise;
   }
   const [low, high] = exercise.reps;

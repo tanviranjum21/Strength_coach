@@ -21,6 +21,8 @@ const PATHS = {
   // Interface
   check: 'M5 12.5l5 5L20 7',
   cross: 'M6 6l12 12M18 6L6 18',
+  plus: 'M12 5v14M5 12h14',
+  next: 'M9 5l7 7-7 7',
   rest: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',

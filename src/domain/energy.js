@@ -31,7 +31,9 @@ export function getEnergy(profile, met, minutes) {
 export function getExerciseEnergy(profile, entry, { isPlanned = false } = {}) {
   const sets = entry.sets.filter((set) => isPlanned || set.done).length;
   const minutes = (sets * (SECONDS_PER_SET + (entry.rest || USUAL_REST))) / 60;
-  return getEnergy(profile, LIFTING[EXERCISE_BY_ID[entry.id]?.load ? 'loaded' : 'unloaded'], minutes);
+  const exercise = EXERCISE_BY_ID[entry.id];
+  const met = exercise?.pattern === 'yoga' ? YOGA : LIFTING[exercise?.load ? 'loaded' : 'unloaded'];
+  return getEnergy(profile, met, minutes);
 }
 
 export const getWorkoutEnergy = (profile, session) =>

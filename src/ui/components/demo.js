@@ -1,8 +1,9 @@
 /** Moving pictures of each exercise, drawn in the page. They play, pause, and can be dragged through a rep. */
-import { MOVEMENTS } from '../../content/movements.js';
+import { getMovement } from '../../content/pose-exercises.js';
 import { EXERCISE_BY_ID } from '../../domain/exercises.js';
 import { onActions, onInputs } from '../events.js';
 import { $, $$, html } from '../html.js';
+import { bodyMap } from './body-map.js';
 import { drawFigure } from './figure.js';
 import { icon } from './icons.js';
 
@@ -33,7 +34,7 @@ function getMoment({ slow, hold }, elapsed) {
 
 function show(demo, share, step) {
   const { id } = demo.dataset;
-  $('svg.stage', demo).innerHTML = drawFigure(MOVEMENTS[id], EXERCISE_BY_ID[id].muscles, share);
+  $('svg.stage', demo).innerHTML = drawFigure(getMovement(id), EXERCISE_BY_ID[id].muscles, share);
   $$('.demo__steps li', demo).forEach((item, i) => item.classList.toggle('is-now', i === step));
 }
 
@@ -47,7 +48,7 @@ function play(now) {
     if (bottom < 0 || top > innerHeight) continue;
     const time = (clocks.get(demo) ?? 0) + elapsed;
     clocks.set(demo, time);
-    const { share, step } = getMoment(MOVEMENTS[demo.dataset.id], time);
+    const { share, step } = getMoment(getMovement(demo.dataset.id), time);
     show(demo, share, step);
     $('input', demo).value = share * 100;
   }
@@ -63,15 +64,31 @@ export function playDemos() {
 
 const playButton = (isPlaying) => html`${icon(isPlaying ? 'pause' : 'play')}${isPlaying ? 'Pause' : 'Play'}`;
 
+const muscleKeys = ([main, ...others]) => html`
+  <p class="demo__muscles">
+    <span class="muscle-key">${main}</span>
+    ${others.map((muscle) => html`<span class="muscle-key muscle-key--second">${muscle}</span>`)}
+  </p>
+`;
+
+/** Nobody has drawn the exercises that people write themselves, so those show the muscles they work. */
+const muscleMap = ({ muscles }) => bodyMap(muscles.map((name, i) => ({ name, isMain: i === 0 })));
+
 export function demoPlayer(id) {
-  const { steps } = MOVEMENTS[id];
   const { name, muscles } = EXERCISE_BY_ID[id];
-  const [main, ...others] = muscles;
+  const movement = getMovement(id);
+  if (!movement) {
+    return html`<figure class="demo demo--map">
+      ${muscleMap(EXERCISE_BY_ID[id])}
+      <figcaption>${muscleKeys(muscles)}</figcaption>
+    </figure>`;
+  }
+  const steps = movement.steps.filter(Boolean);
   const isPlaying = !wantsStillness.matches;
   return html`
     <figure class="demo" data-id="${id}" ${isPlaying ? 'data-playing' : ''}>
       <svg class="stage" viewBox="0 0 240 160" role="img" aria-label="How to do it: ${name}">
-        ${drawFigure(MOVEMENTS[id], muscles, 0)}
+        ${drawFigure(movement, muscles, 0)}
       </svg>
       <div class="demo__controls">
         <button type="button" class="button button--compact" data-action="demo:toggle">
@@ -87,24 +104,32 @@ export function demoPlayer(id) {
         />
       </div>
       <figcaption>
-        <ol class="demo__steps">
-          ${steps.map((step, i) => html`<li class="${i ? '' : 'is-now'}">${step}</li>`)}
-        </ol>
-        <p class="demo__muscles">
-          <span class="muscle-key">${main}</span>
-          ${others.map((muscle) => html`<span class="muscle-key muscle-key--second">${muscle}</span>`)}
-        </p>
+        ${
+          steps.length > 0 &&
+          html`<ol class="demo__steps">
+            ${steps.map((step, i) => html`<li class="${i ? '' : 'is-now'}">${step}</li>`)}
+          </ol>`
+        }
+        ${muscleKeys(muscles)}
       </figcaption>
     </figure>
   `;
 }
 
 /** A still picture of the hardest part of the exercise, for lists. */
-export const demoThumbnail = (id) => html`
-  <svg class="stage stage--small" viewBox="0 0 240 160" aria-hidden="true">
-    ${drawFigure(MOVEMENTS[id], EXERCISE_BY_ID[id].muscles, 1)}
-  </svg>
-`;
+export function demoThumbnail(id) {
+  const movement = getMovement(id);
+  if (!movement) {
+    return html`<span class="stage stage--small stage--map" aria-hidden="true"
+      >${muscleMap(EXERCISE_BY_ID[id])}</span
+    >`;
+  }
+  return html`
+    <svg class="stage stage--small" viewBox="0 0 240 160" aria-hidden="true">
+      ${drawFigure(movement, EXERCISE_BY_ID[id].muscles, 1)}
+    </svg>
+  `;
+}
 
 function setPlaying(demo, isPlaying) {
   demo.toggleAttribute('data-playing', isPlaying);

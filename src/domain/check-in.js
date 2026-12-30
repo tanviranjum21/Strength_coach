@@ -126,7 +126,9 @@ function fitExercise(slot, { profile, sessions, checkIn }, used) {
   // One they have done before already has a target.
   const isKnown = (exercise) => getHistory(sessions, exercise.id, profile.unit).length > 0;
   const choice = options.find(isKnown) ?? options[0];
-  return choice ? { ...slot, ex: choice.id, insteadOf: slot.ex, reason } : null;
+  return choice
+    ? { ...slot, ex: choice.id, reps: undefined, start: undefined, insteadOf: slot.ex, reason }
+    : null;
 }
 
 /** Big lifts first, then whatever has been trained least over the last seven days. */

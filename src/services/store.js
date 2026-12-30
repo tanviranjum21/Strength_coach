@@ -5,6 +5,7 @@
  * Keys are `profile` or `collection/id`, such as `sessions/2026-12-25-ab12cd`.
  */
 import { account } from './account.js';
+import { learnExercises } from './known-exercises.js';
 import { readLocal, removeLocal, writeLocal } from './storage.js';
 
 const COLLECTIONS = ['sessions', 'cardio', 'weights', 'days', 'readings', 'devices', 'practice'];
@@ -69,6 +70,7 @@ function apply(key, value) {
 
 function change(key, value, isTakenBack) {
   apply(key, value);
+  if (key === 'profile') learnExercises(state);
   pending[key] = value === undefined ? { d: 1 } : { v: value };
   persist();
   scheduleSend(SAVE_DELAY_MS);
@@ -152,6 +154,7 @@ function readRows(rows) {
 }
 
 function open(message = '') {
+  learnExercises(state);
   isReady = true;
   setNotice(message);
   onChange('data');
@@ -195,8 +198,10 @@ function openWithAccount(id) {
     }
     persist();
     if (isAdopting) removeLocal(`dirty:${LOCAL_USER}`, `data:${LOCAL_USER}`, 'adopt');
-    if (isReady) onChange('data');
-    else open();
+    if (isReady) {
+      learnExercises(state);
+      onChange('data');
+    } else open();
     sendPending();
   });
 }

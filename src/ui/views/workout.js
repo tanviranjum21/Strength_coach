@@ -5,6 +5,7 @@ import { SORE_JOINTS } from '../../domain/check-in.js';
 import { adaptExercise, getHoldReason, needsGentlePlan } from '../../domain/health.js';
 import { moveOnRack, platesPerSide, warmUpSets } from '../../domain/loads.js';
 import { getFewer, getLighter, moveToEnd, replaceEntry } from '../../domain/alternatives.js';
+import { isOwnPlan } from '../../domain/own-plan.js';
 import { getBestScore, getHistory, getNextTarget, getPersonalBests } from '../../domain/progression.js';
 import { buildWeek, getFinishedSessions, getNextWorkoutIndex } from '../../domain/schedule.js';
 import { getLiftedKilos } from '../../domain/milestones.js';
@@ -84,6 +85,9 @@ function createEntry(slot, ease, note = null) {
     key: slot.key,
     today: Boolean(slot.insteadOf),
     rest: slot.rest,
+    // A range they set themselves, and the name of an exercise that only they have.
+    ...(slot.reps && { reps: slot.reps }),
+    ...(EXERCISE_BY_ID[slot.ex].made && { name: EXERCISE_BY_ID[slot.ex].name }),
     why: [note, target.why].filter(Boolean).join(' '),
     effort: null,
     // The next target may correct a first weight at once.
@@ -132,8 +136,8 @@ function loadingAdvice(entry, session, index) {
 
 /** Exercises done with one dumbbell. With the others there is one in each hand. */
 const ONE_DUMBBELL = ['gsq', 'sumo', 'hkp', 'drow', 'dpo', 'dbridge', 'dlcurl', 'sldl'];
-const hasPair = ({ id, equipment, load }) =>
-  equipment === 'd' && load === 'dumbbell' && !ONE_DUMBBELL.includes(id);
+const hasPair = ({ id, equipment, load, made }) =>
+  !made && equipment === 'd' && load === 'dumbbell' && !ONE_DUMBBELL.includes(id);
 
 /** Such as "90 seconds" or "2½ minutes". */
 function formatRest(seconds) {
@@ -159,7 +163,7 @@ function instructions(entry, exercise, session, index) {
     ? ''
     : hasPair(exercise)
       ? ` with ${formatNumber(w)} ${unit} in each hand`
-      : exercise.equipment === 'd'
+      : exercise.equipment === 'd' && !exercise.made
         ? ` with a ${formatNumber(w)} ${unit} dumbbell`
         : ` with ${formatNumber(w)} ${unit}`;
   const dial = (field, label, text) =>
@@ -311,7 +315,7 @@ function nextButton(session, index) {
 
 function exerciseCard(session, index) {
   const entry = session.ex[index];
-  const exercise = adaptExercise(EXERCISE_BY_ID[entry.id], getProfile());
+  const exercise = adaptExercise(EXERCISE_BY_ID[entry.id], getProfile(), entry.reps);
   const [low, high] = exercise.reps;
   const canRemoveSet = entry.sets.length > 1 && !entry.sets.at(-1).done;
   return html`
@@ -326,7 +330,7 @@ function exerciseCard(session, index) {
       <div class="exercise-card__demo">${demoPlayer(exercise.id)}</div>
       <div class="exercise-card__sets">
         <div id="do-this-${index}">${instructions(entry, exercise, session, index)}</div>
-        <p>${exercise.cue}</p>
+        ${exercise.cue && html`<p>${exercise.cue}</p>`}
         <p>${entry.why}</p>
         ${bodyPrompt(entry, exercise)}
         <div id="loading-${index}">${loadingAdvice(entry, session, index)}</div>
@@ -905,7 +909,12 @@ setUpChanges({
     const isOtherKind = EXERCISE_BY_ID[id].pattern !== EXERCISE_BY_ID[old.id].pattern;
     // A choice made for sore knees or a hotel room should not change the plan.
     const staysToday =
-      isForToday || isOtherKind || old.today || getProfileToday(session).eq !== profile.eq || !old.key;
+      isForToday ||
+      isOwnPlan(profile) ||
+      isOtherKind ||
+      old.today ||
+      getProfileToday(session).eq !== profile.eq ||
+      !old.key;
     const entry = { ...createEntry({ ex: id, key: old.key, rest: old.rest, sets }, ease), today: staysToday };
     const { ex, index: next } = replaceEntry(session.ex, index, entry);
     const { name } = EXERCISE_BY_ID[id];

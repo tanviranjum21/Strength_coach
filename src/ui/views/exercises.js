@@ -1,5 +1,6 @@
 /** The exercise library: every exercise with its demo, and a way to add it to a workout. */
 import { PLACES } from '../../content/check-in.js';
+import { matchesSearch } from '../../domain/exercise-names.js';
 import { EXERCISES, EXERCISE_BY_ID, MUSCLES } from '../../domain/exercises.js';
 import { buildWeek, isUsable } from '../../domain/schedule.js';
 import { addToPlan } from '../../services/plan.js';
@@ -17,12 +18,11 @@ import { getShownDay } from './plan.js';
 const filters = { text: '', muscle: '', equipment: '' };
 
 function findExercises() {
-  const text = filters.text.trim().toLowerCase();
   return EXERCISES.filter(
-    ({ name, muscles, equipment }) =>
-      (!text || name.toLowerCase().includes(text)) &&
-      (!filters.muscle || muscles.includes(filters.muscle)) &&
-      (!filters.equipment || equipment === filters.equipment),
+    (exercise) =>
+      matchesSearch(exercise, filters.text) &&
+      (!filters.muscle || exercise.muscles.includes(filters.muscle)) &&
+      (!filters.equipment || exercise.equipment === filters.equipment),
   );
 }
 

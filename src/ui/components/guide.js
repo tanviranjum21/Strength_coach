@@ -21,18 +21,20 @@ export const mistakes = (items) => html`
   </ol>
 `;
 
-export const mistakeList = (id) => mistakes(MISTAKES[id]);
+const mistakeList = (id) => mistakes(MISTAKES[id]);
 
 /** The mistakes in three short lines, before the first set. A tap adds what to do about each. */
-export const avoidList = (id) => html`
-  <details class="avoid">
-    <summary>
-      <span class="avoid__title"><b>Avoid these 3 mistakes</b><u>How to fix them</u></span>
-      ${MISTAKES[id].map(([mistake]) => html`<span class="avoid__line">${icon('cross')}${mistake}</span>`)}
-    </summary>
-    ${mistakeList(id)}
-  </details>
-`;
+export const avoidList = (id) =>
+  MISTAKES[id] &&
+  html`
+    <details class="avoid">
+      <summary>
+        <span class="avoid__title"><b>Avoid these 3 mistakes</b><u>How to fix them</u></span>
+        ${MISTAKES[id].map(([mistake]) => html`<span class="avoid__line">${icon('cross')}${mistake}</span>`)}
+      </summary>
+      ${mistakeList(id)}
+    </details>
+  `;
 
 export function openGuide(id, footer = null) {
   const { name, cue } = EXERCISE_BY_ID[id];
@@ -45,9 +47,8 @@ export function openGuide(id, footer = null) {
       <div class="guide">
         ${demoPlayer(id)}
         <div>
-          <p class="lead">${cue}</p>
-          <h3>Three common mistakes</h3>
-          ${mistakeList(id)} ${footer}
+          ${cue && html`<p class="lead">${cue}</p>`} ${MISTAKES[id] && html`<h3>Three common mistakes</h3>`}
+          ${MISTAKES[id] && mistakeList(id)} ${footer}
         </div>
       </div>
     `,

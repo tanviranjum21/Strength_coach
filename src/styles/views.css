@@ -2276,3 +2276,343 @@ body.is-practising {
 .missing-details :is(.button--link, .form-error) {
   color: var(--iron-900);
 }
+
+/* Building a plan by hand */
+.own {
+  padding-bottom: var(--space-7);
+}
+
+.own h1 {
+  margin-block: var(--space-3) var(--space-4);
+}
+
+.own-week {
+  margin-block: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.own-day {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.own-day__name {
+  font: 700 var(--text-heading) / 1 var(--font-display);
+}
+
+.own-day b,
+.own-day small {
+  display: block;
+}
+
+.own-day b {
+  font-size: var(--text-lead);
+}
+
+.own-day small,
+.own-day--rest {
+  color: var(--color-muted);
+}
+
+.own-day:not(.own-day--rest) .own-day__name {
+  color: var(--color-primary-text);
+}
+
+.own-day--rest b {
+  font-weight: 500;
+}
+
+.own-start summary {
+  padding-block: var(--space-3);
+  font-weight: 600;
+}
+
+.own-start .tap-list {
+  margin-top: var(--space-2);
+}
+
+/* What was built so far, and the one way on. It stays in reach of a thumb. */
+.own-bar {
+  position: sticky;
+  bottom: var(--tab-bar);
+  z-index: 5;
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) max(var(--gutter), (100% - 44rem) / 2 + var(--gutter));
+  border-top: 1px solid var(--color-line);
+  background: var(--color-page);
+}
+
+.own-bar .button {
+  flex: none;
+  margin: 0;
+}
+
+.own-bar .button--wide {
+  flex: 1;
+}
+
+/* Messages float above the bar, not on its button. */
+body:has(.own-bar) .toast {
+  bottom: calc(var(--tab-bar) + 6rem);
+}
+
+.own-slots {
+  margin-bottom: var(--space-5);
+}
+
+.own-slot {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.own-slot summary {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+
+.own-slot summary::-webkit-details-marker {
+  display: none;
+}
+
+.own-slot summary b {
+  font-size: var(--text-lead);
+}
+
+.own-slot summary span {
+  color: var(--color-muted);
+}
+
+.own-slot summary u {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+/* Opened, it takes the full width, so the buttons are easy to hit. */
+.own-slot:has(details[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.own-slot:has(details[open]) > .thumbnail {
+  display: none;
+}
+
+.own-slot__dials {
+  padding-top: var(--space-3);
+}
+
+.own-weight {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-block: var(--space-3) var(--space-4);
+}
+
+.own-weight .unit-field {
+  flex: none;
+}
+
+.own-more {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-6);
+}
+
+.own-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-2);
+}
+
+.own-groups {
+  margin-block: var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.own-groups .segmented {
+  flex-wrap: nowrap;
+  width: max-content;
+  padding-block: 4px;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.pick > .button--link {
+  grid-column: 2;
+  justify-self: start;
+  padding-inline: 0;
+  text-align: left;
+}
+
+.pick__choose {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick__choose b,
+.pick__choose small {
+  display: block;
+}
+
+.pick__choose small {
+  color: var(--color-muted);
+}
+
+.pick__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: 50%;
+}
+
+.pick__choose[aria-pressed='true'] .pick__mark {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-on-success);
+}
+
+.pick__choose[aria-pressed='true'] .icon:first-child,
+.pick__choose[aria-pressed='false'] .icon:last-child {
+  display: none;
+}
+
+.own-missing {
+  margin-top: var(--space-5);
+}
+
+.own-missing h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+}
+
+.own-missing .button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.own-form {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.own-form fieldset,
+.own-form .form-error {
+  margin: 0;
+}
+
+.own-form .form-error .button {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+#own-muscles {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.own-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.own-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.own-card :is(h2, p) {
+  margin: 0;
+}
+
+.own-card h2 {
+  font-size: var(--text-title);
+}
+
+.own-invite {
+  padding-top: var(--space-5);
+}
+
+.own-quiet {
+  margin-block: var(--space-5);
+}
+
+.own-title {
+  margin: var(--space-4) 0 0;
+}
+
+.plan-slot--own {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.demo--map .body-map,
+.stage--map .body-map {
+  animation: none;
+}
+
+.demo--map .body-map__muscle,
+.stage--map .body-map__muscle {
+  animation: none;
+}
+
+.demo--map {
+  padding-top: var(--space-4);
+}
+
+.stage--map {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+}
+
+.stage--map .body-map {
+  width: auto;
+  height: 3.2rem;
+}

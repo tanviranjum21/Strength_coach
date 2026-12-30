@@ -77,17 +77,27 @@ const SPLITS = {
   },
 };
 
-export const getStyles = (days) => Object.keys(SPLITS[days]);
+/** The week somebody built by hand, in `profile.myWeek`. See own-plan.js. */
+export const OWN_STYLE = 'own';
+const USUAL_DAYS = 3;
+/** Only a week built by hand can have one workout, or more than five. */
+const getSplits = (days) => SPLITS[days] ?? SPLITS[USUAL_DAYS];
+
+export const getStyles = (days) => Object.keys(getSplits(days));
 
 /** The chosen style, or the default when it does not exist for this number of days. */
 export function getStyle({ days, style }) {
+  if (style === OWN_STYLE) return style;
   const styles = getStyles(days);
   return styles.includes(style) ? style : styles[0];
 }
 
 /** @returns {{ name: string, patterns: string[] }[]} */
-export const getSplit = (profile) =>
-  SPLITS[profile.days][getStyle(profile)].map(([name, patterns]) => ({
-    name,
-    patterns: patterns.split(' '),
-  }));
+export function getSplit({ days, style }) {
+  const splits = getSplits(days);
+  const workouts = splits[style] ?? Object.values(splits)[0];
+  return Array.from({ length: days }, (_, i) => {
+    const [name, patterns] = workouts[i % workouts.length];
+    return { name, patterns: patterns.split(' ') };
+  });
+}

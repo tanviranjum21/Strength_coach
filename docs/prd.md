@@ -236,6 +236,35 @@ arrives before anybody touches the screen is used at once. Nothing changes under
 - [x] After opening the app during a workout, the new version runs and the ticked sets are still there.
 - [ ] Both testers see a new version without doing anything for it.
 
+### 10. Experienced people cannot build their own plan
+
+**What we heard.** The guided plan is right for a beginner. Somebody who has trained for years, or coaches others, knows
+what they want and could not enter it.
+
+**Problem.** People could swap and add exercises within the coach's week, but not choose their weekdays, sets, reps and
+rest, or train with an exercise that the library does not have.
+
+**What changed.**
+
+- "Build my own plan" shows a week of seven days. Tap a day, tick exercises, done. Sets, reps and rest are filled in and
+  can be changed. A ready-made week is there to start from, and a day can be copied to another.
+- Every exercise and yoga pose can be used, and found by the names gyms use, such as "lateral raise" or "RDL".
+- Somebody can add an exercise of their own, with its muscles, equipment, reps, sets and rest. The app checks the name
+  first: random words, things that are not exercise, links and rude words are refused, and an exercise that the library
+  has is offered instead. A name with words that are new to the app needs a line on how it is done.
+- The coach still sets the next weight, keeps count, and leaves out what does not fit the health answers.
+- Beginners keep their guided plan and see only a quiet line under "Make it yours". Going back takes one tap, and the own
+  week is kept.
+
+**Limits.** The check reads words. It cannot tell whether an exercise is safe or done well.
+
+**Accepted when**
+
+- [x] A week can be built from nothing or from a ready-made one, saved, trained and left again.
+- [x] A name that is not an exercise is refused with a reason.
+- [x] Somebody who only does yoga can build a week of poses.
+- [ ] An experienced lifter builds their real week without help.
+
 ## How we will know it worked
 
 Ask both testers after their next two workouts, without helping them:
